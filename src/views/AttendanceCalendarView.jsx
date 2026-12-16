@@ -33,7 +33,10 @@ export function AttendanceCalendarView({
   onChangeMonth,
   todayDate,
   policy,
+  onNavigate,
+  onQuickMark,
   onOpenMarkModal,
+  onOpenAddEmployee,
   onDeleteAttendance,
 }) {
   const [selectedDate, setSelectedDate] = useState(todayDate);
@@ -86,24 +89,40 @@ export function AttendanceCalendarView({
     setSelectedDate(`${nextMonth}-01`);
   };
 
+  if (employees.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-blue-200 bg-white p-8 text-center shadow-xs">
+        <div className="text-base font-extrabold text-slate-900">
+          No Employees Yet
+        </div>
+        <p className="mt-1 text-xs font-medium text-slate-500">
+          Add an employee profile first to track daily attendance on the calendar.
+        </p>
+        <button
+          type="button"
+          onClick={onOpenAddEmployee}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25"
+        >
+          <Plus size={15} />
+          Add First Employee
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
-            Attendance Calendar
-          </h1>
-          <p className="text-xs sm:text-sm font-medium text-slate-500">
-            Click any date to mark, edit, or delete attendance with instant salary sync
-          </p>
-        </div>
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <h1 className="hidden lg:block text-2xl font-extrabold tracking-tight text-slate-900">
+          Attendance Calendar
+        </h1>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex items-center gap-2.5">
           <select
             value={selectedEmployee?.id || ''}
             onChange={(e) => onSelectEmployeeId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none"
+            className="w-full lg:w-auto rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs sm:text-sm font-bold text-slate-800 shadow-xs focus:border-blue-500 focus:outline-none"
           >
             {employees.map((emp) => (
               <option key={emp.id} value={emp.id}>
@@ -115,7 +134,7 @@ export function AttendanceCalendarView({
           <button
             type="button"
             onClick={() => onOpenMarkModal(selectedEmployee?.id, selectedDate)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-700 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25"
+            className="inline-flex w-full lg:w-auto items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-700 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 active:scale-[0.98]"
           >
             <CalendarPlus size={15} />
             Mark Selected Date
@@ -158,6 +177,7 @@ export function AttendanceCalendarView({
             {calendarCells.map((cell) => {
               const rec = cell.inCurrentMonth ? employeeRecordMap.get(cell.date) : null;
               const isSelected = cell.date === selectedDate;
+              const isToday = cell.date === todayDate;
               const dotColor = rec ? STATUS_META[rec.status]?.dot : null;
 
               return (
@@ -166,11 +186,13 @@ export function AttendanceCalendarView({
                     type="button"
                     disabled={!cell.inCurrentMonth}
                     onClick={() => cell.inCurrentMonth && setSelectedDate(cell.date)}
-                    className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition ${
+                    className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition active:scale-90 ${
                       !cell.inCurrentMonth
                         ? 'text-slate-300 cursor-default'
                         : isSelected
                         ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
+                        : isToday
+                        ? 'ring-2 ring-blue-300 bg-blue-50 text-blue-700'
                         : 'text-slate-800 hover:bg-blue-50 hover:text-blue-600'
                     }`}
                   >
@@ -201,7 +223,17 @@ export function AttendanceCalendarView({
 
         {/* Right Side: Selected Date Details + Monthly Summary */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => onOpenMarkModal(selectedEmployee?.id, selectedDate)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                onOpenMarkModal(selectedEmployee?.id, selectedDate);
+              }
+            }}
+            className="cursor-pointer rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:border-blue-200 active:scale-[0.99]"
+          >
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
@@ -213,7 +245,10 @@ export function AttendanceCalendarView({
               </div>
               <button
                 type="button"
-                onClick={() => onOpenMarkModal(selectedEmployee?.id, selectedDate)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenMarkModal(selectedEmployee?.id, selectedDate);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700"
               >
                 {selectedDayRecord ? <Edit3 size={14} /> : <Plus size={14} />}
@@ -247,7 +282,10 @@ export function AttendanceCalendarView({
                 </div>
                 <button
                   type="button"
-                  onClick={() => onDeleteAttendance(selectedDayRecord.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onDeleteAttendance(selectedDayRecord.id);
+                  }}
                   className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600 hover:bg-red-50"
                 >
                   <Trash2 size={14} />
@@ -256,16 +294,23 @@ export function AttendanceCalendarView({
               </div>
             ) : (
               <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs font-medium text-slate-500">
-                No attendance marked for {selectedEmployee?.name} on{' '}
+                Tap card to mark attendance for {selectedEmployee?.name} on{' '}
                 {formatDisplayDate(selectedDate)}.
               </div>
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
-            <h3 className="mb-3 text-sm font-extrabold text-slate-900">
-              {selectedEmployee?.name} — {formatMonthLabel(monthKey)} Summary
-            </h3>
+          <button
+            type="button"
+            onClick={() => onNavigate('profile', selectedEmployee?.id)}
+            className="w-full text-left rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs transition hover:border-blue-200 hover:shadow-md active:scale-[0.99]"
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-extrabold text-slate-900">
+                {selectedEmployee?.name} — {formatMonthLabel(monthKey)} Summary
+              </h3>
+              <span className="text-xs font-bold text-blue-600">Ledger →</span>
+            </div>
             <div className="grid grid-cols-3 gap-2.5 text-center">
               <div className="rounded-xl bg-emerald-50 p-3">
                 <div className="text-lg font-extrabold text-emerald-700">
@@ -292,7 +337,7 @@ export function AttendanceCalendarView({
                 {formatCurrency(summary.totalEarnedSalary)}
               </span>
             </div>
-          </div>
+          </button>
         </div>
       </div>
 
@@ -305,37 +350,75 @@ export function AttendanceCalendarView({
           {dailyRoster.map(({ employee, record }) => (
             <div
               key={employee.id}
-              className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3"
+              role="button"
+              tabIndex={0}
+              onClick={() => onNavigate('profile', employee.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') onNavigate('profile', employee.id);
+              }}
+              className="flex cursor-pointer flex-col gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 hover:border-blue-200 active:scale-[0.985] transition"
             >
-              <div className="flex min-w-0 items-center gap-2.5">
-                <Avatar employee={employee} size={38} />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-bold text-slate-900">
-                    {employee.name}
-                  </div>
-                  <div className="text-[11.5px] font-medium text-slate-500">
-                    {record ? `${record.status} • ${formatCurrency(record.earnedAmount)}` : 'Not marked'}
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar employee={employee} size={38} />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-bold text-slate-900">
+                      {employee.name}
+                    </div>
+                    <div className="text-[11.5px] font-medium text-slate-500">
+                      {record
+                        ? `${record.status} • ${formatCurrency(record.earnedAmount)}`
+                        : 'Not marked'}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => onOpenMarkModal(employee.id, selectedDate)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-blue-600 hover:bg-blue-50"
-                >
-                  {record ? 'Edit' : 'Mark'}
-                </button>
-                {record && (
+                <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
-                    onClick={() => onDeleteAttendance(record.id)}
-                    className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 hover:bg-red-50"
-                    title="Delete attendance"
+                    onClick={() => onOpenMarkModal(employee.id, selectedDate)}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-bold text-blue-600 hover:bg-blue-50"
                   >
-                    <Trash2 size={13} />
+                    {record ? 'Edit' : 'More'}
                   </button>
-                )}
+                  {record && (
+                    <button
+                      type="button"
+                      onClick={() => onDeleteAttendance(record.id)}
+                      className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 hover:bg-red-50"
+                      title="Delete attendance"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div
+                className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {[
+                  { code: 'P', status: 'Present', activeCls: 'bg-emerald-600 text-white border-emerald-600' },
+                  { code: 'HD', status: 'Half Day', activeCls: 'bg-amber-500 text-white border-amber-500' },
+                  { code: 'A', status: 'Absent', activeCls: 'bg-red-600 text-white border-red-600' },
+                  { code: 'PL', status: 'Paid Leave', activeCls: 'bg-violet-600 text-white border-violet-600' },
+                ].map((chip) => {
+                  const isActive = record?.status === chip.status;
+                  return (
+                    <button
+                      key={chip.code}
+                      type="button"
+                      onClick={() => onQuickMark(employee.id, selectedDate, chip.status)}
+                      className={`rounded-xl border py-1.5 text-[11px] font-extrabold active:scale-95 transition ${
+                        isActive
+                          ? chip.activeCls
+                          : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {chip.code}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           ))}

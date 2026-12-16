@@ -12,7 +12,7 @@ export function DonutChart({
   let accumulated = 0;
 
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-col sm:flex-row items-center justify-between gap-4 sm:gap-5">
       <div className="relative shrink-0" style={{ width: size, height: size }}>
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           <circle
@@ -40,6 +40,7 @@ export function DonutChart({
                 strokeDasharray={`${dash} ${circumference}`}
                 strokeDashoffset={offset}
                 strokeLinecap="round"
+                className="transition-all duration-700 ease-out"
                 transform={`rotate(-90 ${size / 2} ${size / 2})`}
               />
             );
@@ -57,7 +58,7 @@ export function DonutChart({
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2.5">
+      <div className="flex w-full flex-1 flex-col gap-2.5">
         {segments.map((seg) => (
           <div
             key={seg.label}

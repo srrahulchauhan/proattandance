@@ -24,6 +24,7 @@ export function EmployeeFormModal({
     joiningDate: getTodayISO(),
     dailyRate: 800,
     rateEffectiveDate: getTodayISO(),
+    rateApplyScope: 'all',
     monthlyWorkingDays: 26,
     weeklyOff: 'Sunday',
     status: 'Active',
@@ -47,6 +48,7 @@ export function EmployeeFormModal({
         joiningDate: employee.joiningDate || getTodayISO(),
         dailyRate: Number(employee.dailyRate || 0),
         rateEffectiveDate: getTodayISO(),
+        rateApplyScope: 'all',
         monthlyWorkingDays: Number(employee.monthlyWorkingDays || 26),
         weeklyOff: employee.weeklyOff || 'Sunday',
         status: employee.status || 'Active',
@@ -64,6 +66,7 @@ export function EmployeeFormModal({
         joiningDate: getTodayISO(),
         dailyRate: 800,
         rateEffectiveDate: getTodayISO(),
+        rateApplyScope: 'all',
         monthlyWorkingDays: 26,
         weeklyOff: 'Sunday',
         status: 'Active',
@@ -124,18 +127,14 @@ export function EmployeeFormModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
+        className="animate-sheet-up w-full max-w-2xl max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900">
-              {mode === 'edit' ? `Edit Employee (${form.id})` : 'Create Employee Profile'}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Configure profile details, daily salary rate, and working days
-            </p>
-          </div>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            {mode === 'edit' ? `Edit Employee (${form.id})` : 'New Employee'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -188,9 +187,6 @@ export function EmployeeFormModal({
                     </button>
                   )}
                 </div>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Optional portrait photo stored locally
-                </p>
               </div>
             </div>
 
@@ -317,9 +313,11 @@ export function EmployeeFormModal({
 
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">
-                  {rateChanged ? 'Rate Effective Date *' : 'Weekly Off'}
+                  {rateChanged && form.rateApplyScope === 'effective'
+                    ? 'Rate Effective Date *'
+                    : 'Weekly Off'}
                 </label>
-                {rateChanged ? (
+                {rateChanged && form.rateApplyScope === 'effective' ? (
                   <input
                     type="date"
                     value={form.rateEffectiveDate}
@@ -345,16 +343,49 @@ export function EmployeeFormModal({
             </div>
 
             {rateChanged && (
-              <p className="text-[11.5px] font-medium text-blue-700">
-                New daily rate ({formatCurrency(form.dailyRate)}) will apply to all
-                attendance records from {form.rateEffectiveDate} onwards; earlier dates
-                retain the previous rate.
-              </p>
+              <div className="space-y-2 rounded-xl border border-blue-200 bg-white p-3">
+                <div className="text-[11.5px] font-bold text-slate-700">
+                  How should the new rate ({formatCurrency(form.dailyRate)}/day) apply?
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, rateApplyScope: 'all' })}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                      form.rateApplyScope === 'all'
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    Apply to All Attendance Dates
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setForm({ ...form, rateApplyScope: 'effective' })}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-bold transition ${
+                      form.rateApplyScope === 'effective'
+                        ? 'border-blue-600 bg-blue-600 text-white'
+                        : 'border-slate-200 bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    From Effective Date Only
+                  </button>
+                </div>
+                <p className="text-[11px] font-medium text-blue-700">
+                  {form.rateApplyScope === 'all'
+                    ? `Every marked attendance (past, today & future) will use ${formatCurrency(
+                        form.dailyRate
+                      )}/day.`
+                    : `Attendance on or after ${form.rateEffectiveDate} will use ${formatCurrency(
+                        form.dailyRate
+                      )}/day; earlier dates keep the old rate.`}
+                </p>
+              </div>
             )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {rateChanged && (
+            {rateChanged && form.rateApplyScope === 'effective' && (
               <div>
                 <label className="mb-1 block text-xs font-bold text-slate-700">Weekly Off</label>
                 <select

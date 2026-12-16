@@ -1,0 +1,9 @@
+{
+  "name": "Attendance Pro — Attendance & Daily Salary",
+  "short_name": "Attendance Pro",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F4F7FC",
+  "theme_color": "#1668E3",
+  "orientation": "portrait-primary"
+}

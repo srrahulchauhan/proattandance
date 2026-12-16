@@ -46,9 +46,10 @@ export function PaymentModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
+        className="animate-sheet-up w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900">Record Payment</h2>

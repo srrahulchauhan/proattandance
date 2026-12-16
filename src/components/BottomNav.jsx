@@ -19,29 +19,44 @@ const MOBILE_NAV = [
 
 export function BottomNav({ currentView, onNavigate }) {
   return (
-    <nav
-      className="fixed bottom-0 left-0 right-0 z-30 grid h-16 grid-cols-6 items-center border-t border-slate-200/80 bg-white/95 px-1 pb-1 backdrop-blur-md shadow-[0_-4px_20px_rgba(15,35,95,0.05)] lg:hidden"
-      aria-label="Mobile Navigation"
-    >
-      {MOBILE_NAV.map((item) => {
-        const Icon = item.icon;
-        const active =
-          currentView === item.id ||
-          (item.id === 'employees' && currentView === 'profile');
-        return (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => onNavigate(item.id)}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-lg py-1 text-[10.5px] font-semibold transition-colors ${
-              active ? 'text-blue-600' : 'text-slate-500'
-            }`}
-          >
-            <Icon size={19} strokeWidth={active ? 2.4 : 1.9} />
-            <span className="max-w-full truncate">{item.label}</span>
-          </button>
-        );
-      })}
-    </nav>
+    <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 flex justify-center px-3 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
+      <nav
+        className="pointer-events-auto grid w-full max-w-lg grid-cols-6 items-center rounded-3xl border border-slate-200/80 bg-white/95 p-1.5 backdrop-blur-xl shadow-[0_12px_36px_rgba(15,35,95,0.14)]"
+        aria-label="App Bottom Navigation"
+      >
+        {MOBILE_NAV.map((item) => {
+          const Icon = item.icon;
+          const active =
+            currentView === item.id ||
+            (item.id === 'employees' && currentView === 'profile');
+
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onNavigate(item.id)}
+              className="group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 transition-all duration-200 active:scale-90"
+            >
+              <div
+                className={`flex h-8 w-11 items-center justify-center rounded-2xl transition-all duration-200 ${
+                  active
+                    ? 'bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/30 -translate-y-0.5'
+                    : 'text-slate-500 group-hover:bg-slate-100 group-hover:text-slate-700'
+                }`}
+              >
+                <Icon size={18} strokeWidth={active ? 2.4 : 1.9} />
+              </div>
+              <span
+                className={`max-w-full truncate text-[10px] leading-none transition-colors ${
+                  active ? 'font-extrabold text-blue-700' : 'font-semibold text-slate-500'
+                }`}
+              >
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
   );
 }

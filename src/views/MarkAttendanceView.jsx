@@ -10,9 +10,7 @@ import { getTodayISO } from '../utils/dateUtils';
 import {
   ATTENDANCE_STATUSES,
   STATUS_META,
-  formatCurrency,
   getDayUnits,
-  getEffectiveDailyRate,
 } from '../utils/salaryCalculations';
 
 export function MarkAttendanceView({
@@ -21,6 +19,7 @@ export function MarkAttendanceView({
   policy,
   onSaveAttendance,
   onDeleteAttendance,
+  onOpenAddEmployee,
 }) {
   const [employeeId, setEmployeeId] = useState(employees[0]?.id || '');
   const [date, setDate] = useState(getTodayISO());
@@ -40,10 +39,6 @@ export function MarkAttendanceView({
     [attendanceRecords, selectedEmployee, date]
   );
 
-  const appliedRate = getEffectiveDailyRate(selectedEmployee, date);
-  const units = getDayUnits(status, policy);
-  const calculatedEarning = Math.round(appliedRate * units * 100) / 100;
-
   const submitAttendance = () => {
     if (!selectedEmployee || !date) return;
     setPulsing(true);
@@ -60,54 +55,63 @@ export function MarkAttendanceView({
     }, 200);
   };
 
+  if (!selectedEmployee) {
+    return (
+      <div className="rounded-2xl border border-dashed border-blue-200 bg-white p-8 text-center shadow-xs">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+          <Fingerprint size={24} />
+        </div>
+        <div className="text-base font-extrabold text-slate-900">
+          No Employees Yet
+        </div>
+        <button
+          type="button"
+          onClick={onOpenAddEmployee}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
+        >
+          Create First Employee
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
-          Mark Attendance & Daily Earning
-        </h1>
-        <p className="text-xs sm:text-sm font-medium text-slate-500">
-          Tap the biometric scanner or choose status — duplicates on the same date are
-          automatically prevented
-        </p>
-      </div>
+      <h1 className="hidden lg:block text-2xl font-extrabold tracking-tight text-slate-900">
+        Mark Attendance
+      </h1>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        {/* Left: Biometric Tap Card */}
-        <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs flex flex-col items-center text-center">
-          <button
-            type="button"
-            onClick={submitAttendance}
-            className={`flex h-40 w-40 items-center justify-center rounded-full bg-gradient-to-br from-blue-100 to-blue-50 shadow-lg shadow-blue-600/15 transition-transform ${
-              pulsing ? 'scale-95 ring-8 ring-blue-400/20' : 'hover:scale-105'
-            }`}
-            aria-label="Tap to Mark Attendance"
-          >
-            <div className="flex h-30 w-30 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-blue-200/70 to-blue-50">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-white text-blue-600 shadow-md">
-                <Fingerprint size={44} strokeWidth={1.8} />
+        {/* Left: Biometric Tap Card with Live Pulse */}
+        <div className="lg:col-span-5 animate-fade-up rounded-3xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-sm flex flex-col items-center text-center">
+          <div className="relative flex items-center justify-center">
+            <span className="pointer-events-none absolute h-36 w-36 sm:h-44 sm:w-44 rounded-full bg-blue-400/15 animate-ping" />
+            <button
+              type="button"
+              onClick={submitAttendance}
+              className={`relative flex h-32 w-32 sm:h-40 sm:w-40 items-center justify-center rounded-full bg-gradient-to-br from-blue-100 to-blue-50 shadow-lg shadow-blue-600/15 transition-transform duration-200 ${
+                pulsing ? 'scale-95 ring-8 ring-blue-400/25' : 'hover:scale-105 active:scale-95'
+              }`}
+              aria-label="Tap to Mark Attendance"
+            >
+              <div className="flex h-24 w-24 sm:h-30 sm:w-30 items-center justify-center rounded-full border-2 border-white bg-gradient-to-br from-blue-200/70 to-blue-50">
+                <div className="flex h-16 w-16 sm:h-20 sm:w-20 items-center justify-center rounded-full bg-white text-blue-600 shadow-md">
+                  <Fingerprint size={38} strokeWidth={1.8} />
+                </div>
               </div>
-            </div>
-          </button>
+            </button>
+          </div>
 
-          <h2 className="mt-4 text-lg font-extrabold text-slate-900">
+          <h2 className="mt-5 text-lg font-extrabold text-slate-900">
             {existingRecord ? 'Tap to Update Attendance' : 'Tap to Mark Attendance'}
           </h2>
           <p className="mt-1 text-xs font-medium text-slate-500">
             {selectedEmployee?.name} • {date}
           </p>
 
-          <div className="mt-4 flex w-full items-center justify-between rounded-2xl bg-blue-50/80 px-4 py-3 border border-blue-100">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
-              <Clock size={16} className="text-blue-600" />
-              <span>Calculated Earning</span>
-            </div>
-            <span className="text-lg font-extrabold text-blue-700">
-              {formatCurrency(calculatedEarning)}
-            </span>
-          </div>
-          <div className="mt-2 text-[11.5px] font-semibold text-slate-500">
-            Formula: {formatCurrency(appliedRate)} (Daily Rate) × {units} (Day Units)
+          <div className="mt-4 inline-flex items-center gap-2 rounded-full bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 border border-blue-100">
+            <Clock size={14} className="text-blue-600" />
+            <span>Status Selected: {status}</span>
           </div>
         </div>
 
@@ -126,7 +130,7 @@ export function MarkAttendanceView({
                 >
                   {employees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
-                      {emp.name} ({emp.id}) — {formatCurrency(emp.dailyRate)}/day
+                      {emp.name} ({emp.id})
                     </option>
                   ))}
                 </select>
@@ -155,12 +159,9 @@ export function MarkAttendanceView({
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-medium text-slate-500">Effective Rate</div>
-                  <div className="text-sm font-extrabold text-blue-700">
-                    {formatCurrency(appliedRate)}/day
-                  </div>
-                </div>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                  {selectedEmployee.id}
+                </span>
               </div>
             )}
 
@@ -189,7 +190,27 @@ export function MarkAttendanceView({
                 {ATTENDANCE_STATUSES.map((st) => {
                   const meta = STATUS_META[st];
                   const active = status === st;
-                  return (
+                  if (!selectedEmployee) {
+    return (
+      <div className="rounded-2xl border border-dashed border-blue-200 bg-white p-8 text-center shadow-xs">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
+          <Fingerprint size={24} />
+        </div>
+        <div className="text-base font-extrabold text-slate-900">
+          No Employees Yet
+        </div>
+        <button
+          type="button"
+          onClick={onOpenAddEmployee}
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
+        >
+          Create First Employee
+        </button>
+      </div>
+    );
+  }
+
+  return (
                     <button
                       key={st}
                       type="button"
@@ -248,13 +269,10 @@ export function MarkAttendanceView({
             <button
               type="button"
               onClick={submitAttendance}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 hover:brightness-105"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/25 hover:brightness-105 active:scale-[0.98] transition"
             >
               <Check size={18} strokeWidth={2.8} />
-              <span>
-                {existingRecord ? `Update to ${status}` : `Mark ${status}`} (
-                {formatCurrency(calculatedEarning)})
-              </span>
+              <span>{existingRecord ? `Update to ${status}` : `Mark ${status}`}</span>
             </button>
           </div>
         </div>

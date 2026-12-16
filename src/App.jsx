@@ -1,19 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2, Fingerprint, Plus, X } from 'lucide-react';
 import { AttendanceFormModal } from './components/AttendanceFormModal';
 import { BottomNav } from './components/BottomNav';
 import { EmployeeFormModal } from './components/EmployeeFormModal';
+import { MobileAppBar } from './components/MobileAppBar';
 import { PaymentModal } from './components/PaymentModal';
 import { PolicyModal } from './components/PolicyModal';
 import { Sidebar } from './components/Sidebar';
 import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
+  calculateAttendanceRecord,
   calculateDashboardStats,
   deduplicateAttendance,
   formatCurrency,
   generateNextEmployeeId,
 } from './utils/salaryCalculations';
-import { loadAppState, resetDemoState, saveAppState } from './utils/storage';
+import { clearDatabaseState, loadAppState, saveAppState } from './utils/storage';
 import { AttendanceCalendarView } from './views/AttendanceCalendarView';
 import { DashboardView } from './views/DashboardView';
 import { EmployeeSalaryProfileView } from './views/EmployeeSalaryProfileView';
@@ -24,9 +26,10 @@ import { ReportsView } from './views/ReportsView';
 export function App() {
   const [appState, setAppState] = useState(() => loadAppState());
   const [currentView, setCurrentView] = useState('dashboard');
+  const [initialReportTab, setInitialReportTab] = useState('employee');
   const [monthKey, setMonthKey] = useState(() => getCurrentMonthKey());
   const [selectedEmployeeId, setSelectedEmployeeId] = useState(
-    () => loadAppState().employees[0]?.id || 'EMP001'
+    () => loadAppState().employees[0]?.id || ''
   );
 
   // Modals state
@@ -65,9 +68,12 @@ export function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   };
 
-  const navigate = (view, empId) => {
+  const navigate = (view, empId, reportTab) => {
     if (empId) {
       setSelectedEmployeeId(empId);
+    }
+    if (reportTab) {
+      setInitialReportTab(reportTab);
     }
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -104,11 +110,20 @@ export function App() {
 
           let nextHistory = baseHistory;
           if (Number(formData.dailyRate) !== Number(emp.dailyRate)) {
-            const effDate = formData.rateEffectiveDate || todayDate;
-            nextHistory = [
-              ...baseHistory.filter((h) => h.effectiveDate !== effDate),
-              { effectiveDate: effDate, rate: Number(formData.dailyRate) },
-            ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+            if (formData.rateApplyScope === 'all') {
+              nextHistory = [
+                {
+                  effectiveDate: formData.joiningDate || todayDate,
+                  rate: Number(formData.dailyRate),
+                },
+              ];
+            } else {
+              const effDate = formData.rateEffectiveDate || todayDate;
+              nextHistory = [
+                ...baseHistory.filter((h) => h.effectiveDate !== effDate),
+                { effectiveDate: effDate, rate: Number(formData.dailyRate) },
+              ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+            }
           }
 
           return {
@@ -158,6 +173,7 @@ export function App() {
         gender: formData.gender,
       };
 
+      setSelectedEmployeeId((cur) => cur || newEmployee.id);
       return {
         ...prev,
         employees: [...prev.employees, newEmployee],
@@ -195,6 +211,10 @@ export function App() {
   const handleSaveAttendance = (payload) => {
     const key = `${payload.employeeId}_${payload.date}`;
     const existed = appState.attendanceRecords.some((r) => r.id === key);
+    const emp = appState.employees.find((e) => e.id === payload.employeeId);
+    const calc = emp
+      ? calculateAttendanceRecord(payload, emp, appState.policy)
+      : { earnedAmount: 0 };
 
     setAppState((prev) => ({
       ...prev,
@@ -205,10 +225,15 @@ export function App() {
     }));
 
     setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
+    const empName = emp?.name || payload.employeeId;
     showToast(
       existed
-        ? `Updated attendance for ${payload.date} (${payload.status})`
-        : `Marked ${payload.status} for ${payload.date}`
+        ? `Updated ${empName} (${payload.date}): ${payload.status} • +${formatCurrency(
+            calc.earnedAmount
+          )} added`
+        : `Marked ${payload.status} for ${empName} • +${formatCurrency(
+            calc.earnedAmount
+          )} added to salary`
     );
   };
 
@@ -258,16 +283,40 @@ export function App() {
   };
 
   const handleResetDemo = () => {
-    const fresh = resetDemoState();
-    setAppState(fresh);
-    setSelectedEmployeeId(fresh.employees[0]?.id || '');
+    const empty = clearDatabaseState();
+    setAppState(empty);
+    setSelectedEmployeeId('');
     setMonthKey(getCurrentMonthKey());
     setPolicyModalOpen(false);
-    showToast('Sample data reset to fresh state');
+    showToast('Database cleared — fresh empty workspace ready');
+  };
+
+  const openMarkModalSafe = (empId, dt) => {
+    if (appState.employees.length === 0) {
+      setEmployeeModal({ isOpen: true, mode: 'add', employee: null });
+      showToast('Create your first employee profile to mark attendance');
+      return;
+    }
+    setAttendanceModal({
+      isOpen: true,
+      employeeId: empId || selectedEmployeeId || appState.employees[0].id,
+      date: dt || todayDate,
+    });
+  };
+
+  const handleQuickMark = (employeeId, date, status) => {
+    handleSaveAttendance({
+      employeeId,
+      date,
+      status,
+      checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
+      checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
+      notes: '',
+    });
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex">
+    <div className="min-h-[100dvh] bg-[#F4F7FC] flex">
       <Sidebar
         currentView={currentView}
         onNavigate={(view) => navigate(view)}
@@ -276,9 +325,20 @@ export function App() {
         todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
+        <MobileAppBar
+          currentView={currentView}
+          todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}
+          onBack={() => navigate('employees')}
+          onOpenDailyReport={() => navigate('reports', undefined, 'daily')}
+          onOpenPolicy={() => setPolicyModalOpen(true)}
+          onOpenAddEmployee={() =>
+            setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+          }
+        />
+
         {toast && (
-          <div className="fixed top-4 right-4 left-4 sm:left-auto sm:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl">
+          <div className="fixed bottom-24 left-4 right-4 lg:bottom-auto lg:top-4 lg:left-auto lg:right-6 lg:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl">
             <span className="flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
               <span>{toast}</span>
@@ -289,7 +349,7 @@ export function App() {
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-4 pb-24 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10">
           {currentView === 'dashboard' && (
             <DashboardView
               stats={dashboardStats}
@@ -299,13 +359,8 @@ export function App() {
               monthKey={monthKey}
               policy={appState.policy}
               onNavigate={navigate}
-              onOpenMarkModal={(empId, dt) =>
-                setAttendanceModal({
-                  isOpen: true,
-                  employeeId: empId || appState.employees[0]?.id || '',
-                  date: dt || todayDate,
-                })
-              }
+              onQuickMark={handleQuickMark}
+              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
               onOpenAddEmployee={() =>
                 setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
               }
@@ -324,12 +379,11 @@ export function App() {
               onChangeMonth={setMonthKey}
               todayDate={todayDate}
               policy={appState.policy}
-              onOpenMarkModal={(empId, dt) =>
-                setAttendanceModal({
-                  isOpen: true,
-                  employeeId: empId || selectedEmployeeId,
-                  date: dt || todayDate,
-                })
+              onNavigate={navigate}
+              onQuickMark={handleQuickMark}
+              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
+              onOpenAddEmployee={() =>
+                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
               }
               onDeleteAttendance={handleDeleteAttendance}
             />
@@ -342,6 +396,9 @@ export function App() {
               policy={appState.policy}
               onSaveAttendance={handleSaveAttendance}
               onDeleteAttendance={handleDeleteAttendance}
+              onOpenAddEmployee={() =>
+                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+              }
             />
           )}
 
@@ -375,16 +432,13 @@ export function App() {
               todayDate={todayDate}
               policy={appState.policy}
               onBack={() => navigate('employees')}
+              onOpenAddEmployee={() =>
+                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+              }
               onEditEmployee={(emp) =>
                 setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
               }
-              onOpenMarkModal={(empId, dt) =>
-                setAttendanceModal({
-                  isOpen: true,
-                  employeeId: empId,
-                  date: dt || todayDate,
-                })
-              }
+              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
               onDeleteAttendance={handleDeleteAttendance}
               onOpenPaymentModal={(emp, remaining) =>
                 setPaymentModal({
@@ -406,12 +460,41 @@ export function App() {
               onChangeMonth={setMonthKey}
               todayDate={todayDate}
               policy={appState.policy}
+              initialReportType={initialReportTab}
+              onOpenProfile={(empId) => navigate('profile', empId)}
+              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
               onNotify={showToast}
             />
           )}
         </main>
 
         <BottomNav currentView={currentView} onNavigate={(view) => navigate(view)} />
+
+        {/* Android Floating Action Button (FAB) */}
+        {currentView !== 'mark' && currentView !== 'reports' && (
+          <button
+            type="button"
+            onClick={() => {
+              if (currentView === 'employees' || appState.employees.length === 0) {
+                setEmployeeModal({ isOpen: true, mode: 'add', employee: null });
+              } else {
+                openMarkModalSafe(selectedEmployeeId, todayDate);
+              }
+            }}
+            className="fixed bottom-[94px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-600/35 ring-4 ring-white/80 active:scale-90 transition-transform lg:hidden"
+            aria-label={
+              currentView === 'employees' || appState.employees.length === 0
+                ? 'Add Employee'
+                : 'Quick Mark Today'
+            }
+          >
+            {currentView === 'employees' || appState.employees.length === 0 ? (
+              <Plus size={24} />
+            ) : (
+              <Fingerprint size={24} />
+            )}
+          </button>
+        )}
       </div>
 
       {/* Modals */}

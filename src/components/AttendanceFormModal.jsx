@@ -3,9 +3,6 @@ import { AlertCircle, Check, Trash2, X } from 'lucide-react';
 import {
   ATTENDANCE_STATUSES,
   STATUS_META,
-  formatCurrency,
-  getDayUnits,
-  getEffectiveDailyRate,
 } from '../utils/salaryCalculations';
 
 export function AttendanceFormModal({
@@ -14,7 +11,6 @@ export function AttendanceFormModal({
   existingRecords,
   initialEmployeeId,
   initialDate,
-  policy,
   onClose,
   onSave,
   onDelete,
@@ -51,14 +47,9 @@ export function AttendanceFormModal({
 
   if (!isOpen) return null;
 
-  const selectedEmployee = employees.find((e) => e.id === employeeId);
   const existingRecord = existingRecords.find(
     (r) => r.employeeId === employeeId && r.date === date
   );
-
-  const effectiveRate = getEffectiveDailyRate(selectedEmployee, date);
-  const units = getDayUnits(status, policy);
-  const previewEarning = Math.round(effectiveRate * units * 100) / 100;
 
   const handleEmployeeOrDateChange = (nextEmpId, nextDate) => {
     setEmployeeId(nextEmpId);
@@ -93,18 +84,14 @@ export function AttendanceFormModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
+        className="animate-sheet-up w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <div>
-            <h2 className="text-lg font-extrabold text-slate-900">
-              {existingRecord ? 'Edit Attendance Record' : 'Mark Attendance'}
-            </h2>
-            <p className="text-xs text-slate-500">
-              Daily salary recalculates automatically on save
-            </p>
-          </div>
+          <h2 className="text-lg font-extrabold text-slate-900">
+            {existingRecord ? 'Edit Attendance' : 'Mark Attendance'}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -217,24 +204,6 @@ export function AttendanceFormModal({
               placeholder="Optional remarks..."
               className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium focus:border-blue-500 focus:outline-none"
             />
-          </div>
-
-          {/* Automatic Calculation Preview */}
-          <div className="rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-indigo-50 p-3.5">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
-              <span>Daily Rate × Attendance Units</span>
-              <span>
-                {formatCurrency(effectiveRate)} × {units} day
-              </span>
-            </div>
-            <div className="mt-1.5 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                Calculated Daily Earning
-              </span>
-              <span className="text-lg font-extrabold text-blue-700">
-                {formatCurrency(previewEarning)}
-              </span>
-            </div>
           </div>
 
           <div className="flex items-center justify-between gap-2 pt-1">

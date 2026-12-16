@@ -16,9 +16,10 @@ export function PolicyModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
+        className="animate-sheet-up w-full max-w-md rounded-t-3xl sm:rounded-2xl bg-white p-5 sm:p-6 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
@@ -26,11 +27,8 @@ export function PolicyModal({
             </div>
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
-                Company Salary Policy
+                Salary Policy
               </h2>
-              <p className="text-xs text-slate-500">
-                Applies immediately across all salary calculations
-              </p>
             </div>
           </div>
           <button
@@ -78,10 +76,10 @@ export function PolicyModal({
           <button
             type="button"
             onClick={onResetDemo}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
           >
             <RotateCcw size={14} />
-            Reset Sample Data
+            Clear All Data
           </button>
           <button
             type="button"
