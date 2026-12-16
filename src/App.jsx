@@ -316,7 +316,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F7FC] flex">
+    <div className="min-h-[100dvh] bg-[#F4F7FC] flex overflow-x-clip">
       <Sidebar
         currentView={currentView}
         onNavigate={(view) => navigate(view)}
@@ -325,7 +325,7 @@ export function App() {
         todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}
       />
 
-      <div className="flex-1 min-w-0 flex flex-col min-h-[100dvh]">
+      <div className="flex-1 min-w-0 flex flex-col">
         <MobileAppBar
           currentView={currentView}
           todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}

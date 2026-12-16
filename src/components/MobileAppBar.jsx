@@ -27,7 +27,7 @@ export function MobileAppBar({
   const showBack = currentView === 'profile';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/90 px-4 py-2.5 backdrop-blur-xl shadow-[0_6px_24px_rgba(15,35,95,0.05)] lg:hidden">
+    <header className="sticky top-0 z-30 transform-gpu border-b border-slate-200/70 bg-white/95 px-4 py-2.5 backdrop-blur-md shadow-[0_6px_24px_rgba(15,35,95,0.05)] lg:hidden">
       <div className="flex items-center justify-between gap-2.5">
         {/* Left: Brand / Back + Title + Clickable Live Payroll Pill */}
         <div className="flex min-w-0 items-center gap-2.5">

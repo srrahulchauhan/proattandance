@@ -27,7 +27,7 @@ export function Sidebar({
   todayEarnedLabel,
 }) {
   return (
-    <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between border-r border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-5 sticky top-0 h-screen">
+    <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between border-r border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-5 sticky top-0 h-screen overflow-y-auto">
       <div>
         <div className="flex items-center gap-3 border-b border-slate-100 px-2 pb-5 mb-4">
           <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-100">
