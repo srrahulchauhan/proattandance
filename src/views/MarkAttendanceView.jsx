@@ -187,35 +187,18 @@ export function MarkAttendanceView({
                 Choose Attendance Status
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                {ATTENDANCE_STATUSES.map((st) => {
+                {ATTENDANCE_STATUSES.map((st, idx) => {
                   const meta = STATUS_META[st];
                   const active = status === st;
-                  if (!selectedEmployee) {
-    return (
-      <div className="rounded-2xl border border-dashed border-blue-200 bg-white p-8 text-center shadow-xs">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-600">
-          <Fingerprint size={24} />
-        </div>
-        <div className="text-base font-extrabold text-slate-900">
-          No Employees Yet
-        </div>
-        <button
-          type="button"
-          onClick={onOpenAddEmployee}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
-        >
-          Create First Employee
-        </button>
-      </div>
-    );
-  }
-
-  return (
+                  const spanLast = idx === ATTENDANCE_STATUSES.length - 1;
+                  return (
                     <button
                       key={st}
                       type="button"
                       onClick={() => setStatus(st)}
-                      className={`rounded-2xl border p-3 text-left transition ${
+                      className={`rounded-2xl border p-3 text-left transition active:scale-[0.97] ${
+                        spanLast ? 'col-span-2 sm:col-span-3 lg:col-span-1' : ''
+                      } ${
                         active
                           ? 'border-blue-600 bg-blue-50/70 ring-2 ring-blue-600/20'
                           : `${meta.tile} hover:brightness-98`
