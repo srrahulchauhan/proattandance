@@ -235,6 +235,33 @@ export function App() {
     showToast('Company reactivated and selected');
   };
 
+  const handleDeleteCompany = (companyId) => {
+    const target = appState.companies.find((c) => c.companyId === companyId);
+    setAppState((prev) => {
+      const remainingCompanies = prev.companies.filter(
+        (c) => c.companyId !== companyId
+      );
+      const nextCompany =
+        prev.currentCompanyId === companyId
+          ? remainingCompanies.find((c) => c.status === 'Active')?.companyId ||
+            remainingCompanies[0]?.companyId ||
+            ''
+          : prev.currentCompanyId;
+
+      return {
+        ...prev,
+        companies: remainingCompanies,
+        currentCompanyId: nextCompany,
+        employees: prev.employees.filter((e) => e.companyId !== companyId),
+        attendanceRecords: prev.attendanceRecords.filter(
+          (r) => r.companyId !== companyId
+        ),
+        transactions: prev.transactions.filter((t) => t.companyId !== companyId),
+      };
+    });
+    showToast(`Deleted company ${target?.name || companyId}`);
+  };
+
   // Employee CRUD
   const handleSaveEmployee = (formData) => {
     setAppState((prev) => {
@@ -619,6 +646,7 @@ export function App() {
                   }
                   onLeaveCompany={handleLeaveCompany}
                   onReactivateCompany={handleReactivateCompany}
+                  onDeleteCompany={handleDeleteCompany}
                 />
               )}
 

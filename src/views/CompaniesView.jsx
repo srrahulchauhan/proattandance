@@ -9,6 +9,7 @@ import {
   MapPin,
   Plus,
   RefreshCw,
+  Trash2,
 } from 'lucide-react';
 import { CompanyLogo } from '../components/CompanySwitcher';
 import { DateFilterBar } from '../components/DateFilterBar';
@@ -37,8 +38,10 @@ export function CompaniesView({
   onOpenEditCompany,
   onLeaveCompany,
   onReactivateCompany,
+  onDeleteCompany,
 }) {
   const [leaveTarget, setLeaveTarget] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [leavingDate, setLeavingDate] = useState(getTodayISO());
   const [statusFilter, setStatusFilter] = useState('All');
 
@@ -240,6 +243,14 @@ export function CompaniesView({
                       Reactivate
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setDeleteTarget(comp)}
+                    className="rounded-xl border border-red-200 bg-red-50/70 p-2 text-red-600 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/40"
+                    title="Delete Company"
+                  >
+                    <Trash2 size={14} />
+                  </button>
                 </div>
               </div>
             </div>
@@ -443,6 +454,48 @@ export function CompaniesView({
               >
                 <CheckCircle2 size={14} />
                 Confirm Leaving
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Company Confirmation Modal */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
+          onClick={() => setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl dark:bg-slate-900"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 text-base font-extrabold text-slate-900 dark:text-white">
+              <Trash2 size={18} className="text-red-600" />
+              <span>Delete {deleteTarget.name}?</span>
+            </div>
+            <p className="mt-1.5 text-xs text-slate-500">
+              This permanently removes <strong>{deleteTarget.name}</strong> (
+              {deleteTarget.companyId}) along with its employees, attendance records,
+              and transactions.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onDeleteCompany(deleteTarget.companyId);
+                  setDeleteTarget(null);
+                }}
+                className="rounded-xl bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-700"
+              >
+                Delete Permanently
               </button>
             </div>
           </div>
