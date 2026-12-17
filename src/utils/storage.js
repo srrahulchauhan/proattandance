@@ -1,7 +1,7 @@
 import { getCurrentMonthKey, getTodayISO, getWeekdayName, shiftMonth } from './dateUtils';
 
-const STORAGE_KEY = 'attendance_pro_saas_v4';
-const UI_STATE_KEY = 'attendance_pro_ui_state_v1';
+export const STORAGE_KEY = 'attendance_pro_saas_v4';
+export const UI_STATE_KEY = 'attendance_pro_ui_state_v1';
 const PREV_STORAGE_KEY = 'attendance_pro_salary_system_v3';
 
 export const DEFAULT_POLICY = {

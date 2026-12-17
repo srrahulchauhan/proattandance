@@ -21,6 +21,7 @@ import {
   generateNextTransactionMeta,
 } from './utils/salaryCalculations';
 import {
+  STORAGE_KEY,
   clearAllSaaSData,
   loadSaaSState,
   loadUIState,
@@ -126,19 +127,43 @@ export function App() {
     });
   };
 
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
+
   useEffect(() => {
     saveSaaSState(appState);
   }, [appState]);
 
   useEffect(() => {
-    saveUIState({
+    const uiSnapshot = {
       currentView,
       initialReportTab,
       selectedEmployeeId,
       attendanceMonthKey,
       dateFilter,
-    });
+    };
+    saveUIState(uiSnapshot);
   }, [currentView, initialReportTab, selectedEmployeeId, attendanceMonthKey, dateFilter]);
+
+  // Flush to LocalStorage on tab hide/unload and sync changes across tabs
+  useEffect(() => {
+    const flushNow = () => {
+      saveSaaSState(appStateRef.current);
+    };
+    const handleStorageSync = (e) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        setAppState(loadSaaSState());
+      }
+    };
+    window.addEventListener('beforeunload', flushNow);
+    window.addEventListener('pagehide', flushNow);
+    window.addEventListener('storage', handleStorageSync);
+    return () => {
+      window.removeEventListener('beforeunload', flushNow);
+      window.removeEventListener('pagehide', flushNow);
+      window.removeEventListener('storage', handleStorageSync);
+    };
+  }, []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -172,7 +197,7 @@ export function App() {
       const firstActive =
         appState.companies.find((c) => c.status === 'Active') || appState.companies[0];
       if (firstActive) {
-        setAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
+        commitAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
       }
     }
   }, [appState.currentCompanyId, appState.companies]);
@@ -229,7 +254,7 @@ export function App() {
     if (view === 'dashboard' && currentCompany?.status === 'Inactive') {
       const firstActive = appState.companies.find((c) => c.status === 'Active');
       if (firstActive) {
-        setAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
+        commitAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
       }
     }
     setCurrentView(view);
@@ -621,7 +646,7 @@ export function App() {
             setCompanyModal({ isOpen: true, mode: 'add', company: null })
           }
           onToggleTheme={() =>
-            setAppState((prev) => ({
+            commitAppState((prev) => ({
               ...prev,
               settings: {
                 ...prev.settings,

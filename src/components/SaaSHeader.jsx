@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Bell,
   Calendar,
+  CheckCircle2,
   Menu,
   Moon,
   Settings,
@@ -54,6 +55,14 @@ export function SaaSHeader({
             <Calendar size={14} />
             <span>{getFilterLabel(dateFilter)}</span>
           </button>
+
+          <span
+            title="All changes auto-save to LocalStorage"
+            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <CheckCircle2 size={12} />
+            <span>Auto-saved</span>
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
