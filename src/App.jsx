@@ -574,10 +574,6 @@ export function App() {
                   todayDate={todayDate}
                   policy={appState.policy}
                   isTransitioning={isTransitioning}
-                  onChangeFilter={(nextFilter) => {
-                    triggerBriefSkeleton();
-                    setDateFilter(nextFilter);
-                  }}
                   onQuickMark={(empId, dt, st) =>
                     handleSaveAttendance({
                       companyId: currentCompany.companyId,
