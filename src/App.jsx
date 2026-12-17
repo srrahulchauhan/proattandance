@@ -23,8 +23,10 @@ import {
 import {
   clearAllSaaSData,
   loadSaaSState,
+  loadUIState,
   resetToPreviewState,
   saveSaaSState,
+  saveUIState,
 } from './utils/storage';
 import { AttendanceView } from './views/AttendanceView';
 import { CompaniesView } from './views/CompaniesView';
@@ -38,27 +40,44 @@ import { SettingsView } from './views/SettingsView';
 import { TransactionsView } from './views/TransactionsView';
 
 export function App() {
+  const todayDate = getTodayISO();
+  const currentMonth = getCurrentMonthKey();
+
   const [appState, setAppState] = useState(() => loadSaaSState());
-  const [currentView, setCurrentView] = useState('dashboard');
-  const [initialReportTab, setInitialReportTab] = useState('employee');
+
+  const initialUI = useMemo(
+    () =>
+      loadUIState({
+        currentView: 'dashboard',
+        initialReportTab: 'employee',
+        selectedEmployeeId: '',
+        attendanceMonthKey: currentMonth,
+        dateFilter: {
+          mode: 'monthly',
+          year: currentMonth.slice(0, 4),
+          month: currentMonth.slice(5, 7),
+          date: todayDate,
+          startDate: `${currentMonth}-01`,
+          endDate: todayDate,
+        },
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [currentView, setCurrentView] = useState(initialUI.currentView);
+  const [initialReportTab, setInitialReportTab] = useState(initialUI.initialReportTab);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [notificationsCount, setNotificationsCount] = useState(2);
 
-  const todayDate = getTodayISO();
-  const currentMonth = getCurrentMonthKey();
-
-  const [dateFilter, setDateFilter] = useState({
-    mode: 'monthly',
-    year: currentMonth.slice(0, 4),
-    month: currentMonth.slice(5, 7),
-    date: todayDate,
-    startDate: `${currentMonth}-01`,
-    endDate: todayDate,
-  });
-
-  const [attendanceMonthKey, setAttendanceMonthKey] = useState(currentMonth);
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+  const [dateFilter, setDateFilter] = useState(initialUI.dateFilter);
+  const [attendanceMonthKey, setAttendanceMonthKey] = useState(
+    initialUI.attendanceMonthKey
+  );
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState(
+    initialUI.selectedEmployeeId
+  );
 
   // Modals
   const [companyModal, setCompanyModal] = useState({
@@ -89,9 +108,37 @@ export function App() {
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
+  const showToast = (msg) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3400);
+  };
+
+  // Synchronous + effect-backed LocalStorage persistence
+  const commitAppState = (updater) => {
+    setAppState((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      const res = saveSaaSState(next);
+      if (!res?.ok && res?.error) {
+        window.setTimeout(() => showToast(res.error), 0);
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     saveSaaSState(appState);
   }, [appState]);
+
+  useEffect(() => {
+    saveUIState({
+      currentView,
+      initialReportTab,
+      selectedEmployeeId,
+      attendanceMonthKey,
+      dateFilter,
+    });
+  }, [currentView, initialReportTab, selectedEmployeeId, attendanceMonthKey, dateFilter]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -101,12 +148,6 @@ export function App() {
       root.classList.remove('dark');
     }
   }, [appState.settings?.theme]);
-
-  const showToast = (msg) => {
-    setToast(msg);
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3400);
-  };
 
   const triggerBriefSkeleton = () => {
     setIsTransitioning(true);
@@ -198,13 +239,13 @@ export function App() {
   // Company Switcher & CRUD
   const handleSelectCompany = (companyId) => {
     triggerBriefSkeleton();
-    setAppState((prev) => ({ ...prev, currentCompanyId: companyId }));
+    commitAppState((prev) => ({ ...prev, currentCompanyId: companyId }));
     const comp = appState.companies.find((c) => c.companyId === companyId);
     if (comp) showToast(`Switched workspace to ${comp.name} (${comp.status})`);
   };
 
   const handleSaveCompany = (formData) => {
-    setAppState((prev) => {
+    commitAppState((prev) => {
       const exists = prev.companies.some((c) => c.companyId === formData.companyId);
       if (exists) {
         return {
@@ -233,7 +274,7 @@ export function App() {
   };
 
   const handleLeaveCompany = (companyId, leavingDate) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       companies: prev.companies.map((c) =>
         c.companyId === companyId
@@ -245,7 +286,7 @@ export function App() {
   };
 
   const handleReactivateCompany = (companyId) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       companies: prev.companies.map((c) =>
         c.companyId === companyId ? { ...c, status: 'Active', leavingDate: '' } : c
@@ -257,7 +298,7 @@ export function App() {
 
   const handleDeleteCompany = (companyId) => {
     const target = appState.companies.find((c) => c.companyId === companyId);
-    setAppState((prev) => {
+    commitAppState((prev) => {
       const remainingCompanies = prev.companies.filter(
         (c) => c.companyId !== companyId
       );
@@ -284,7 +325,7 @@ export function App() {
 
   // Employee CRUD
   const handleSaveEmployee = (formData) => {
-    setAppState((prev) => {
+    commitAppState((prev) => {
       if (employeeModal.mode === 'edit' && employeeModal.employee) {
         return {
           ...prev,
@@ -343,6 +384,7 @@ export function App() {
         counters: { ...prev.counters, employee: prev.counters.employee + 1 },
       };
     });
+    setSelectedEmployeeId(formData.id);
     setEmployeeModal({ isOpen: false, mode: 'add', employee: null });
     showToast(
       employeeModal.mode === 'edit'
@@ -352,7 +394,7 @@ export function App() {
   };
 
   const handleToggleEmployeeStatus = (employeeId, nextStatus) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       employees: prev.employees.map((e) =>
         e.id === employeeId ? { ...e, status: nextStatus } : e
@@ -362,7 +404,7 @@ export function App() {
   };
 
   const handleDeleteEmployee = (employeeId) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       employees: prev.employees.filter((e) => e.id !== employeeId),
       attendanceRecords: prev.attendanceRecords.filter(
@@ -396,7 +438,7 @@ export function App() {
       ? calculateAttendanceRecord(normalizedPayload, emp, appState.policy)
       : { earnedAmount: 0 };
 
-    setAppState((prev) => {
+    commitAppState((prev) => {
       const existing = prev.attendanceRecords.find((r) => r.id === key);
       return {
         ...prev,
@@ -430,7 +472,7 @@ export function App() {
       return;
     }
     const nowIso = new Date().toISOString();
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       attendanceRecords: deduplicateAttendance([
         ...prev.attendanceRecords,
@@ -455,7 +497,7 @@ export function App() {
   };
 
   const handleDeleteAttendance = (recordId) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       attendanceRecords: prev.attendanceRecords.filter((r) => r.id !== recordId),
     }));
@@ -466,7 +508,7 @@ export function App() {
   // Transactions & Payments (Duplicate Guard)
   const handleSaveTransaction = (payload) => {
     if (transactionModal.mode === 'edit' && payload.transactionId) {
-      setAppState((prev) => ({
+      commitAppState((prev) => ({
         ...prev,
         transactions: prev.transactions.map((t) =>
           t.transactionId === payload.transactionId ? payload : t
@@ -510,7 +552,7 @@ export function App() {
       transactionNumber: meta.transactionNumber,
     };
 
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       transactions: [...prev.transactions, newTx],
       counters: { ...prev.counters, transaction: meta.nextCounter },
@@ -527,7 +569,7 @@ export function App() {
   };
 
   const handleDeleteTransaction = (transactionId) => {
-    setAppState((prev) => ({
+    commitAppState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.transactionId !== transactionId),
     }));
@@ -859,7 +901,7 @@ export function App() {
                   policy={appState.policy}
                   settings={appState.settings}
                   onToggleTheme={() =>
-                    setAppState((prev) => ({
+                    commitAppState((prev) => ({
                       ...prev,
                       settings: {
                         ...prev.settings,
@@ -868,14 +910,14 @@ export function App() {
                     }))
                   }
                   onUpdatePolicy={(key, val) => {
-                    setAppState((prev) => ({
+                    commitAppState((prev) => ({
                       ...prev,
                       policy: { ...prev.policy, [key]: val },
                     }));
                     showToast('Updated salary policy & recalculated totals');
                   }}
                   onUpdateSettings={(partial) => {
-                    setAppState((prev) => ({
+                    commitAppState((prev) => ({
                       ...prev,
                       settings: { ...prev.settings, ...partial },
                     }));

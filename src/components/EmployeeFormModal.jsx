@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Camera, Trash2, X } from 'lucide-react';
 import { getTodayISO } from '../utils/dateUtils';
+import { compressImageFile } from '../utils/imageUtils';
 import { formatCurrency } from '../utils/salaryCalculations';
 
 const WEEKLY_OFF_OPTIONS = ['Sunday', 'Saturday', 'Friday', 'None'];
@@ -90,16 +91,13 @@ export function EmployeeFormModal({
   const rateChanged =
     mode === 'edit' && employee && Number(form.dailyRate) !== Number(employee.dailyRate);
 
-  const handlePhotoUpload = (e) => {
+  const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === 'string') {
-        setForm((prev) => ({ ...prev, photo: reader.result }));
-      }
-    };
-    reader.readAsDataURL(file);
+    const compressed = await compressImageFile(file, 320, 0.78);
+    if (compressed) {
+      setForm((prev) => ({ ...prev, photo: compressed }));
+    }
   };
 
   const handleMonthlyChange = (val) => {

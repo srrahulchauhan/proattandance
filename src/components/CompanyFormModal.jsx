@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, FileText, Trash2, Upload, X } from 'lucide-react';
 import { calculateDurationFromDates, getTodayISO } from '../utils/dateUtils';
+import { compressImageFile } from '../utils/imageUtils';
 import { formatCurrency } from '../utils/salaryCalculations';
 
 const EMPLOYMENT_TYPES = ['Full-Time', 'Part-Time', 'Contract', 'Intern', 'Freelance'];
 
-function readFileAsDataUrl(file, cb) {
+function readFileAsDataUrl(file, cb, onError) {
   if (!file) return;
+  if (file.size > 1.5 * 1024 * 1024) {
+    onError?.('File must be under 1.5 MB so browser storage persists reliably.');
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
     if (typeof reader.result === 'string') {
@@ -241,11 +246,16 @@ export function CompanyFormModal({
                         type="file"
                         accept="image/*"
                         className="hidden"
-                        onChange={(e) =>
-                          readFileAsDataUrl(e.target.files?.[0], (res) =>
-                            setForm((p) => ({ ...p, logo: res.dataUrl }))
-                          )
-                        }
+                        onChange={async (e) => {
+                          const compressed = await compressImageFile(
+                            e.target.files?.[0],
+                            320,
+                            0.78
+                          );
+                          if (compressed) {
+                            setForm((p) => ({ ...p, logo: compressed }));
+                          }
+                        }}
                       />
                     </label>
                     {form.logo && (
@@ -532,12 +542,15 @@ export function CompanyFormModal({
                         type="file"
                         className="hidden"
                         onChange={(e) =>
-                          readFileAsDataUrl(e.target.files?.[0], (fileObj) =>
-                            setForm((p) => ({
-                              ...p,
-                              offerLetterFile: fileObj,
-                              offerLetterReceived: 'Yes',
-                            }))
+                          readFileAsDataUrl(
+                            e.target.files?.[0],
+                            (fileObj) =>
+                              setForm((p) => ({
+                                ...p,
+                                offerLetterFile: fileObj,
+                                offerLetterReceived: 'Yes',
+                              })),
+                            setError
                           )
                         }
                       />
@@ -583,11 +596,14 @@ export function CompanyFormModal({
                             type="file"
                             className="hidden"
                             onChange={(e) =>
-                              readFileAsDataUrl(e.target.files?.[0], (fileObj) =>
-                                setForm((p) => ({
-                                  ...p,
-                                  documents: { ...p.documents, [docItem.key]: fileObj },
-                                }))
+                              readFileAsDataUrl(
+                                e.target.files?.[0],
+                                (fileObj) =>
+                                  setForm((p) => ({
+                                    ...p,
+                                    documents: { ...p.documents, [docItem.key]: fileObj },
+                                  })),
+                                setError
                               )
                             }
                           />

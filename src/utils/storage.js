@@ -1,6 +1,7 @@
 import { getCurrentMonthKey, getTodayISO, getWeekdayName, shiftMonth } from './dateUtils';
 
 const STORAGE_KEY = 'attendance_pro_saas_v4';
+const UI_STATE_KEY = 'attendance_pro_ui_state_v1';
 const PREV_STORAGE_KEY = 'attendance_pro_salary_system_v3';
 
 export const DEFAULT_POLICY = {
@@ -633,8 +634,40 @@ export function loadSaaSState() {
 export function saveSaaSState(state) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err?.name === 'QuotaExceededError'
+          ? 'Storage limit reached — remove large uploaded files to keep saving.'
+          : 'Failed to save changes to LocalStorage.',
+    };
+  }
+}
+
+export function loadUIState(fallback) {
+  try {
+    const raw = localStorage.getItem(UI_STATE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    return {
+      ...fallback,
+      ...parsed,
+      dateFilter: parsed?.dateFilter
+        ? { ...fallback.dateFilter, ...parsed.dateFilter }
+        : fallback.dateFilter,
+    };
   } catch {
-    // Ignore storage quota warnings
+    return fallback;
+  }
+}
+
+export function saveUIState(uiState) {
+  try {
+    localStorage.setItem(UI_STATE_KEY, JSON.stringify(uiState));
+  } catch {
+    // Ignore UI state persistence errors
   }
 }
 
