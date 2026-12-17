@@ -183,114 +183,48 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
-      {/* Quick Mark Attendance Panel */}
+      {/* Clean Hero Banner (No employee rows crammed inside) */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
-        className="flex flex-col justify-between rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-5 text-white shadow-xl shadow-blue-600/20 relative overflow-hidden"
+        className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-5 sm:p-6 text-white shadow-xl shadow-blue-600/20 relative overflow-hidden"
       >
         <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
 
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span>{currentCompany.name}</span>
-              <span>•</span>
-              <span>{getFilterLabel(dateFilter)}</span>
-            </div>
-            <h1 className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight">
-              Quick Mark Attendance ({formatDisplayDate(quickMarkDate)})
-            </h1>
+        <div>
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-xs">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span>{currentCompany.name}</span>
+            <span>•</span>
+            <span>{getFilterLabel(dateFilter)}</span>
           </div>
+          <h1 className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight">
+            {currentCompany.name} Overview
+          </h1>
+          <p className="mt-1 text-xs sm:text-sm font-medium text-blue-100">
+            {formatDisplayDate(quickMarkDate)} • {stats.totalActiveEmployees} Active
+            Employees • Earned {formatCurrency(stats.totalSalaryEarned)}
+          </p>
+        </div>
 
-          {!isCompanyInactive && (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {!isCompanyInactive ? (
             <button
               type="button"
               onClick={() => onOpenMarkModal(companyEmployees[0]?.id, quickMarkDate)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-blue-700 shadow-md hover:bg-blue-50 active:scale-95 transition"
+              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 shadow-md hover:bg-blue-50 active:scale-95 transition"
             >
-              <Fingerprint size={15} />
-              <span>Mark Modal</span>
+              <Fingerprint size={16} />
+              <span>Mark Attendance</span>
             </button>
+          ) : (
+            <div className="inline-flex items-center gap-2 rounded-2xl bg-amber-400/20 border border-amber-200/30 px-3.5 py-2 text-xs font-bold text-amber-100">
+              <AlertTriangle size={15} className="shrink-0 text-amber-300" />
+              <span>Inactive Company (Read Only)</span>
+            </div>
           )}
         </div>
-
-        {isCompanyInactive ? (
-          <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-amber-400/20 border border-amber-200/30 p-3.5 text-xs font-bold text-amber-100">
-            <AlertTriangle size={18} className="shrink-0 text-amber-300" />
-            <span>
-              {currentCompany.name} is Inactive. Attendance marking is disabled — historical
-              attendance, salary, and reports remain accessible.
-            </span>
-          </div>
-        ) : companyEmployees.length === 0 ? (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/10 p-3.5">
-            <span className="text-xs font-semibold text-blue-100">
-              No active employees in {currentCompany.name} yet.
-            </span>
-            <button
-              type="button"
-              onClick={onOpenAddEmployee}
-              className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-700"
-            >
-              <UserPlus size={14} />
-              Add Employee
-            </button>
-          </div>
-        ) : (
-          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {companyEmployees.slice(0, 4).map((emp) => {
-              const rawRec = quickMarkMap.get(emp.id);
-              const calc = rawRec ? calculateAttendanceRecord(rawRec, emp, policy) : null;
-              return (
-                <div
-                  key={emp.id}
-                  className="flex items-center justify-between gap-2 rounded-2xl bg-white/12 px-3 py-2 backdrop-blur-xs border border-white/10"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('profile', emp.id)}
-                    className="flex min-w-0 items-center gap-2 text-left"
-                  >
-                    <Avatar employee={emp} size={32} online />
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-extrabold text-white">
-                        {emp.name}
-                      </div>
-                      <div className="text-[10.5px] font-semibold text-blue-100">
-                        {calc ? `${calc.status} (${formatCurrency(calc.earnedAmount)})` : 'Unmarked'}
-                      </div>
-                    </div>
-                  </button>
-
-                  <div className="flex items-center gap-1 shrink-0">
-                    {[
-                      { code: 'P', st: 'Present', cls: 'bg-emerald-500 text-white' },
-                      { code: 'H', st: 'Half Day', cls: 'bg-amber-500 text-white' },
-                      { code: 'A', st: 'Absent', cls: 'bg-red-500 text-white' },
-                    ].map((b) => (
-                      <button
-                        key={b.code}
-                        type="button"
-                        onClick={() => onQuickMark(emp.id, quickMarkDate, b.st)}
-                        className={`h-7 w-7 rounded-lg text-[10.5px] font-extrabold transition active:scale-90 ${
-                          calc?.status === b.st
-                            ? `${b.cls} ring-2 ring-white`
-                            : 'bg-white/20 text-white hover:bg-white/30'
-                        }`}
-                        title={b.st}
-                      >
-                        {b.code}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
       </motion.div>
 
       {/* Loading Skeleton during filter/company switch OR 10 Live KPI Cards */}
@@ -471,58 +405,116 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Active Employees Live Roster */}
+      {/* Separate Dedicated Quick Mark Attendance Section */}
       <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
-            Active Employees — {currentCompany.name} ({formatDisplayDate(quickMarkDate)})
-          </h3>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+              Quick Mark Attendance — {formatDisplayDate(quickMarkDate)}
+            </h3>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+              Tap P, H, A, or Leave for instant calculation
+            </p>
+          </div>
           <button
             type="button"
             onClick={() => onNavigate('employees')}
             className="text-xs font-bold text-blue-600 hover:underline"
           >
-            Manage All Employees →
+            Manage Employees →
           </button>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {companyEmployees.map((emp) => {
-            const raw = quickMarkMap.get(emp.id);
-            const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
-            const meta = calc ? STATUS_META[calc.status] : null;
-            return (
-              <div
-                key={emp.id}
-                onClick={() => onNavigate('profile', emp.id)}
-                className="flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 transition hover:border-blue-200 dark:border-slate-800 dark:bg-slate-800/60"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar employee={emp} size={42} online />
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                        {emp.name}
-                      </div>
-                      <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
-                        {emp.id} • {emp.designation} • {formatCurrency(emp.dailyRate)}/day
+        {isCompanyInactive ? (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs font-bold text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+            {currentCompany.name} is Inactive. Reactivate the company to mark attendance.
+          </div>
+        ) : companyEmployees.length === 0 ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-blue-200 bg-blue-50/40 p-4 dark:border-slate-700 dark:bg-slate-800/50">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+              No active employees in {currentCompany.name} yet.
+            </span>
+            <button
+              type="button"
+              onClick={onOpenAddEmployee}
+              className="inline-flex items-center gap-1.5 rounded-full bg-blue-600 px-4 py-2 text-xs font-bold text-white"
+            >
+              <UserPlus size={14} />
+              Add Employee
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+            {companyEmployees.map((emp) => {
+              const raw = quickMarkMap.get(emp.id);
+              const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
+              const meta = calc ? STATUS_META[calc.status] : null;
+              return (
+                <div
+                  key={emp.id}
+                  onClick={() => onNavigate('profile', emp.id)}
+                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5 transition hover:border-blue-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-800/60"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar employee={emp} size={42} online />
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                          {emp.name}
+                        </div>
+                        <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                          {emp.id} • {formatCurrency(emp.dailyRate)}/day
+                        </div>
                       </div>
                     </div>
+                    {calc ? (
+                      <div className="text-right shrink-0">
+                        <span
+                          className={`inline-block rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${meta.badge}`}
+                        >
+                          {calc.status}
+                        </span>
+                        <div className="mt-0.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                          {formatCurrency(calc.earnedAmount)}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        Unmarked
+                      </span>
+                    )}
                   </div>
-                  {calc ? (
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${meta.badge}`}>
-                      {calc.status}
-                    </span>
-                  ) : (
-                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                      Unmarked
-                    </span>
-                  )}
+
+                  <div
+                    className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5 dark:border-slate-700"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {[
+                      { code: 'P', st: 'Present', cls: 'bg-emerald-600 text-white border-emerald-600' },
+                      { code: 'H', st: 'Half Day', cls: 'bg-amber-500 text-white border-amber-500' },
+                      { code: 'A', st: 'Absent', cls: 'bg-red-600 text-white border-red-600' },
+                      { code: 'Leave', st: 'Leave', cls: 'bg-violet-600 text-white border-violet-600' },
+                    ].map((b) => (
+                      <button
+                        key={b.code}
+                        type="button"
+                        onClick={() => onQuickMark(emp.id, quickMarkDate, b.st)}
+                        className={`rounded-xl border py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                          calc?.status === b.st
+                            ? `${b.cls} shadow-xs`
+                            : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                        }`}
+                        title={b.st}
+                      >
+                        {b.code}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
