@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { AlertCircle, Check, Trash2, X } from 'lucide-react';
-import {
-  ATTENDANCE_STATUSES,
-  STATUS_META,
-} from '../utils/salaryCalculations';
+import { ATTENDANCE_STATUSES, STATUS_META } from '../utils/salaryCalculations';
 
 export function AttendanceFormModal({
   isOpen,
+  company,
   employees,
   existingRecords,
   initialEmployeeId,
@@ -22,15 +20,22 @@ export function AttendanceFormModal({
   const [checkOut, setCheckOut] = useState('06:00 PM');
   const [notes, setNotes] = useState('');
 
+  const activeEmployees = employees.filter(
+    (e) => e.companyId === company?.companyId && e.status === 'Active'
+  );
+
   useEffect(() => {
     if (!isOpen) return;
-    const empId = initialEmployeeId || employees[0]?.id || '';
+    const empId = initialEmployeeId || activeEmployees[0]?.id || '';
     const dt = initialDate || '';
     setEmployeeId(empId);
     setDate(dt);
 
     const match = existingRecords.find(
-      (r) => r.employeeId === empId && r.date === dt
+      (r) =>
+        r.companyId === company?.companyId &&
+        r.employeeId === empId &&
+        r.date === dt
     );
     if (match) {
       setStatus(match.status);
@@ -43,19 +48,30 @@ export function AttendanceFormModal({
       setCheckOut('06:00 PM');
       setNotes('');
     }
-  }, [isOpen, initialEmployeeId, initialDate, employees, existingRecords]);
+  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, existingRecords]);
 
   if (!isOpen) return null;
 
+  const isCompanyInactive = company?.status === 'Inactive';
   const existingRecord = existingRecords.find(
-    (r) => r.employeeId === employeeId && r.date === date
+    (r) =>
+      r.companyId === company?.companyId &&
+      r.employeeId === employeeId &&
+      r.date === date
   );
+
+  const selectedEmp = employees.find((e) => e.id === employeeId);
+  const isEmpInactive = selectedEmp?.status === 'Inactive';
+  const blocked = isCompanyInactive || (isEmpInactive && !existingRecord);
 
   const handleEmployeeOrDateChange = (nextEmpId, nextDate) => {
     setEmployeeId(nextEmpId);
     setDate(nextDate);
     const found = existingRecords.find(
-      (r) => r.employeeId === nextEmpId && r.date === nextDate
+      (r) =>
+        r.companyId === company?.companyId &&
+        r.employeeId === nextEmpId &&
+        r.date === nextDate
     );
     if (found) {
       setStatus(found.status);
@@ -67,8 +83,9 @@ export function AttendanceFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!employeeId || !date) return;
+    if (!employeeId || !date || blocked) return;
     onSave({
+      companyId: company.companyId,
       employeeId,
       date,
       status,
@@ -80,68 +97,88 @@ export function AttendanceFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl"
+        className="animate-sheet-up w-full max-w-lg max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl dark:bg-slate-900 dark:border dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 sm:hidden" />
-        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3">
-          <h2 className="text-lg font-extrabold text-slate-900">
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
+
+        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
             {existingRecord ? 'Edit Attendance' : 'Mark Attendance'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100"
+            className="rounded-xl p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <X size={18} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {existingRecord && (
-            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs font-semibold text-amber-800">
+          {blocked && (
+            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>
+                {isCompanyInactive
+                  ? 'Inactive company: new attendance marking is disabled.'
+                  : 'Inactive employee: reactivate employee before marking attendance.'}
+              </span>
+            </div>
+          )}
+
+          {existingRecord && !blocked && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
               <AlertCircle size={15} className="mt-0.5 shrink-0 text-amber-600" />
               <span>
-                Attendance already marked for this date ({existingRecord.status}). Saving
-                will update this record without creating a duplicate.
+                Already marked ({existingRecord.status}) — saving updates this record.
               </span>
             </div>
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Employee</label>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Employee
+              </label>
               <select
                 value={employeeId}
                 onChange={(e) => handleEmployeeOrDateChange(e.target.value, date)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               >
-                {employees.map((emp) => (
+                {activeEmployees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name} ({emp.id})
                   </option>
                 ))}
+                {selectedEmp && selectedEmp.status === 'Inactive' && (
+                  <option value={selectedEmp.id}>
+                    {selectedEmp.name} ({selectedEmp.id} • Inactive)
+                  </option>
+                )}
               </select>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-700">Date</label>
+              <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                Date
+              </label>
               <input
                 type="date"
                 value={date}
                 onChange={(e) => handleEmployeeOrDateChange(employeeId, e.target.value)}
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
               />
             </div>
           </div>
 
           <div>
-            <label className="mb-2 block text-xs font-bold text-slate-700">
-              Attendance Status
+            <label className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">
+              Status
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {ATTENDANCE_STATUSES.map((st) => {
@@ -151,11 +188,12 @@ export function AttendanceFormModal({
                   <button
                     key={st}
                     type="button"
+                    disabled={blocked}
                     onClick={() => setStatus(st)}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
                       active
-                        ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/15'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/15 dark:bg-blue-950/60 dark:text-blue-300'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                     }`}
                   >
                     <span className="flex items-center gap-2">
@@ -175,34 +213,40 @@ export function AttendanceFormModal({
           {(status === 'Present' || status === 'Half Day') && (
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Check In</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Check In
+                </label>
                 <input
                   type="text"
                   value={checkIn}
                   onChange={(e) => setCheckIn(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-700">Check Out</label>
+                <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Check Out
+                </label>
                 <input
                   type="text"
                   value={checkOut}
                   onChange={(e) => setCheckOut(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 />
               </div>
             </div>
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-bold text-slate-700">Notes</label>
+            <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
+              Notes
+            </label>
             <input
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Optional remarks..."
-              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </div>
 
@@ -224,15 +268,16 @@ export function AttendanceFormModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-xl bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/25 hover:brightness-105"
+                disabled={blocked}
+                className="rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/25 disabled:opacity-50"
               >
-                {existingRecord ? 'Update Attendance' : 'Save Attendance'}
+                {existingRecord ? 'Update' : 'Save'}
               </button>
             </div>
           </div>

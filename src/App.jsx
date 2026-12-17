@@ -1,38 +1,71 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Fingerprint, Plus, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CheckCircle2, X } from 'lucide-react';
 import { AttendanceFormModal } from './components/AttendanceFormModal';
 import { BottomNav } from './components/BottomNav';
+import { CompanyFormModal } from './components/CompanyFormModal';
 import { EmployeeFormModal } from './components/EmployeeFormModal';
-import { MobileAppBar } from './components/MobileAppBar';
-import { PaymentModal } from './components/PaymentModal';
-import { PolicyModal } from './components/PolicyModal';
+import { MobileDrawer } from './components/MobileDrawer';
+import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
+import { TransactionModal } from './components/TransactionModal';
 import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
+  calculateAllCompaniesComparison,
   calculateAttendanceRecord,
-  calculateDashboardStats,
+  calculateCompanyDashboardStats,
   deduplicateAttendance,
   formatCurrency,
+  generateNextCompanyId,
   generateNextEmployeeId,
+  generateNextTransactionMeta,
 } from './utils/salaryCalculations';
-import { clearDatabaseState, loadAppState, saveAppState } from './utils/storage';
-import { AttendanceCalendarView } from './views/AttendanceCalendarView';
+import {
+  clearAllSaaSData,
+  loadSaaSState,
+  resetToPreviewState,
+  saveSaaSState,
+} from './utils/storage';
+import { AttendanceView } from './views/AttendanceView';
+import { CompaniesView } from './views/CompaniesView';
 import { DashboardView } from './views/DashboardView';
 import { EmployeeSalaryProfileView } from './views/EmployeeSalaryProfileView';
 import { EmployeesView } from './views/EmployeesView';
-import { MarkAttendanceView } from './views/MarkAttendanceView';
+import { EmploymentHistoryView } from './views/EmploymentHistoryView';
 import { ReportsView } from './views/ReportsView';
+import { SalaryManagementView } from './views/SalaryManagementView';
+import { SettingsView } from './views/SettingsView';
+import { TransactionsView } from './views/TransactionsView';
 
 export function App() {
-  const [appState, setAppState] = useState(() => loadAppState());
+  const [appState, setAppState] = useState(() => loadSaaSState());
   const [currentView, setCurrentView] = useState('dashboard');
   const [initialReportTab, setInitialReportTab] = useState('employee');
-  const [monthKey, setMonthKey] = useState(() => getCurrentMonthKey());
-  const [selectedEmployeeId, setSelectedEmployeeId] = useState(
-    () => loadAppState().employees[0]?.id || ''
-  );
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [notificationsCount, setNotificationsCount] = useState(2);
 
-  // Modals state
+  const todayDate = getTodayISO();
+  const currentMonth = getCurrentMonthKey();
+
+  const [dateFilter, setDateFilter] = useState({
+    mode: 'monthly',
+    year: currentMonth.slice(0, 4),
+    month: currentMonth.slice(5, 7),
+    date: todayDate,
+    startDate: `${currentMonth}-01`,
+    endDate: todayDate,
+  });
+
+  const [attendanceMonthKey, setAttendanceMonthKey] = useState(currentMonth);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState('');
+
+  // Modals
+  const [companyModal, setCompanyModal] = useState({
+    isOpen: false,
+    mode: 'add',
+    company: null,
+  });
   const [employeeModal, setEmployeeModal] = useState({
     isOpen: false,
     mode: 'add',
@@ -43,198 +76,332 @@ export function App() {
     employeeId: '',
     date: '',
   });
-  const [paymentModal, setPaymentModal] = useState({
+  const [transactionModal, setTransactionModal] = useState({
     isOpen: false,
-    employee: null,
+    mode: 'add',
+    transaction: null,
+    initialEmployee: null,
+    initialType: 'Salary Payment',
     remainingPayable: 0,
   });
-  const [policyModalOpen, setPolicyModalOpen] = useState(false);
 
   // Toast
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
-  const todayDate = getTodayISO();
+  useEffect(() => {
+    saveSaaSState(appState);
+  }, [appState]);
 
   useEffect(() => {
-    saveAppState(appState);
-  }, [appState]);
+    const root = document.documentElement;
+    if (appState.settings?.theme === 'dark') {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+  }, [appState.settings?.theme]);
 
   const showToast = (msg) => {
     setToast(msg);
-    if (toastTimer.current) {
-      window.clearTimeout(toastTimer.current);
-    }
-    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 3400);
   };
 
+  const triggerBriefSkeleton = () => {
+    setIsTransitioning(true);
+    window.setTimeout(() => setIsTransitioning(false), 180);
+  };
+
+  const currentCompany = useMemo(() => {
+    return (
+      appState.companies.find((c) => c.companyId === appState.currentCompanyId) ||
+      appState.companies.find((c) => c.status === 'Active') ||
+      appState.companies[0] ||
+      null
+    );
+  }, [appState.companies, appState.currentCompanyId]);
+
+  useEffect(() => {
+    if (!currentCompany) return;
+    const companyEmps = appState.employees.filter(
+      (e) => e.companyId === currentCompany.companyId
+    );
+    if (!companyEmps.some((e) => e.id === selectedEmployeeId)) {
+      setSelectedEmployeeId(companyEmps[0]?.id || '');
+    }
+  }, [currentCompany, appState.employees, selectedEmployeeId]);
+
+  const dashboardStats = useMemo(
+    () =>
+      calculateCompanyDashboardStats({
+        company: currentCompany,
+        employees: appState.employees,
+        attendanceRecords: appState.attendanceRecords,
+        transactions: appState.transactions,
+        dateFilter,
+        policy: appState.policy,
+      }),
+    [currentCompany, appState, dateFilter]
+  );
+
+  const companiesComparison = useMemo(
+    () =>
+      calculateAllCompaniesComparison({
+        companies: appState.companies,
+        employees: appState.employees,
+        attendanceRecords: appState.attendanceRecords,
+        transactions: appState.transactions,
+        dateFilter,
+        policy: appState.policy,
+      }),
+    [appState, dateFilter]
+  );
+
+  const nextCompanyId = useMemo(
+    () => generateNextCompanyId(appState.companies, appState.counters?.company),
+    [appState.companies, appState.counters?.company]
+  );
+
+  const nextEmployeeId = useMemo(
+    () => generateNextEmployeeId(appState.employees, appState.counters?.employee),
+    [appState.employees, appState.counters?.employee]
+  );
+
   const navigate = (view, empId, reportTab) => {
-    if (empId) {
-      setSelectedEmployeeId(empId);
-    }
-    if (reportTab) {
-      setInitialReportTab(reportTab);
-    }
+    if (empId) setSelectedEmployeeId(empId);
+    if (reportTab) setInitialReportTab(reportTab);
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const dashboardStats = useMemo(
-    () =>
-      calculateDashboardStats({
-        employees: appState.employees,
-        attendanceRecords: appState.attendanceRecords,
-        payments: appState.payments,
-        todayDate,
-        monthKey,
-        policy: appState.policy,
-      }),
-    [appState, todayDate, monthKey]
-  );
+  // Company Switcher & CRUD
+  const handleSelectCompany = (companyId) => {
+    triggerBriefSkeleton();
+    setAppState((prev) => ({ ...prev, currentCompanyId: companyId }));
+    const comp = appState.companies.find((c) => c.companyId === companyId);
+    if (comp) showToast(`Switched workspace to ${comp.name} (${comp.status})`);
+  };
 
-  const nextEmployeeId = useMemo(
-    () => generateNextEmployeeId(appState.employees, appState.idCounter),
-    [appState.employees, appState.idCounter]
-  );
+  const handleSaveCompany = (formData) => {
+    setAppState((prev) => {
+      const exists = prev.companies.some((c) => c.companyId === formData.companyId);
+      if (exists) {
+        return {
+          ...prev,
+          companies: prev.companies.map((c) =>
+            c.companyId === formData.companyId ? formData : c
+          ),
+        };
+      }
+      return {
+        ...prev,
+        companies: [...prev.companies, formData],
+        currentCompanyId: formData.companyId,
+        counters: {
+          ...prev.counters,
+          company: prev.counters.company + 1,
+        },
+      };
+    });
+    setCompanyModal({ isOpen: false, mode: 'add', company: null });
+    showToast(
+      companyModal.mode === 'edit'
+        ? `Updated ${formData.name}`
+        : `Created & switched to ${formData.name}`
+    );
+  };
+
+  const handleLeaveCompany = (companyId, leavingDate) => {
+    setAppState((prev) => ({
+      ...prev,
+      companies: prev.companies.map((c) =>
+        c.companyId === companyId
+          ? { ...c, status: 'Inactive', leavingDate }
+          : c
+      ),
+    }));
+    showToast('Company marked Inactive — all historical records preserved');
+  };
+
+  const handleReactivateCompany = (companyId) => {
+    setAppState((prev) => ({
+      ...prev,
+      companies: prev.companies.map((c) =>
+        c.companyId === companyId ? { ...c, status: 'Active', leavingDate: '' } : c
+      ),
+      currentCompanyId: companyId,
+    }));
+    showToast('Company reactivated and selected');
+  };
 
   // Employee CRUD
   const handleSaveEmployee = (formData) => {
     setAppState((prev) => {
       if (employeeModal.mode === 'edit' && employeeModal.employee) {
-        const updatedEmployees = prev.employees.map((emp) => {
-          if (emp.id !== formData.id) return emp;
+        return {
+          ...prev,
+          employees: prev.employees.map((emp) => {
+            if (emp.id !== formData.id) return emp;
+            const baseHistory = Array.isArray(emp.rateHistory)
+              ? [...emp.rateHistory]
+              : [{ effectiveDate: emp.joiningDate || todayDate, rate: emp.dailyRate }];
 
-          const baseHistory = Array.isArray(emp.rateHistory)
-            ? [...emp.rateHistory]
-            : [{ effectiveDate: emp.joiningDate || todayDate, rate: emp.dailyRate }];
-
-          let nextHistory = baseHistory;
-          if (Number(formData.dailyRate) !== Number(emp.dailyRate)) {
-            if (formData.rateApplyScope === 'all') {
-              nextHistory = [
-                {
-                  effectiveDate: formData.joiningDate || todayDate,
-                  rate: Number(formData.dailyRate),
-                },
-              ];
-            } else {
-              const effDate = formData.rateEffectiveDate || todayDate;
-              nextHistory = [
-                ...baseHistory.filter((h) => h.effectiveDate !== effDate),
-                { effectiveDate: effDate, rate: Number(formData.dailyRate) },
-              ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+            let nextHistory = baseHistory;
+            if (Number(formData.dailyRate) !== Number(emp.dailyRate)) {
+              if (formData.rateApplyScope === 'all') {
+                nextHistory = [
+                  {
+                    effectiveDate: formData.joiningDate || todayDate,
+                    rate: Number(formData.dailyRate),
+                  },
+                ];
+              } else {
+                const effDate = formData.rateEffectiveDate || todayDate;
+                nextHistory = [
+                  ...baseHistory.filter((h) => h.effectiveDate !== effDate),
+                  { effectiveDate: effDate, rate: Number(formData.dailyRate) },
+                ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+              }
             }
-          }
 
-          return {
-            ...emp,
-            name: formData.name,
-            photo: formData.photo,
-            mobile: formData.mobile,
-            company: formData.company,
-            department: formData.department,
-            designation: formData.designation,
-            joiningDate: formData.joiningDate,
-            dailyRate: Number(formData.dailyRate),
-            rateHistory: nextHistory,
-            monthlyWorkingDays: Number(formData.monthlyWorkingDays),
-            weeklyOff: formData.weeklyOff,
-            status: formData.status,
-            gender: formData.gender,
-          };
-        });
-
-        return { ...prev, employees: updatedEmployees };
+            return {
+              ...emp,
+              ...formData,
+              employeeId: formData.id,
+              rateHistory: nextHistory,
+            };
+          }),
+        };
       }
 
-      const newEmployee = {
-        id: formData.id,
-        name: formData.name,
-        photo: formData.photo,
-        mobile: formData.mobile,
-        company: formData.company,
-        department: formData.department,
-        designation: formData.designation,
-        joiningDate: formData.joiningDate,
-        dailyRate: Number(formData.dailyRate),
+      const newEmp = {
+        ...formData,
+        employeeId: formData.id,
         rateHistory: [
           {
             effectiveDate: formData.joiningDate || todayDate,
             rate: Number(formData.dailyRate),
           },
         ],
-        monthlyWorkingDays: Number(formData.monthlyWorkingDays),
-        weeklyOff: formData.weeklyOff,
-        status: formData.status,
         avatarBg: '#E6EFFD',
         avatarSkin: '#E8B89A',
         avatarHair: '#1E2430',
         avatarShirt: '#1D4ED8',
-        gender: formData.gender,
       };
 
-      setSelectedEmployeeId((cur) => cur || newEmployee.id);
       return {
         ...prev,
-        employees: [...prev.employees, newEmployee],
-        idCounter: prev.idCounter + 1,
+        employees: [...prev.employees, newEmp],
+        counters: { ...prev.counters, employee: prev.counters.employee + 1 },
       };
     });
-
+    setEmployeeModal({ isOpen: false, mode: 'add', employee: null });
     showToast(
       employeeModal.mode === 'edit'
-        ? `Updated ${formData.name} (${formData.id})`
-        : `Created ${formData.name} (${formData.id})`
+        ? `Updated ${formData.name}`
+        : `Created employee ${formData.name} (${formData.id})`
     );
-    setEmployeeModal({ isOpen: false, mode: 'add', employee: null });
+  };
+
+  const handleToggleEmployeeStatus = (employeeId, nextStatus) => {
+    setAppState((prev) => ({
+      ...prev,
+      employees: prev.employees.map((e) =>
+        e.id === employeeId ? { ...e, status: nextStatus } : e
+      ),
+    }));
+    showToast(`Employee ${employeeId} marked ${nextStatus}`);
   };
 
   const handleDeleteEmployee = (employeeId) => {
-    setAppState((prev) => {
-      const remaining = prev.employees.filter((e) => e.id !== employeeId);
-      if (selectedEmployeeId === employeeId) {
-        setSelectedEmployeeId(remaining[0]?.id || '');
-      }
-      return {
-        ...prev,
-        employees: remaining,
-        attendanceRecords: prev.attendanceRecords.filter(
-          (r) => r.employeeId !== employeeId
-        ),
-        payments: prev.payments.filter((p) => p.employeeId !== employeeId),
-      };
-    });
-    showToast(`Deleted employee ${employeeId} and recalculated payroll`);
+    setAppState((prev) => ({
+      ...prev,
+      employees: prev.employees.filter((e) => e.id !== employeeId),
+      attendanceRecords: prev.attendanceRecords.filter(
+        (r) => r.employeeId !== employeeId
+      ),
+      transactions: prev.transactions.filter((t) => t.employeeId !== employeeId),
+    }));
+    showToast(`Deleted employee ${employeeId}`);
   };
 
-  // Attendance Upsert (duplicate-safe) & Delete
+  // Attendance Actions (Guarded for Active Company & Active Employee)
   const handleSaveAttendance = (payload) => {
-    const key = `${payload.employeeId}_${payload.date}`;
-    const existed = appState.attendanceRecords.some((r) => r.id === key);
+    const comp = appState.companies.find((c) => c.companyId === payload.companyId);
     const emp = appState.employees.find((e) => e.id === payload.employeeId);
+    const key = `${payload.companyId}_${payload.employeeId}_${payload.date}`;
+    const existed = appState.attendanceRecords.some((r) => r.id === key);
+
+    if (comp?.status === 'Inactive') {
+      showToast('Cannot mark attendance on an Inactive company');
+      return;
+    }
+    if (emp?.status === 'Inactive' && !existed) {
+      showToast('Cannot mark new attendance for an Inactive employee');
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
     const calc = emp
       ? calculateAttendanceRecord(payload, emp, appState.policy)
       : { earnedAmount: 0 };
 
+    setAppState((prev) => {
+      const existing = prev.attendanceRecords.find((r) => r.id === key);
+      return {
+        ...prev,
+        attendanceRecords: deduplicateAttendance([
+          ...prev.attendanceRecords,
+          {
+            ...payload,
+            id: key,
+            attendanceId: key,
+            createdAt: existing?.createdAt || nowIso,
+            updatedAt: nowIso,
+          },
+        ]),
+      };
+    });
+
+    setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
+    showToast(
+      existed
+        ? `Updated ${emp?.name || payload.employeeId} (${payload.status})`
+        : `Marked ${payload.status} for ${emp?.name || payload.employeeId} • +${formatCurrency(
+            calc.earnedAmount
+          )}`
+    );
+  };
+
+  const handleBulkMark = (entries) => {
+    if (currentCompany?.status === 'Inactive') {
+      showToast('Bulk attendance disabled on Inactive company');
+      return;
+    }
+    const nowIso = new Date().toISOString();
     setAppState((prev) => ({
       ...prev,
       attendanceRecords: deduplicateAttendance([
         ...prev.attendanceRecords,
-        { ...payload, id: key },
+        ...entries.map((entry) => ({
+          ...entry,
+          id: `${entry.companyId}_${entry.employeeId}_${entry.date}`,
+          attendanceId: `${entry.companyId}_${entry.employeeId}_${entry.date}`,
+          checkIn:
+            entry.status === 'Present' || entry.status === 'Half Day' ? '09:15 AM' : '',
+          checkOut:
+            entry.status === 'Present'
+              ? '06:00 PM'
+              : entry.status === 'Half Day'
+              ? '01:30 PM'
+              : '',
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        })),
       ]),
     }));
-
-    setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
-    const empName = emp?.name || payload.employeeId;
-    showToast(
-      existed
-        ? `Updated ${empName} (${payload.date}): ${payload.status} • +${formatCurrency(
-            calc.earnedAmount
-          )} added`
-        : `Marked ${payload.status} for ${empName} • +${formatCurrency(
-            calc.earnedAmount
-          )} added to salary`
-    );
+    showToast(`Saved bulk attendance for ${entries.length} employees`);
   };
 
   const handleDeleteAttendance = (recordId) => {
@@ -243,303 +410,504 @@ export function App() {
       attendanceRecords: prev.attendanceRecords.filter((r) => r.id !== recordId),
     }));
     setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
-    showToast('Deleted attendance entry & recalculated salary');
+    showToast('Deleted attendance & recalculated payroll');
   };
 
-  // Payments / Advances / Adjustments
-  const handleSavePayment = (paymentPayload) => {
-    const newTx = {
-      ...paymentPayload,
-      id: `PAY_${Date.now()}`,
-    };
-    setAppState((prev) => ({
-      ...prev,
-      payments: [...prev.payments, newTx],
-    }));
-    setPaymentModal({ isOpen: false, employee: null, remainingPayable: 0 });
-    showToast(
-      `Recorded ${paymentPayload.type} of ${formatCurrency(paymentPayload.amount)}`
+  // Transactions & Payments (Duplicate Guard)
+  const handleSaveTransaction = (payload) => {
+    if (transactionModal.mode === 'edit' && payload.transactionId) {
+      setAppState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) =>
+          t.transactionId === payload.transactionId ? payload : t
+        ),
+      }));
+      setTransactionModal({
+        isOpen: false,
+        mode: 'add',
+        transaction: null,
+        initialEmployee: null,
+        initialType: 'Salary Payment',
+        remainingPayable: 0,
+      });
+      showToast(`Updated ${payload.transactionNumber}`);
+      return;
+    }
+
+    const duplicate = appState.transactions.some(
+      (t) =>
+        t.companyId === payload.companyId &&
+        t.employeeId === payload.employeeId &&
+        t.date === payload.date &&
+        t.type === payload.type &&
+        Number(t.amount) === Number(payload.amount)
     );
-  };
 
-  const handleDeletePayment = (paymentId) => {
+    if (duplicate) {
+      showToast('Duplicate payment prevented: identical transaction already exists today');
+      return;
+    }
+
+    const meta = generateNextTransactionMeta(
+      appState.transactions,
+      appState.counters?.transaction,
+      payload.date.slice(0, 4)
+    );
+
+    const newTx = {
+      ...payload,
+      transactionId: meta.transactionId,
+      transactionNumber: meta.transactionNumber,
+    };
+
     setAppState((prev) => ({
       ...prev,
-      payments: prev.payments.filter((p) => p.id !== paymentId),
+      transactions: [...prev.transactions, newTx],
+      counters: { ...prev.counters, transaction: meta.nextCounter },
     }));
-    showToast('Removed payment transaction');
+    setTransactionModal({
+      isOpen: false,
+      mode: 'add',
+      transaction: null,
+      initialEmployee: null,
+      initialType: 'Salary Payment',
+      remainingPayable: 0,
+    });
+    showToast(`Recorded ${newTx.transactionNumber} (${formatCurrency(newTx.amount)})`);
   };
 
-  // Company Policy
-  const handleTogglePolicy = (key, value) => {
+  const handleDeleteTransaction = (transactionId) => {
     setAppState((prev) => ({
       ...prev,
-      policy: {
-        ...prev.policy,
-        [key]: value,
-      },
+      transactions: prev.transactions.filter((t) => t.transactionId !== transactionId),
     }));
-    showToast('Updated company salary policy & recalculated totals');
-  };
-
-  const handleResetDemo = () => {
-    const empty = clearDatabaseState();
-    setAppState(empty);
-    setSelectedEmployeeId('');
-    setMonthKey(getCurrentMonthKey());
-    setPolicyModalOpen(false);
-    showToast('Database cleared — fresh empty workspace ready');
+    showToast('Deleted transaction & recalculated balances');
   };
 
   const openMarkModalSafe = (empId, dt) => {
-    if (appState.employees.length === 0) {
+    if (!currentCompany) {
+      setCompanyModal({ isOpen: true, mode: 'add', company: null });
+      return;
+    }
+    if (currentCompany.status === 'Inactive') {
+      showToast(`${currentCompany.name} is Inactive — attendance marking disabled`);
+      return;
+    }
+    const activeEmps = appState.employees.filter(
+      (e) => e.companyId === currentCompany.companyId && e.status === 'Active'
+    );
+    if (activeEmps.length === 0) {
       setEmployeeModal({ isOpen: true, mode: 'add', employee: null });
-      showToast('Create your first employee profile to mark attendance');
+      showToast('Add an Active employee first to mark attendance');
       return;
     }
     setAttendanceModal({
       isOpen: true,
-      employeeId: empId || selectedEmployeeId || appState.employees[0].id,
+      employeeId: empId || activeEmps[0].id,
       date: dt || todayDate,
     });
   };
 
-  const handleQuickMark = (employeeId, date, status) => {
-    handleSaveAttendance({
-      employeeId,
-      date,
-      status,
-      checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
-      checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
-      notes: '',
-    });
-  };
-
   return (
-    <div className="min-h-[100dvh] bg-[#F4F7FC] flex overflow-x-clip">
+    <div className="min-h-[100dvh] bg-[#F4F7FC] dark:bg-slate-950 flex overflow-x-clip transition-colors">
       <Sidebar
         currentView={currentView}
+        currentCompany={currentCompany}
+        stats={dashboardStats}
         onNavigate={(view) => navigate(view)}
-        onOpenPolicy={() => setPolicyModalOpen(true)}
-        activeEmployeesCount={dashboardStats.activeEmployees}
-        todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}
       />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <MobileAppBar
-          currentView={currentView}
-          todayEarnedLabel={formatCurrency(dashboardStats.todayTotalSalaryEarning)}
-          onBack={() => navigate('employees')}
-          onOpenDailyReport={() => navigate('reports', undefined, 'daily')}
-          onOpenPolicy={() => setPolicyModalOpen(true)}
-          onOpenAddEmployee={() =>
-            setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+        <SaaSHeader
+          companies={appState.companies}
+          currentCompany={currentCompany}
+          dateFilter={dateFilter}
+          theme={appState.settings?.theme || 'light'}
+          notificationsCount={notificationsCount}
+          onSelectCompany={handleSelectCompany}
+          onAddNewCompany={() =>
+            setCompanyModal({ isOpen: true, mode: 'add', company: null })
           }
+          onToggleTheme={() =>
+            setAppState((prev) => ({
+              ...prev,
+              settings: {
+                ...prev.settings,
+                theme: prev.settings?.theme === 'dark' ? 'light' : 'dark',
+              },
+            }))
+          }
+          onOpenMobileMenu={() => setMobileDrawerOpen(true)}
+          onNavigate={navigate}
+          onClearNotifications={() => setNotificationsCount(0)}
         />
 
         {toast && (
-          <div className="fixed bottom-24 left-4 right-4 lg:bottom-auto lg:top-4 lg:left-auto lg:right-6 lg:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl">
+          <div className="fixed bottom-24 left-4 right-4 lg:bottom-auto lg:top-20 lg:left-auto lg:right-6 lg:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl dark:bg-blue-600">
             <span className="flex items-center gap-2">
               <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
               <span>{toast}</span>
             </span>
-            <button type="button" onClick={() => setToast(null)} aria-label="Dismiss">
-              <X size={15} className="text-slate-400 hover:text-white" />
+            <button type="button" onClick={() => setToast(null)}>
+              <X size={15} />
             </button>
           </div>
         )}
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-8 lg:pb-10">
-          {currentView === 'dashboard' && (
-            <DashboardView
-              stats={dashboardStats}
-              employees={appState.employees}
-              attendanceRecords={appState.attendanceRecords}
-              todayDate={todayDate}
-              monthKey={monthKey}
-              policy={appState.policy}
-              onNavigate={navigate}
-              onQuickMark={handleQuickMark}
-              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
-              onOpenAddEmployee={() =>
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
-              }
-              onOpenPolicy={() => setPolicyModalOpen(true)}
-            />
-          )}
+        <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentView}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18 }}
+            >
+              {currentView === 'dashboard' && (
+                <DashboardView
+                  currentCompany={currentCompany}
+                  stats={dashboardStats}
+                  companiesComparison={companiesComparison}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  dateFilter={dateFilter}
+                  todayDate={todayDate}
+                  policy={appState.policy}
+                  isTransitioning={isTransitioning}
+                  onChangeFilter={(nextFilter) => {
+                    triggerBriefSkeleton();
+                    setDateFilter(nextFilter);
+                  }}
+                  onQuickMark={(empId, dt, st) =>
+                    handleSaveAttendance({
+                      companyId: currentCompany.companyId,
+                      employeeId: empId,
+                      date: dt,
+                      status: st,
+                      checkIn: st === 'Present' || st === 'Half Day' ? '09:15 AM' : '',
+                      checkOut:
+                        st === 'Present'
+                          ? '06:00 PM'
+                          : st === 'Half Day'
+                          ? '01:30 PM'
+                          : '',
+                    })
+                  }
+                  onOpenMarkModal={openMarkModalSafe}
+                  onOpenAddEmployee={() =>
+                    setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+                  }
+                  onOpenAddCompany={() =>
+                    setCompanyModal({ isOpen: true, mode: 'add', company: null })
+                  }
+                  onNavigate={navigate}
+                />
+              )}
 
-          {currentView === 'attendance' && (
-            <AttendanceCalendarView
-              employees={appState.employees}
-              attendanceRecords={appState.attendanceRecords}
-              payments={appState.payments}
-              selectedEmployeeId={selectedEmployeeId}
-              onSelectEmployeeId={setSelectedEmployeeId}
-              monthKey={monthKey}
-              onChangeMonth={setMonthKey}
-              todayDate={todayDate}
-              policy={appState.policy}
-              onNavigate={navigate}
-              onQuickMark={handleQuickMark}
-              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
-              onOpenAddEmployee={() =>
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
-              }
-              onDeleteAttendance={handleDeleteAttendance}
-            />
-          )}
+              {currentView === 'companies' && (
+                <CompaniesView
+                  companies={appState.companies}
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  dateFilter={dateFilter}
+                  policy={appState.policy}
+                  onChangeFilter={setDateFilter}
+                  onSelectCompany={handleSelectCompany}
+                  onOpenAddCompany={() =>
+                    setCompanyModal({ isOpen: true, mode: 'add', company: null })
+                  }
+                  onOpenEditCompany={(comp) =>
+                    setCompanyModal({ isOpen: true, mode: 'edit', company: comp })
+                  }
+                  onLeaveCompany={handleLeaveCompany}
+                  onReactivateCompany={handleReactivateCompany}
+                />
+              )}
 
-          {currentView === 'mark' && (
-            <MarkAttendanceView
-              employees={appState.employees}
-              attendanceRecords={appState.attendanceRecords}
-              policy={appState.policy}
-              onSaveAttendance={handleSaveAttendance}
-              onDeleteAttendance={handleDeleteAttendance}
-              onOpenAddEmployee={() =>
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
-              }
-            />
-          )}
+              {currentView === 'employees' && (
+                <EmployeesView
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  monthKey={`${dateFilter.year}-${dateFilter.month}`}
+                  policy={appState.policy}
+                  onOpenAdd={() =>
+                    setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+                  }
+                  onOpenEdit={(emp) =>
+                    setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
+                  }
+                  onToggleEmployeeStatus={handleToggleEmployeeStatus}
+                  onDeleteEmployee={handleDeleteEmployee}
+                  onViewProfile={(empId) => navigate('profile', empId)}
+                />
+              )}
 
-          {currentView === 'employees' && (
-            <EmployeesView
-              employees={appState.employees}
-              attendanceRecords={appState.attendanceRecords}
-              payments={appState.payments}
-              monthKey={monthKey}
-              policy={appState.policy}
-              onOpenAdd={() =>
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
-              }
-              onOpenEdit={(emp) =>
-                setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
-              }
-              onDeleteEmployee={handleDeleteEmployee}
-              onViewProfile={(empId) => navigate('profile', empId)}
-            />
-          )}
+              {currentView === 'profile' && (
+                <EmployeeSalaryProfileView
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  selectedEmployeeId={selectedEmployeeId}
+                  onSelectEmployeeId={setSelectedEmployeeId}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  monthKey={attendanceMonthKey}
+                  onChangeMonth={setAttendanceMonthKey}
+                  todayDate={todayDate}
+                  policy={appState.policy}
+                  onBack={() => navigate('employees')}
+                  onOpenAddEmployee={() =>
+                    setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
+                  }
+                  onEditEmployee={(emp) =>
+                    setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
+                  }
+                  onOpenMarkModal={openMarkModalSafe}
+                  onDeleteAttendance={handleDeleteAttendance}
+                  onOpenPaymentModal={(emp, remaining) =>
+                    setTransactionModal({
+                      isOpen: true,
+                      mode: 'add',
+                      transaction: null,
+                      initialEmployee: emp,
+                      initialType: 'Salary Payment',
+                      remainingPayable: remaining,
+                    })
+                  }
+                  onDeleteTransaction={handleDeleteTransaction}
+                />
+              )}
 
-          {(currentView === 'profile' || currentView === 'salary') && (
-            <EmployeeSalaryProfileView
-              employees={appState.employees}
-              selectedEmployeeId={selectedEmployeeId}
-              onSelectEmployeeId={setSelectedEmployeeId}
-              attendanceRecords={appState.attendanceRecords}
-              payments={appState.payments}
-              monthKey={monthKey}
-              onChangeMonth={setMonthKey}
-              todayDate={todayDate}
-              policy={appState.policy}
-              onBack={() => navigate('employees')}
-              onOpenAddEmployee={() =>
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
-              }
-              onEditEmployee={(emp) =>
-                setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
-              }
-              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
-              onDeleteAttendance={handleDeleteAttendance}
-              onOpenPaymentModal={(emp, remaining) =>
-                setPaymentModal({
-                  isOpen: true,
-                  employee: emp,
-                  remainingPayable: remaining,
-                })
-              }
-              onDeletePayment={handleDeletePayment}
-            />
-          )}
+              {currentView === 'attendance' && (
+                <AttendanceView
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  selectedEmployeeId={selectedEmployeeId}
+                  onSelectEmployeeId={setSelectedEmployeeId}
+                  monthKey={attendanceMonthKey}
+                  onChangeMonth={setAttendanceMonthKey}
+                  todayDate={todayDate}
+                  policy={appState.policy}
+                  onQuickMark={(empId, dt, st) =>
+                    handleSaveAttendance({
+                      companyId: currentCompany.companyId,
+                      employeeId: empId,
+                      date: dt,
+                      status: st,
+                      checkIn: st === 'Present' || st === 'Half Day' ? '09:15 AM' : '',
+                      checkOut:
+                        st === 'Present'
+                          ? '06:00 PM'
+                          : st === 'Half Day'
+                          ? '01:30 PM'
+                          : '',
+                    })
+                  }
+                  onBulkMark={handleBulkMark}
+                  onOpenMarkModal={openMarkModalSafe}
+                  onDeleteAttendance={handleDeleteAttendance}
+                />
+              )}
 
-          {currentView === 'reports' && (
-            <ReportsView
-              employees={appState.employees}
-              attendanceRecords={appState.attendanceRecords}
-              payments={appState.payments}
-              monthKey={monthKey}
-              onChangeMonth={setMonthKey}
-              todayDate={todayDate}
-              policy={appState.policy}
-              initialReportType={initialReportTab}
-              onOpenProfile={(empId) => navigate('profile', empId)}
-              onOpenMarkModal={(empId, dt) => openMarkModalSafe(empId, dt)}
-              onNotify={showToast}
-            />
-          )}
+              {currentView === 'salary' && (
+                <SalaryManagementView
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  dateFilter={dateFilter}
+                  policy={appState.policy}
+                  onChangeFilter={setDateFilter}
+                  onOpenPaymentModal={(emp, remaining) =>
+                    setTransactionModal({
+                      isOpen: true,
+                      mode: 'add',
+                      transaction: null,
+                      initialEmployee: emp,
+                      initialType: 'Salary Payment',
+                      remainingPayable: remaining,
+                    })
+                  }
+                  onOpenExpenseModal={() =>
+                    setTransactionModal({
+                      isOpen: true,
+                      mode: 'add',
+                      transaction: null,
+                      initialEmployee: null,
+                      initialType: 'Monthly Expense',
+                      remainingPayable: 0,
+                    })
+                  }
+                  onOpenProfile={(empId) => navigate('profile', empId)}
+                />
+              )}
+
+              {currentView === 'transactions' && (
+                <TransactionsView
+                  companies={appState.companies}
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  transactions={appState.transactions}
+                  onOpenAddTransaction={() =>
+                    setTransactionModal({
+                      isOpen: true,
+                      mode: 'add',
+                      transaction: null,
+                      initialEmployee: null,
+                      initialType: 'Salary Payment',
+                      remainingPayable: 0,
+                    })
+                  }
+                  onOpenEditTransaction={(tx) =>
+                    setTransactionModal({
+                      isOpen: true,
+                      mode: 'edit',
+                      transaction: tx,
+                      initialEmployee: null,
+                      initialType: tx.type,
+                      remainingPayable: 0,
+                    })
+                  }
+                  onDeleteTransaction={handleDeleteTransaction}
+                />
+              )}
+
+              {currentView === 'history' && (
+                <EmploymentHistoryView
+                  companies={appState.companies}
+                  onSelectCompany={handleSelectCompany}
+                  onNavigate={navigate}
+                />
+              )}
+
+              {currentView === 'reports' && (
+                <ReportsView
+                  companies={appState.companies}
+                  currentCompany={currentCompany}
+                  employees={appState.employees}
+                  attendanceRecords={appState.attendanceRecords}
+                  transactions={appState.transactions}
+                  dateFilter={dateFilter}
+                  todayDate={todayDate}
+                  policy={appState.policy}
+                  settings={appState.settings}
+                  initialReportType={initialReportTab}
+                  onChangeFilter={setDateFilter}
+                  onOpenProfile={(empId) => navigate('profile', empId)}
+                  onNotify={showToast}
+                />
+              )}
+
+              {currentView === 'settings' && (
+                <SettingsView
+                  theme={appState.settings?.theme || 'light'}
+                  policy={appState.policy}
+                  settings={appState.settings}
+                  onToggleTheme={() =>
+                    setAppState((prev) => ({
+                      ...prev,
+                      settings: {
+                        ...prev.settings,
+                        theme: prev.settings?.theme === 'dark' ? 'light' : 'dark',
+                      },
+                    }))
+                  }
+                  onUpdatePolicy={(key, val) => {
+                    setAppState((prev) => ({
+                      ...prev,
+                      policy: { ...prev.policy, [key]: val },
+                    }));
+                    showToast('Updated salary policy & recalculated totals');
+                  }}
+                  onUpdateSettings={(partial) => {
+                    setAppState((prev) => ({
+                      ...prev,
+                      settings: { ...prev.settings, ...partial },
+                    }));
+                    showToast('Saved integration settings');
+                  }}
+                  onResetPreview={() => {
+                    const preview = resetToPreviewState();
+                    setAppState(preview);
+                    showToast('Loaded multi-company preview data');
+                  }}
+                  onClearAllData={() => {
+                    const empty = clearAllSaaSData();
+                    setAppState(empty);
+                    showToast('Cleared all data');
+                  }}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
         </main>
 
         <BottomNav currentView={currentView} onNavigate={(view) => navigate(view)} />
-
-        {/* Android Floating Action Button (FAB) */}
-        {currentView !== 'mark' && currentView !== 'reports' && (
-          <button
-            type="button"
-            onClick={() => {
-              if (currentView === 'employees' || appState.employees.length === 0) {
-                setEmployeeModal({ isOpen: true, mode: 'add', employee: null });
-              } else {
-                openMarkModalSafe(selectedEmployeeId, todayDate);
-              }
-            }}
-            className="fixed bottom-[94px] right-4 z-30 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 text-white shadow-xl shadow-blue-600/35 ring-4 ring-white/80 active:scale-90 transition-transform lg:hidden"
-            aria-label={
-              currentView === 'employees' || appState.employees.length === 0
-                ? 'Add Employee'
-                : 'Quick Mark Today'
-            }
-          >
-            {currentView === 'employees' || appState.employees.length === 0 ? (
-              <Plus size={24} />
-            ) : (
-              <Fingerprint size={24} />
-            )}
-          </button>
-        )}
       </div>
 
-      {/* Modals */}
+      <MobileDrawer
+        isOpen={mobileDrawerOpen}
+        currentView={currentView}
+        onNavigate={(view) => navigate(view)}
+        onClose={() => setMobileDrawerOpen(false)}
+      />
+
+      <CompanyFormModal
+        isOpen={companyModal.isOpen}
+        mode={companyModal.mode}
+        company={companyModal.company}
+        generatedCompanyId={nextCompanyId}
+        onClose={() => setCompanyModal({ isOpen: false, mode: 'add', company: null })}
+        onSave={handleSaveCompany}
+      />
+
       <EmployeeFormModal
         isOpen={employeeModal.isOpen}
         mode={employeeModal.mode}
         employee={employeeModal.employee}
+        currentCompany={currentCompany}
         generatedId={nextEmployeeId}
-        onClose={() =>
-          setEmployeeModal({ isOpen: false, mode: 'add', employee: null })
-        }
+        onClose={() => setEmployeeModal({ isOpen: false, mode: 'add', employee: null })}
         onSave={handleSaveEmployee}
       />
 
       <AttendanceFormModal
         isOpen={attendanceModal.isOpen}
+        company={currentCompany}
         employees={appState.employees}
         existingRecords={appState.attendanceRecords}
         initialEmployeeId={attendanceModal.employeeId}
         initialDate={attendanceModal.date}
-        policy={appState.policy}
-        onClose={() =>
-          setAttendanceModal({ isOpen: false, employeeId: '', date: '' })
-        }
+        onClose={() => setAttendanceModal({ isOpen: false, employeeId: '', date: '' })}
         onSave={handleSaveAttendance}
         onDelete={handleDeleteAttendance}
       />
 
-      <PaymentModal
-        isOpen={paymentModal.isOpen}
-        employee={paymentModal.employee}
-        monthKey={monthKey}
-        remainingPayable={paymentModal.remainingPayable}
+      <TransactionModal
+        isOpen={transactionModal.isOpen}
+        mode={transactionModal.mode}
+        transaction={transactionModal.transaction}
+        company={currentCompany}
+        employees={appState.employees}
+        initialEmployee={transactionModal.initialEmployee}
+        initialType={transactionModal.initialType}
+        remainingPayable={transactionModal.remainingPayable}
         onClose={() =>
-          setPaymentModal({ isOpen: false, employee: null, remainingPayable: 0 })
+          setTransactionModal({
+            isOpen: false,
+            mode: 'add',
+            transaction: null,
+            initialEmployee: null,
+            initialType: 'Salary Payment',
+            remainingPayable: 0,
+          })
         }
-        onSave={handleSavePayment}
-      />
-
-      <PolicyModal
-        isOpen={policyModalOpen}
-        policy={appState.policy}
-        onTogglePolicy={handleTogglePolicy}
-        onResetDemo={handleResetDemo}
-        onClose={() => setPolicyModalOpen(false)}
+        onSave={handleSaveTransaction}
       />
     </div>
   );

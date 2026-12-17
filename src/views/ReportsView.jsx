@@ -1,51 +1,69 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Building2,
-  Calendar,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
   FileSpreadsheet,
   FileText,
   Search,
-  Users,
-  Wallet,
+  Share2,
 } from 'lucide-react';
-import { formatDisplayDate, formatMonthLabel, shiftMonth } from '../utils/dateUtils';
-import { exportReportToExcel, exportReportToPDF } from '../utils/exportReports';
 import {
-  calculateAttendanceRecord,
-  calculateEmployeeMonthlySummary,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { DateFilterBar } from '../components/DateFilterBar';
+import {
+  calculateDurationFromDates,
+  formatDisplayDate,
+  getFilterLabel,
+} from '../utils/dateUtils';
+import {
+  exportCompleteExcelWorkbook,
+  exportProfessionalPDF,
+  exportToGoogleSheetsAPI,
+} from '../utils/exportReports';
+import {
+  calculateAllCompaniesComparison,
+  calculateCompanyDashboardStats,
+  calculateEmployeeSummaryByFilter,
   formatCurrency,
 } from '../utils/salaryCalculations';
 
 const REPORT_TYPES = [
-  { id: 'daily', label: 'Daily Salary', icon: Calendar },
-  { id: 'employee', label: 'Employee-wise', icon: Users },
-  { id: 'company', label: 'Company-wise', icon: Building2 },
-  { id: 'monthly', label: 'Monthly Payroll', icon: Wallet },
-  { id: 'pending', label: 'Pending Salary', icon: Clock },
-  { id: 'paid', label: 'Paid Salary', icon: CheckCircle2 },
+  { id: 'daily', label: 'Daily Reports' },
+  { id: 'monthly', label: 'Monthly Reports' },
+  { id: 'yearly', label: 'Yearly Reports' },
+  { id: 'employee', label: 'Employee-wise Reports' },
+  { id: 'company', label: 'Company-wise Reports' },
+  { id: 'attendance', label: 'Attendance Reports' },
+  { id: 'salary', label: 'Salary Reports' },
+  { id: 'payment', label: 'Payment Reports' },
+  { id: 'history', label: 'Employment History' },
+  { id: 'transaction', label: 'Transaction Reports' },
 ];
 
 export function ReportsView({
+  companies,
+  currentCompany,
   employees,
   attendanceRecords,
-  payments,
-  monthKey,
-  onChangeMonth,
+  transactions,
+  dateFilter,
   todayDate,
   policy,
+  settings,
   initialReportType,
+  onChangeFilter,
   onOpenProfile,
-  onOpenMarkModal,
   onNotify,
 }) {
   const [reportType, setReportType] = useState(initialReportType || 'employee');
-  const [selectedDate, setSelectedDate] = useState(todayDate);
-  const [companyFilter, setCompanyFilter] = useState('All');
   const [query, setQuery] = useState('');
+  const [gsBusy, setGsBusy] = useState(false);
 
   useEffect(() => {
     if (initialReportType) {
@@ -53,479 +71,489 @@ export function ReportsView({
     }
   }, [initialReportType]);
 
-  const companies = useMemo(
-    () => ['All', ...Array.from(new Set(employees.map((e) => e.company).filter(Boolean)))],
-    [employees]
+  const companyEmployees = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return employees
+      .filter((e) => e.companyId === currentCompany?.companyId)
+      .filter(
+        (e) =>
+          !q ||
+          e.name.toLowerCase().includes(q) ||
+          e.id.toLowerCase().includes(q) ||
+          (e.department || '').toLowerCase().includes(q)
+      );
+  }, [employees, currentCompany, query]);
+
+  const curStats = useMemo(
+    () =>
+      currentCompany
+        ? calculateCompanyDashboardStats({
+            company: currentCompany,
+            employees,
+            attendanceRecords,
+            transactions,
+            dateFilter,
+            policy,
+          })
+        : null,
+    [currentCompany, employees, attendanceRecords, transactions, dateFilter, policy]
   );
 
-  const filteredEmployees = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return employees.filter((emp) => {
-      const matchCo = companyFilter === 'All' || emp.company === companyFilter;
-      const matchQ =
-        !q ||
-        emp.name.toLowerCase().includes(q) ||
-        emp.id.toLowerCase().includes(q) ||
-        emp.company.toLowerCase().includes(q);
-      return matchCo && matchQ;
-    });
-  }, [employees, companyFilter, query]);
-
-  const employeeSummaries = useMemo(() => {
-    return filteredEmployees.map((emp) => ({
-      employee: emp,
-      summary: calculateEmployeeMonthlySummary(
-        emp,
+  const companiesComp = useMemo(
+    () =>
+      calculateAllCompaniesComparison({
+        companies,
+        employees,
         attendanceRecords,
-        payments,
-        monthKey,
-        policy
-      ),
-    }));
-  }, [filteredEmployees, attendanceRecords, payments, monthKey, policy]);
+        transactions,
+        dateFilter,
+        policy,
+      }),
+    [companies, employees, attendanceRecords, transactions, dateFilter, policy]
+  );
 
-  const reportData = useMemo(() => {
+  const empMap = useMemo(
+    () => new Map(employees.map((e) => [e.id, e.name])),
+    [employees]
+  );
+  const compMap = useMemo(
+    () => new Map(companies.map((c) => [c.companyId, c.name])),
+    [companies]
+  );
+
+  const reportPayload = useMemo(() => {
     if (reportType === 'daily') {
-      const columns = [
-        'Employee ID',
-        'Employee Name',
-        'Company',
-        'Status',
-        'Units',
-        'Daily Rate',
-        'Earned Amount',
-      ];
-      const rows = filteredEmployees.map((emp) => {
+      const targetDate = dateFilter.date || todayDate;
+      const columns = ['ID', 'Employee', 'Status', 'Units', 'Daily Rate', 'Earned'];
+      const rows = companyEmployees.map((emp) => {
         const rec = attendanceRecords.find(
-          (r) => r.employeeId === emp.id && r.date === selectedDate
+          (r) =>
+            r.companyId === currentCompany?.companyId &&
+            r.employeeId === emp.id &&
+            r.date === targetDate
         );
-        const calc = rec ? calculateAttendanceRecord(rec, emp, policy) : null;
+        const s = calculateEmployeeSummaryByFilter(
+          emp,
+          rec ? [rec] : [],
+          transactions,
+          { mode: 'daily', date: targetDate },
+          policy
+        );
         return [
           emp.id,
           emp.name,
-          emp.company,
-          calc ? calc.status : 'Not Marked',
-          calc ? `${calc.dayUnits}` : '0',
-          formatCurrency(calc ? calc.appliedRate : emp.dailyRate),
-          formatCurrency(calc ? calc.earnedAmount : 0),
+          rec ? rec.status : 'Not Marked',
+          String(s.totalDayUnits),
+          formatCurrency(emp.dailyRate),
+          formatCurrency(s.totalEarnedSalary),
         ];
       });
-      const total = filteredEmployees.reduce((sum, emp) => {
-        const rec = attendanceRecords.find(
-          (r) => r.employeeId === emp.id && r.date === selectedDate
-        );
-        return sum + (rec ? calculateAttendanceRecord(rec, emp, policy).earnedAmount : 0);
-      }, 0);
       return {
-        title: `Daily Salary Report (${formatDisplayDate(selectedDate)})`,
+        title: `Daily Report (${formatDisplayDate(targetDate)})`,
         columns,
         rows,
-        summaryLines: [`Total Daily Payroll: ${formatCurrency(total)}`],
-        totalAmount: total,
+      };
+    }
+
+    if (reportType === 'yearly') {
+      const columns = ['Month', 'Earned Salary', 'Paid Salary', 'Pending Salary', 'Expenses'];
+      const rows = (curStats?.yearlyOverview || []).map((m) => [
+        m.monthKey,
+        formatCurrency(m.earned),
+        formatCurrency(m.paid),
+        formatCurrency(m.pending),
+        formatCurrency(m.expense),
+      ]);
+      return {
+        title: `Yearly Report (${dateFilter.year})`,
+        columns,
+        rows,
       };
     }
 
     if (reportType === 'company') {
-      const map = new Map();
-      for (const { employee, summary } of employeeSummaries) {
-        const key = employee.company || 'Unassigned';
-        const cur = map.get(key) || {
-          company: key,
-          count: 0,
-          expected: 0,
-          earned: 0,
-          paid: 0,
-          pending: 0,
-        };
-        cur.count += 1;
-        cur.expected += summary.expectedMonthlySalary;
-        cur.earned += summary.totalEarnedSalary;
-        cur.paid += summary.alreadyPaidAmount + summary.advanceAmount;
-        cur.pending += summary.remainingPayableAmount;
-        map.set(key, cur);
-      }
-      const list = Array.from(map.values());
       const columns = [
         'Company',
-        'Employees',
-        'Expected Payroll',
-        'Earned Salary',
-        'Paid + Advance',
-        'Pending Salary',
+        'Status',
+        'Active Staff',
+        'Earned',
+        'Paid',
+        'Pending',
+        'Expenses',
       ];
-      const rows = list.map((c) => [
-        c.company,
-        String(c.count),
-        formatCurrency(c.expected),
+      const rows = companiesComp.map((c) => [
+        c.name,
+        c.status,
+        String(c.activeEmployees),
         formatCurrency(c.earned),
         formatCurrency(c.paid),
         formatCurrency(c.pending),
+        formatCurrency(c.expenses),
       ]);
-      const totalEarned = list.reduce((s, c) => s + c.earned, 0);
       return {
-        title: `Company-wise Salary Report (${formatMonthLabel(monthKey)})`,
+        title: `Company-wise Report (${getFilterLabel(dateFilter)})`,
         columns,
         rows,
-        summaryLines: [`Total Earned Across Companies: ${formatCurrency(totalEarned)}`],
-        totalAmount: totalEarned,
       };
     }
 
-    if (reportType === 'pending') {
-      const pendingList = employeeSummaries.filter(
-        ({ summary }) => summary.remainingPayableAmount > 0
-      );
+    if (reportType === 'attendance') {
       const columns = [
         'ID',
-        'Name',
-        'Company',
-        'Earned Salary',
-        'Paid + Advance',
-        'Remaining Payable',
+        'Employee',
+        'Present',
+        'Half Day',
+        'Absent',
+        'Leaves',
+        'Attendance %',
       ];
-      const rows = pendingList.map(({ employee, summary }) => [
-        employee.id,
-        employee.name,
-        employee.company,
-        formatCurrency(summary.totalEarnedSalary),
-        formatCurrency(summary.alreadyPaidAmount + summary.advanceAmount),
-        formatCurrency(summary.remainingPayableAmount),
-      ]);
-      const totalPending = pendingList.reduce(
-        (s, x) => s + x.summary.remainingPayableAmount,
-        0
-      );
+      const rows = companyEmployees.map((emp) => {
+        const s = calculateEmployeeSummaryByFilter(
+          emp,
+          attendanceRecords,
+          transactions,
+          dateFilter,
+          policy
+        );
+        return [
+          emp.id,
+          emp.name,
+          String(s.presentDays),
+          String(s.halfDays),
+          String(s.absentDays),
+          String(s.leaveDays),
+          `${s.attendancePct}%`,
+        ];
+      });
       return {
-        title: `Pending Salary Report (${formatMonthLabel(monthKey)})`,
+        title: `Attendance Report (${getFilterLabel(dateFilter)})`,
         columns,
         rows,
-        summaryLines: [`Total Pending Payable: ${formatCurrency(totalPending)}`],
-        totalAmount: totalPending,
       };
     }
 
-    if (reportType === 'paid') {
-      const paidList = employeeSummaries.filter(
-        ({ summary }) => summary.alreadyPaidAmount + summary.advanceAmount > 0
+    if (reportType === 'payment' || reportType === 'transaction') {
+      const txs = (curStats?.companyTransactions || []).filter((t) =>
+        reportType === 'payment'
+          ? t.type === 'Salary Payment' || t.type === 'Advance'
+          : true
       );
       const columns = [
-        'ID',
-        'Name',
-        'Company',
-        'Already Paid',
-        'Advance Given',
-        'Total Settled',
+        'Txn No',
+        'Date',
+        'Employee',
+        'Type',
+        'Method',
+        'Status',
+        'Amount',
       ];
-      const rows = paidList.map(({ employee, summary }) => [
-        employee.id,
-        employee.name,
-        employee.company,
-        formatCurrency(summary.alreadyPaidAmount),
-        formatCurrency(summary.advanceAmount),
-        formatCurrency(summary.alreadyPaidAmount + summary.advanceAmount),
+      const rows = txs.map((t) => [
+        t.transactionNumber,
+        formatDisplayDate(t.date),
+        empMap.get(t.employeeId) || 'Company Expense',
+        t.type,
+        t.paymentMethod,
+        t.status || 'Paid',
+        formatCurrency(t.amount),
       ]);
-      const totalPaid = paidList.reduce(
-        (s, x) => s + x.summary.alreadyPaidAmount + x.summary.advanceAmount,
-        0
-      );
       return {
-        title: `Paid Salary Report (${formatMonthLabel(monthKey)})`,
+        title:
+          reportType === 'payment'
+            ? `Payment Report (${getFilterLabel(dateFilter)})`
+            : `Transaction Report (${getFilterLabel(dateFilter)})`,
         columns,
         rows,
-        summaryLines: [`Total Paid + Advances: ${formatCurrency(totalPaid)}`],
-        totalAmount: totalPaid,
       };
     }
 
-    // Default: 'employee' or 'monthly'
+    if (reportType === 'history') {
+      const columns = [
+        'Company',
+        'Designation',
+        'Joining Date',
+        'Leaving Date',
+        'Duration',
+        'Monthly Salary',
+        'Offer Letter',
+        'Status',
+      ];
+      const rows = companies.map((c) => [
+        c.name,
+        c.designation || '—',
+        formatDisplayDate(c.joiningDate),
+        c.status === 'Inactive' && c.leavingDate
+          ? formatDisplayDate(c.leavingDate)
+          : 'Present',
+        calculateDurationFromDates(
+          c.joiningDate,
+          c.status === 'Inactive' ? c.leavingDate || todayDate : todayDate
+        ).formatted,
+        formatCurrency(c.monthlySalary),
+        c.offerLetterReceived || 'No',
+        c.status,
+      ]);
+      return {
+        title: 'Employment History Report',
+        columns,
+        rows,
+      };
+    }
+
+    // employee, monthly, salary
     const columns = [
       'ID',
       'Employee',
       'Daily Rate',
-      'Present / Half / Abs',
-      'Earned Salary',
+      'Present/Half/Abs',
+      'Earned',
       'Paid + Adv',
-      'Remaining',
+      'Pending',
     ];
-    const rows = employeeSummaries.map(({ employee, summary }) => [
-      employee.id,
-      employee.name,
-      formatCurrency(employee.dailyRate),
-      `${summary.presentDays}P / ${summary.halfDays}H / ${summary.absentDays}A`,
-      formatCurrency(summary.totalEarnedSalary),
-      formatCurrency(summary.alreadyPaidAmount + summary.advanceAmount),
-      formatCurrency(summary.remainingPayableAmount),
-    ]);
-    const totalEarned = employeeSummaries.reduce(
-      (s, x) => s + x.summary.totalEarnedSalary,
-      0
-    );
-    const totalPending = employeeSummaries.reduce(
-      (s, x) => s + x.summary.remainingPayableAmount,
-      0
-    );
+    const rows = companyEmployees.map((emp) => {
+      const s = calculateEmployeeSummaryByFilter(
+        emp,
+        attendanceRecords,
+        transactions,
+        dateFilter,
+        policy
+      );
+      return [
+        emp.id,
+        emp.name,
+        formatCurrency(emp.dailyRate),
+        `${s.presentDays}P / ${s.halfDays}H / ${s.absentDays}A`,
+        formatCurrency(s.totalEarnedSalary),
+        formatCurrency(s.alreadyPaidAmount + s.advanceAmount),
+        formatCurrency(s.remainingPayableAmount),
+      ];
+    });
     return {
-      title:
+      title: `${
         reportType === 'monthly'
-          ? `Monthly Payroll Report (${formatMonthLabel(monthKey)})`
-          : `Employee-wise Salary Report (${formatMonthLabel(monthKey)})`,
+          ? 'Monthly Report'
+          : reportType === 'salary'
+          ? 'Salary Report'
+          : 'Employee-wise Report'
+      } (${getFilterLabel(dateFilter)})`,
       columns,
       rows,
-      summaryLines: [
-        `Total Earned: ${formatCurrency(totalEarned)} | Total Pending: ${formatCurrency(
-          totalPending
-        )}`,
-      ],
-      totalAmount: totalEarned,
     };
   }, [
     reportType,
-    filteredEmployees,
-    employeeSummaries,
+    companyEmployees,
+    companies,
+    companiesComp,
+    curStats,
     attendanceRecords,
-    selectedDate,
-    monthKey,
+    transactions,
+    dateFilter,
+    todayDate,
     policy,
+    currentCompany,
+    empMap,
   ]);
 
   const handleExportPDF = () => {
-    exportReportToPDF({
-      title: reportData.title,
-      subtitle: `Attendance Pro • Generated ${formatDisplayDate(todayDate)}`,
-      columns: reportData.columns,
-      rows: reportData.rows,
-      summaryLines: reportData.summaryLines,
-      filename: `${reportType}_salary_report_${monthKey}.pdf`,
+    exportProfessionalPDF({
+      company: currentCompany,
+      reportTitle: reportPayload.title,
+      periodLabel: getFilterLabel(dateFilter),
+      todayDate,
+      dashboardStats: curStats,
+      columns: reportPayload.columns,
+      rows: reportPayload.rows,
+      transactions: curStats?.companyTransactions || [],
+      employees,
+      filename: `${currentCompany?.name || 'payroll'}_${reportType}_${dateFilter.year}_${
+        dateFilter.month
+      }.pdf`,
     });
-    onNotify(`Downloaded PDF: ${reportData.title}`);
+    onNotify(`Downloaded formatted PDF: ${reportPayload.title}`);
   };
 
-  const handleExportExcel = () => {
-    exportReportToExcel({
-      sheetName: reportType,
-      columns: reportData.columns,
-      rows: reportData.rows,
-      filename: `${reportType}_salary_report_${monthKey}.xlsx`,
+  const handleExportCompleteExcel = () => {
+    const file = exportCompleteExcelWorkbook({
+      companies,
+      currentCompany,
+      employees,
+      attendanceRecords,
+      transactions,
+      dateFilter,
+      policy,
+      todayDate,
     });
-    onNotify(`Downloaded Excel: ${reportData.title}`);
+    onNotify(`Exported 11-worksheet Excel workbook: ${file}`);
+  };
+
+  const handleGoogleSheets = async () => {
+    setGsBusy(true);
+    try {
+      const res = await exportToGoogleSheetsAPI({
+        accessToken: settings?.googleAccessToken,
+        params: {
+          companies,
+          currentCompany,
+          employees,
+          attendanceRecords,
+          transactions,
+          dateFilter,
+          policy,
+          todayDate,
+        },
+      });
+      onNotify(res.message);
+      if (res.spreadsheetUrl) {
+        window.open(res.spreadsheetUrl, '_blank', 'noopener,noreferrer');
+      }
+    } finally {
+      setGsBusy(false);
+    }
   };
 
   return (
-    <div className="space-y-4">
-      {/* Desktop Title + Full-Width Mobile / Right-Aligned Desktop Export Bar */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <h1 className="hidden lg:block text-2xl font-extrabold tracking-tight text-slate-900">
-          Reports
-        </h1>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            Advanced Reports &amp; Exports
+          </h1>
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            10 report modules • Professional PDF • 11-Sheet Excel • Google Sheets
+          </p>
+        </div>
 
-        <div className="grid grid-cols-2 lg:flex items-center gap-2.5">
+        <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={handleExportPDF}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-200/80 bg-red-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-red-700 shadow-2xs hover:bg-red-100 active:scale-[0.98] transition"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100"
           >
-            <FileText size={16} />
-            <span>Export PDF</span>
+            <FileText size={15} />
+            Export PDF
           </button>
           <button
             type="button"
-            onClick={handleExportExcel}
-            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-200/80 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-700 shadow-2xs hover:bg-emerald-100 active:scale-[0.98] transition"
+            onClick={handleExportCompleteExcel}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
           >
-            <FileSpreadsheet size={16} />
-            <span>Export Excel</span>
+            <FileSpreadsheet size={15} />
+            Excel (11 Sheets)
+          </button>
+          <button
+            type="button"
+            disabled={gsBusy}
+            onClick={handleGoogleSheets}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm disabled:opacity-60"
+          >
+            <Share2 size={15} />
+            {gsBusy ? 'Exporting...' : 'Google Sheets'}
           </button>
         </div>
       </div>
 
-      {/* Balanced Report Mode Grid (2-col mobile, 3-col tablet, flex desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap gap-2">
-        {REPORT_TYPES.map((rt) => {
-          const Icon = rt.icon;
-          const active = reportType === rt.id;
-          return (
-            <button
-              key={rt.id}
-              type="button"
-              onClick={() => setReportType(rt.id)}
-              className={`flex items-center justify-center lg:justify-start gap-2 rounded-2xl px-3 py-2.5 text-xs font-bold transition active:scale-[0.97] ${
-                active
-                  ? 'bg-gradient-to-r from-blue-500 to-blue-700 text-white shadow-md shadow-blue-600/25'
-                  : 'border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Icon size={14} className={active ? 'text-white' : 'text-blue-600'} />
-              <span className="truncate">{rt.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Aligned Filter Card */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
-        <div className="grid grid-cols-2 lg:flex items-center gap-2.5">
-          {reportType === 'daily' ? (
-            <input
-              type="date"
-              value={selectedDate}
-              onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 focus:border-blue-500 focus:bg-white focus:outline-none"
-            />
-          ) : (
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 px-2 py-1.5">
-              <button
-                type="button"
-                onClick={() => onChangeMonth(shiftMonth(monthKey, -1))}
-                className="rounded-lg p-1 text-slate-600 hover:bg-white active:scale-95"
-              >
-                <ChevronLeft size={16} />
-              </button>
-              <span className="truncate px-1 text-xs font-bold text-slate-800">
-                {formatMonthLabel(monthKey)}
-              </span>
-              <button
-                type="button"
-                onClick={() => onChangeMonth(shiftMonth(monthKey, 1))}
-                className="rounded-lg p-1 text-slate-600 hover:bg-white active:scale-95"
-              >
-                <ChevronRight size={16} />
-              </button>
-            </div>
-          )}
-
-          <select
-            value={companyFilter}
-            onChange={(e) => setCompanyFilter(e.target.value)}
-            className="w-full lg:w-auto rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 focus:border-blue-500 focus:bg-white focus:outline-none"
+      {/* 10 Report Type Tabs */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        {REPORT_TYPES.map((rt) => (
+          <button
+            key={rt.id}
+            type="button"
+            onClick={() => setReportType(rt.id)}
+            className={`rounded-xl px-3 py-2 text-xs font-bold transition ${
+              reportType === rt.id
+                ? 'bg-gradient-to-r from-blue-500 to-indigo-600 text-white shadow-sm'
+                : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}
           >
-            {companies.map((c) => (
-              <option key={c} value={c}>
-                {c === 'All' ? 'All Companies' : c}
-              </option>
-            ))}
-          </select>
-        </div>
+            {rt.label}
+          </button>
+        ))}
+      </div>
 
-        <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 w-full lg:w-64 focus-within:border-blue-500 focus-within:bg-white">
-          <Search size={15} className="text-slate-400 shrink-0" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search employee or company..."
-            className="w-full bg-transparent text-xs sm:text-sm font-medium focus:outline-none"
-          />
+      <DateFilterBar dateFilter={dateFilter} onChangeFilter={onChangeFilter} />
+
+      {/* Recharts Visual Preview */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+            Analytics Preview — {compMap.get(currentCompany?.companyId) || 'Workspace'}
+          </h3>
+          <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800">
+            <Search size={14} className="text-slate-400" />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter employee..."
+              className="w-36 bg-transparent text-xs font-medium dark:text-white focus:outline-none"
+            />
+          </div>
+        </div>
+        <div className="h-56 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={curStats?.employeeCharts || []}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} />
+              <Tooltip formatter={(val) => formatCurrency(val)} />
+              <Legend wrapperStyle={{ fontSize: 11 }} />
+              <Bar dataKey="earned" name="Earned" fill="#2563EB" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="paid" name="Paid" fill="#10B981" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="pending" name="Pending" fill="#F97316" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
-      {/* Report Card */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs">
-        <div className="mb-3 flex items-center justify-between gap-2 border-b border-slate-100 pb-3">
-          <h2 className="truncate text-sm sm:text-base font-extrabold text-slate-900">
-            {reportData.title}
+      {/* Report Data Table */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-3 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+          <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+            {reportPayload.title}
           </h2>
-          <span className="shrink-0 rounded-full bg-blue-50 px-3 py-1 text-xs font-extrabold text-blue-700">
-            {formatCurrency(reportData.totalAmount)}
+          <span className="text-xs font-bold text-slate-500">
+            {reportPayload.rows.length} rows
           </span>
         </div>
 
-        {reportData.rows.length === 0 ? (
-          <div className="py-8 text-center text-xs font-semibold text-slate-400">
-            No matching records for this report.
-          </div>
-        ) : (
-          <>
-            {/* Mobile Native Clickable Report Cards */}
-            <div className="space-y-2.5 sm:hidden">
-              {reportData.rows.map((row, rIdx) => {
-                const isCompanyReport = reportType === 'company';
-                const empId = !isCompanyReport ? row[0] : null;
-                return (
-                  <button
-                    key={rIdx}
-                    type="button"
-                    onClick={() => {
-                      if (reportType === 'daily' && empId) {
-                        onOpenMarkModal?.(empId, selectedDate);
-                      } else if (empId) {
-                        onOpenProfile?.(empId);
-                      } else if (isCompanyReport) {
-                        setCompanyFilter(row[0]);
-                        setReportType('employee');
-                      }
-                    }}
-                    className="flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 p-3.5 text-left active:scale-[0.985] transition"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-extrabold text-slate-900">
-                        {isCompanyReport ? row[0] : `${row[1]} (${row[0]})`}
-                      </div>
-                      <div className="mt-0.5 truncate text-xs font-medium text-slate-500">
-                        {row.slice(2, -1).join(' • ')}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-sm font-extrabold text-blue-700">
-                        {row[row.length - 1]}
-                      </span>
-                      <ChevronRight size={16} className="text-slate-400" />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Desktop Table */}
-            <div className="hidden sm:block overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400">
-                    {reportData.columns.map((col) => (
-                      <th key={col} className="py-2.5 px-3 first:pl-0 last:pr-0">
-                        {col}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {reportData.rows.map((row, rIdx) => {
-                    const isCompanyReport = reportType === 'company';
-                    const empId = !isCompanyReport ? row[0] : null;
-                    return (
-                      <tr
-                        key={rIdx}
-                        onClick={() => {
-                          if (reportType === 'daily' && empId) {
-                            onOpenMarkModal?.(empId, selectedDate);
-                          } else if (empId) {
-                            onOpenProfile?.(empId);
-                          } else if (isCompanyReport) {
-                            setCompanyFilter(row[0]);
-                            setReportType('employee');
-                          }
-                        }}
-                        className="cursor-pointer hover:bg-slate-50/70"
-                      >
-                        {row.map((cell, cIdx) => (
-                          <td
-                            key={cIdx}
-                            className={`py-3 px-3 first:pl-0 last:pr-0 ${
-                              cIdx === 0 || cIdx === row.length - 1
-                                ? 'font-bold text-slate-900'
-                                : 'font-medium text-slate-700'
-                            }`}
-                          >
-                            {cell}
-                          </td>
-                        ))}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
+                {reportPayload.columns.map((c) => (
+                  <th key={c} className="py-2.5 px-3 first:pl-0 last:pr-0">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {reportPayload.rows.map((row, idx) => (
+                <tr
+                  key={idx}
+                  onClick={() => {
+                    if (reportType === 'employee' || reportType === 'salary' || reportType === 'attendance') {
+                      onOpenProfile(row[0]);
+                    }
+                  }}
+                  className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                >
+                  {row.map((cell, cIdx) => (
+                    <td
+                      key={cIdx}
+                      className={`py-3 px-3 first:pl-0 last:pr-0 ${
+                        cIdx === 0 || cIdx === row.length - 1
+                          ? 'font-bold text-slate-900 dark:text-white'
+                          : 'font-medium text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -1,10 +1,16 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   html {
     scroll-behavior: smooth;
     background-color: #f4f7fc;
     overflow-x: clip;
+  }
+
+  html.dark {
+    background-color: #0b1120;
+    color-scheme: dark;
   }
 
   body {
@@ -15,6 +21,11 @@
     overflow-x: clip;
     -webkit-overflow-scrolling: touch;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  html.dark body {
+    background-color: #0b1120;
+    color: #f1f5f9;
   }
 
   button {
@@ -43,35 +54,6 @@
   }
 }
 
-@keyframes fadeSlideUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes softFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
-}
-
 .animate-sheet-up {
   animation: sheetSlideUp 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.animate-fade-up {
-  animation: fadeSlideUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-.animate-soft-float {
-  animation: softFloat 4s ease-in-out infinite;
 }

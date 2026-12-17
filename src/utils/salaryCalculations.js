@@ -1,61 +1,72 @@
+import { SHORT_MONTH_NAMES, isDateInFilter } from './dateUtils.js';
+
 export const ATTENDANCE_STATUSES = [
   'Present',
   'Half Day',
   'Absent',
+  'Leave',
   'Paid Leave',
   'Unpaid Leave',
   'Weekly Off',
   'Holiday',
 ];
 
+export const CORE_ATTENDANCE_STATUSES = ['Present', 'Half Day', 'Absent', 'Leave'];
+
 export const STATUS_META = {
   Present: {
-    dot: '#18B25D',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    tile: 'bg-emerald-50 border-emerald-200',
+    dot: '#10B981',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    tile: 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800',
     unitLabel: '1.0 Day',
   },
   'Half Day': {
     dot: '#F59E0B',
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    tile: 'bg-amber-50 border-amber-200',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    tile: 'bg-amber-50/70 border-amber-200 dark:bg-amber-950/40 dark:border-amber-800',
     unitLabel: '0.5 Day',
   },
   Absent: {
     dot: '#EF4444',
-    badge: 'bg-red-50 text-red-700 border-red-200',
-    tile: 'bg-red-50 border-red-200',
+    badge: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800',
+    tile: 'bg-red-50/70 border-red-200 dark:bg-red-950/40 dark:border-red-800',
     unitLabel: '0 Day',
   },
-  'Paid Leave': {
+  Leave: {
     dot: '#8B5CF6',
-    badge: 'bg-violet-50 text-violet-700 border-violet-200',
-    tile: 'bg-violet-50 border-violet-200',
+    badge: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
+    tile: 'bg-violet-50/70 border-violet-200 dark:bg-violet-950/40 dark:border-violet-800',
+    unitLabel: 'Policy',
+  },
+  'Paid Leave': {
+    dot: '#7C3AED',
+    badge: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800',
+    tile: 'bg-violet-50/70 border-violet-200 dark:bg-violet-950/40 dark:border-violet-800',
     unitLabel: '1.0 Day',
   },
   'Unpaid Leave': {
     dot: '#64748B',
-    badge: 'bg-slate-100 text-slate-700 border-slate-200',
-    tile: 'bg-slate-100 border-slate-200',
+    badge: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    tile: 'bg-slate-100 border-slate-200 dark:bg-slate-800 dark:border-slate-700',
     unitLabel: '0 Day',
   },
   'Weekly Off': {
     dot: '#06B6D4',
-    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200',
-    tile: 'bg-cyan-50 border-cyan-200',
+    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
+    tile: 'bg-cyan-50/70 border-cyan-200 dark:bg-cyan-950/40 dark:border-cyan-800',
     unitLabel: 'Policy',
   },
   Holiday: {
     dot: '#2563EB',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200',
-    tile: 'bg-blue-50 border-blue-200',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+    tile: 'bg-blue-50/70 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800',
     unitLabel: 'Policy',
   },
 };
 
-export function formatCurrency(amount) {
+export function formatCurrency(amount, prefix = '₹') {
   const num = Number(amount || 0);
-  return `₹${num.toLocaleString('en-IN', {
+  return `${prefix}${num.toLocaleString('en-IN', {
     maximumFractionDigits: 0,
   })}`;
 }
@@ -68,6 +79,8 @@ export function getDayUnits(status, policy) {
       return 0.5;
     case 'Absent':
       return 0;
+    case 'Leave':
+      return policy?.leavePaid ? 1 : 0;
     case 'Paid Leave':
       return 1;
     case 'Unpaid Leave':
@@ -112,6 +125,9 @@ export function calculateAttendanceRecord(record, employee, policy) {
 }
 
 export function calculateExpectedMonthlySalary(employee) {
+  if (employee?.monthlySalary && Number(employee.monthlySalary) > 0) {
+    return Math.round(Number(employee.monthlySalary));
+  }
   const rate = Number(employee?.dailyRate || 0);
   const days = Number(employee?.monthlyWorkingDays || 0);
   return Math.round(rate * days);
@@ -119,19 +135,25 @@ export function calculateExpectedMonthlySalary(employee) {
 
 export function deduplicateAttendance(records) {
   const map = new Map();
-  for (const rec of records) {
+  for (const rec of records || []) {
     if (!rec || !rec.employeeId || !rec.date) continue;
-    const key = `${rec.employeeId}_${rec.date}`;
-    map.set(key, { ...rec, id: key });
+    const compKey = rec.companyId || 'COMP001';
+    const key = `${compKey}_${rec.employeeId}_${rec.date}`;
+    map.set(key, {
+      ...rec,
+      companyId: compKey,
+      attendanceId: key,
+      id: key,
+    });
   }
   return Array.from(map.values());
 }
 
-export function calculateEmployeeMonthlySummary(
+export function calculateEmployeeSummaryByFilter(
   employee,
   attendanceRecords,
-  payments,
-  monthKey,
+  transactions,
+  dateFilter,
   policy
 ) {
   if (!employee) {
@@ -139,62 +161,100 @@ export function calculateEmployeeMonthlySummary(
       presentDays: 0,
       halfDays: 0,
       absentDays: 0,
+      leaveDays: 0,
       paidLeaves: 0,
       unpaidLeaves: 0,
       weeklyOffDays: 0,
       holidayDays: 0,
       totalDayUnits: 0,
+      markedDays: 0,
+      attendancePct: 0,
       totalEarnedSalary: 0,
       expectedMonthlySalary: 0,
       alreadyPaidAmount: 0,
       advanceAmount: 0,
       adjustmentAmount: 0,
+      totalSettled: 0,
       remainingPayableAmount: 0,
       ledger: [],
-      monthPayments: [],
+      filteredPayments: [],
     };
   }
 
   const uniqueRecords = deduplicateAttendance(
     attendanceRecords.filter(
-      (r) => r.employeeId === employee.id && r.date.startsWith(monthKey)
+      (r) =>
+        r.employeeId === employee.id &&
+        (!r.companyId || r.companyId === employee.companyId) &&
+        isDateInFilter(r.date, dateFilter)
     )
   ).sort((a, b) => a.date.localeCompare(b.date));
 
   let presentDays = 0;
   let halfDays = 0;
   let absentDays = 0;
+  let leaveDays = 0;
   let paidLeaves = 0;
   let unpaidLeaves = 0;
   let weeklyOffDays = 0;
   let holidayDays = 0;
   let totalDayUnits = 0;
   let totalEarnedSalary = 0;
+  let countableAttendanceDays = 0;
+  let attendedUnits = 0;
 
   const enriched = uniqueRecords.map((rec) => {
     const calc = calculateAttendanceRecord(rec, employee, policy);
-    if (calc.status === 'Present') presentDays += 1;
-    else if (calc.status === 'Half Day') halfDays += 1;
-    else if (calc.status === 'Absent') absentDays += 1;
-    else if (calc.status === 'Paid Leave') paidLeaves += 1;
-    else if (calc.status === 'Unpaid Leave') unpaidLeaves += 1;
-    else if (calc.status === 'Weekly Off') weeklyOffDays += 1;
-    else if (calc.status === 'Holiday') holidayDays += 1;
+    if (calc.status === 'Present') {
+      presentDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 1;
+    } else if (calc.status === 'Half Day') {
+      halfDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 0.5;
+    } else if (calc.status === 'Absent') {
+      absentDays += 1;
+      countableAttendanceDays += 1;
+    } else if (calc.status === 'Leave') {
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+      if (policy?.leavePaid) attendedUnits += 1;
+    } else if (calc.status === 'Paid Leave') {
+      paidLeaves += 1;
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 1;
+    } else if (calc.status === 'Unpaid Leave') {
+      unpaidLeaves += 1;
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+    } else if (calc.status === 'Weekly Off') {
+      weeklyOffDays += 1;
+    } else if (calc.status === 'Holiday') {
+      holidayDays += 1;
+    }
 
     totalDayUnits += calc.dayUnits;
     totalEarnedSalary += calc.earnedAmount;
     return calc;
   });
 
-  const monthPayments = payments
-    .filter((p) => p.employeeId === employee.id && p.month === monthKey)
+  const filteredPayments = (transactions || [])
+    .filter(
+      (t) =>
+        t.employeeId === employee.id &&
+        (!t.companyId || t.companyId === employee.companyId) &&
+        t.type !== 'Monthly Expense' &&
+        isDateInFilter(t.date, dateFilter)
+    )
     .sort((a, b) => b.date.localeCompare(a.date));
 
   let alreadyPaidAmount = 0;
   let advanceAmount = 0;
   let adjustmentAmount = 0;
 
-  for (const p of monthPayments) {
+  for (const p of filteredPayments) {
     const amt = Number(p.amount || 0);
     if (p.type === 'Salary Payment') alreadyPaidAmount += amt;
     else if (p.type === 'Advance') advanceAmount += amt;
@@ -224,136 +284,333 @@ export function calculateEmployeeMonthlySummary(
     };
   });
 
+  const attendancePct =
+    countableAttendanceDays > 0
+      ? Math.round((attendedUnits / countableAttendanceDays) * 100)
+      : 0;
+
   return {
     presentDays,
     halfDays,
     absentDays,
+    leaveDays,
     paidLeaves,
     unpaidLeaves,
     weeklyOffDays,
     holidayDays,
     totalDayUnits,
+    markedDays: enriched.length,
+    attendancePct,
     totalEarnedSalary: Math.round(totalEarnedSalary),
     expectedMonthlySalary: calculateExpectedMonthlySalary(employee),
     alreadyPaidAmount: Math.round(alreadyPaidAmount),
     advanceAmount: Math.round(advanceAmount),
     adjustmentAmount: Math.round(adjustmentAmount),
+    totalSettled: Math.round(totalSettled),
     remainingPayableAmount,
     ledger: ledger.reverse(),
-    monthPayments,
+    filteredPayments,
   };
 }
 
-export function calculateDashboardStats({
-  employees,
+export function calculateEmployeeMonthlySummary(
+  employee,
   attendanceRecords,
   payments,
-  todayDate,
   monthKey,
+  policy
+) {
+  const [year, month] = (monthKey || '2026-12').split('-');
+  const res = calculateEmployeeSummaryByFilter(
+    employee,
+    attendanceRecords,
+    payments,
+    { mode: 'monthly', year, month },
+    policy
+  );
+  return {
+    ...res,
+    monthPayments: res.filteredPayments,
+  };
+}
+
+export function calculateCompanyDashboardStats({
+  company,
+  employees,
+  attendanceRecords,
+  transactions,
+  dateFilter,
   policy,
 }) {
-  const employeeMap = new Map(employees.map((e) => [e.id, e]));
-  const uniqueAll = deduplicateAttendance(attendanceRecords);
+  const companyId = company?.companyId;
+  const companyEmployees = employees.filter((e) => e.companyId === companyId);
+  const activeEmployees = companyEmployees.filter((e) => e.status === 'Active');
+  const employeeMap = new Map(companyEmployees.map((e) => [e.id, e]));
 
-  const todayRecords = uniqueAll
-    .filter((r) => r.date === todayDate && employeeMap.has(r.employeeId))
-    .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
-
-  const todayPresentEmployees = todayRecords.filter((r) => r.status === 'Present').length;
-  const todayHalfDayEmployees = todayRecords.filter((r) => r.status === 'Half Day').length;
-  const todayAbsentEmployees = todayRecords.filter((r) => r.status === 'Absent').length;
-  const todayTotalSalaryEarning = Math.round(
-    todayRecords.reduce((sum, r) => sum + r.earnedAmount, 0)
+  const uniqueCompanyRecords = deduplicateAttendance(
+    attendanceRecords.filter(
+      (r) => r.companyId === companyId && employeeMap.has(r.employeeId)
+    )
   );
 
-  const monthRecords = uniqueAll
-    .filter((r) => r.date.startsWith(monthKey) && employeeMap.has(r.employeeId))
+  const filteredRecords = uniqueCompanyRecords
+    .filter((r) => isDateInFilter(r.date, dateFilter))
     .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
 
-  const currentMonthEarnedSalary = Math.round(
-    monthRecords.reduce((sum, r) => sum + r.earnedAmount, 0)
+  let totalPresentDays = 0;
+  let totalAbsentDays = 0;
+  let halfDayAttendance = 0;
+  let leaveDays = 0;
+  let countableMarks = 0;
+  let attendedUnits = 0;
+  let totalSalaryEarned = 0;
+
+  for (const r of filteredRecords) {
+    totalSalaryEarned += r.earnedAmount;
+    if (r.status === 'Present') {
+      totalPresentDays += 1;
+      countableMarks += 1;
+      attendedUnits += 1;
+    } else if (r.status === 'Absent') {
+      totalAbsentDays += 1;
+      countableMarks += 1;
+    } else if (r.status === 'Half Day') {
+      halfDayAttendance += 1;
+      countableMarks += 1;
+      attendedUnits += 0.5;
+    } else if (r.status === 'Leave' || r.status === 'Paid Leave' || r.status === 'Unpaid Leave') {
+      leaveDays += 1;
+      countableMarks += 1;
+      if (r.status === 'Paid Leave' || (r.status === 'Leave' && policy?.leavePaid)) {
+        attendedUnits += 1;
+      }
+    }
+  }
+
+  const attendancePercentage =
+    countableMarks > 0 ? Math.round((attendedUnits / countableMarks) * 100) : 0;
+
+  const companyTransactions = (transactions || []).filter(
+    (t) => t.companyId === companyId && isDateInFilter(t.date, dateFilter)
+  );
+
+  let totalSalaryPaid = 0;
+  let totalAdjustments = 0;
+  let monthlyExpenses = 0;
+
+  for (const tx of companyTransactions) {
+    const amt = Number(tx.amount || 0);
+    if (tx.type === 'Salary Payment' || tx.type === 'Advance') {
+      totalSalaryPaid += amt;
+    } else if (tx.type === 'Adjustment') {
+      totalAdjustments += amt;
+    } else if (tx.type === 'Monthly Expense') {
+      monthlyExpenses += amt;
+    }
+  }
+
+  const pendingSalary = Math.max(
+    0,
+    Math.round(totalSalaryEarned - totalSalaryPaid - totalAdjustments)
   );
 
   const expectedMonthlyPayroll = Math.round(
-    employees
-      .filter((e) => e.status === 'Active')
-      .reduce((sum, e) => sum + calculateExpectedMonthlySalary(e), 0)
+    activeEmployees.reduce((sum, emp) => sum + calculateExpectedMonthlySalary(emp), 0)
   );
 
-  let paidSalary = 0;
-  let pendingSalary = 0;
+  // Chart 1 & 5: Daily series within selected date filter
+  const dailyMap = new Map();
+  for (const rec of filteredRecords) {
+    const cur = dailyMap.get(rec.date) || {
+      date: rec.date,
+      label: rec.date.slice(5),
+      present: 0,
+      absent: 0,
+      halfDay: 0,
+      leave: 0,
+      earned: 0,
+      paid: 0,
+      expense: 0,
+    };
+    if (rec.status === 'Present') cur.present += 1;
+    else if (rec.status === 'Absent') cur.absent += 1;
+    else if (rec.status === 'Half Day') cur.halfDay += 1;
+    else if (rec.status.includes('Leave')) cur.leave += 1;
+    cur.earned += rec.earnedAmount;
+    dailyMap.set(rec.date, cur);
+  }
+  for (const tx of companyTransactions) {
+    const cur = dailyMap.get(tx.date) || {
+      date: tx.date,
+      label: tx.date.slice(5),
+      present: 0,
+      absent: 0,
+      halfDay: 0,
+      leave: 0,
+      earned: 0,
+      paid: 0,
+      expense: 0,
+    };
+    if (tx.type === 'Salary Payment' || tx.type === 'Advance') {
+      cur.paid += Number(tx.amount || 0);
+    } else if (tx.type === 'Monthly Expense') {
+      cur.expense += Number(tx.amount || 0);
+    }
+    dailyMap.set(tx.date, cur);
+  }
 
-  for (const emp of employees) {
-    const summary = calculateEmployeeMonthlySummary(
+  const dailySeries = Array.from(dailyMap.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(-12)
+    .map((d) => ({ ...d, earned: Math.round(d.earned), paid: Math.round(d.paid) }));
+
+  // Employee-wise chart data
+  const employeeCharts = companyEmployees.map((emp) => {
+    const s = calculateEmployeeSummaryByFilter(
       emp,
-      uniqueAll,
-      payments,
-      monthKey,
+      uniqueCompanyRecords,
+      companyTransactions,
+      dateFilter,
       policy
     );
-    paidSalary += summary.alreadyPaidAmount + summary.advanceAmount;
-    pendingSalary += summary.remainingPayableAmount;
-  }
+    return {
+      employeeId: emp.id,
+      name: (emp.name || emp.id || 'Staff').split(' ')[0],
+      fullName: emp.name || emp.id || 'Staff',
+      status: emp.status,
+      earned: s.totalEarnedSalary,
+      paid: s.alreadyPaidAmount + s.advanceAmount,
+      pending: s.remainingPayableAmount,
+      present: s.presentDays,
+      halfDay: s.halfDays,
+      absent: s.absentDays,
+      attendancePct: s.attendancePct,
+    };
+  });
 
-  // Daily earnings series for chart (last 7 marked days in month)
-  const dayTotals = new Map();
-  for (const rec of monthRecords) {
-    dayTotals.set(rec.date, (dayTotals.get(rec.date) || 0) + rec.earnedAmount);
-  }
-  const dailyEarningsSeries = Array.from(dayTotals.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(-7)
-    .map(([date, amount]) => ({
-      date,
-      label: date.slice(8),
-      amount: Math.round(amount),
-    }));
-
-  // Attendance distribution for donut chart
-  const totalMarkedMonth = monthRecords.length || 1;
-  const presentPlusPaid = monthRecords.filter(
-    (r) => r.status === 'Present' || r.status === 'Paid Leave'
-  ).length;
-  const halfDayCount = monthRecords.filter((r) => r.status === 'Half Day').length;
-  const absentOrUnpaid = monthRecords.filter(
-    (r) => r.status === 'Absent' || r.status === 'Unpaid Leave'
-  ).length;
-
-  const presentPct = Math.round((presentPlusPaid / totalMarkedMonth) * 100);
-  const halfPct = Math.round((halfDayCount / totalMarkedMonth) * 100);
-  const absentPct = Math.max(0, 100 - presentPct - halfPct);
+  // Yearly 12-month overview for selected year
+  const selectedYear = dateFilter?.year || '2026';
+  const yearlyOverview = SHORT_MONTH_NAMES.map((mName, idx) => {
+    const mStr = String(idx + 1).padStart(2, '0');
+    const prefix = `${selectedYear}-${mStr}`;
+    const mRecs = uniqueCompanyRecords
+      .filter((r) => r.date.startsWith(prefix))
+      .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
+    const mTxs = (transactions || []).filter(
+      (t) => t.companyId === companyId && t.date.startsWith(prefix)
+    );
+    const earned = Math.round(mRecs.reduce((s, r) => s + r.earnedAmount, 0));
+    const paid = Math.round(
+      mTxs
+        .filter((t) => t.type === 'Salary Payment' || t.type === 'Advance')
+        .reduce((s, t) => s + Number(t.amount || 0), 0)
+    );
+    const expense = Math.round(
+      mTxs
+        .filter((t) => t.type === 'Monthly Expense')
+        .reduce((s, t) => s + Number(t.amount || 0), 0)
+    );
+    return {
+      month: mName,
+      monthKey: prefix,
+      earned,
+      paid,
+      pending: Math.max(0, earned - paid),
+      expense,
+    };
+  });
 
   return {
-    totalEmployees: employees.length,
-    activeEmployees: employees.filter((e) => e.status === 'Active').length,
-    todayEmployeeAttendance: todayRecords.length,
-    todayPresentEmployees,
-    todayHalfDayEmployees,
-    todayAbsentEmployees,
-    todayTotalSalaryEarning,
-    currentMonthEarnedSalary,
+    totalEmployees: companyEmployees.length,
+    totalActiveEmployees: activeEmployees.length,
+    totalPresentDays,
+    totalAbsentDays,
+    halfDayAttendance,
+    leaveDays,
+    attendancePercentage,
+    totalSalaryEarned: Math.round(totalSalaryEarned),
+    totalSalaryPaid: Math.round(totalSalaryPaid),
+    pendingSalary,
+    monthlyExpenses: Math.round(monthlyExpenses),
+    totalTransactions: companyTransactions.length,
     expectedMonthlyPayroll,
-    paidSalary: Math.round(paidSalary),
-    pendingSalary: Math.round(pendingSalary),
-    dailyEarningsSeries,
-    attendanceDistribution: {
-      presentPct: monthRecords.length ? presentPct : 0,
-      halfPct: monthRecords.length ? halfPct : 0,
-      absentPct: monthRecords.length ? absentPct : 0,
-      absentOrUnpaidCount: absentOrUnpaid,
-    },
+    filteredRecords,
+    companyTransactions,
+    dailySeries,
+    employeeCharts,
+    yearlyOverview,
   };
+}
+
+export function calculateAllCompaniesComparison({
+  companies,
+  employees,
+  attendanceRecords,
+  transactions,
+  dateFilter,
+  policy,
+}) {
+  return (companies || []).map((company) => {
+    const stats = calculateCompanyDashboardStats({
+      company,
+      employees,
+      attendanceRecords,
+      transactions,
+      dateFilter,
+      policy,
+    });
+    return {
+      companyId: company.companyId,
+      name: company.name,
+      status: company.status,
+      monthlySalary: Number(company.monthlySalary || 0),
+      earned: stats.totalSalaryEarned,
+      paid: stats.totalSalaryPaid,
+      pending: stats.pendingSalary,
+      expenses: stats.monthlyExpenses,
+      attendancePct: stats.attendancePercentage,
+      activeEmployees: stats.totalActiveEmployees,
+    };
+  });
 }
 
 export function generateNextEmployeeId(employees, idCounter = 1) {
   let maxNum = idCounter - 1;
-  for (const emp of employees) {
+  for (const emp of employees || []) {
     const match = String(emp.id || '').match(/(\d+)$/);
     if (match) {
       const n = Number(match[1]);
       if (n > maxNum) maxNum = n;
     }
   }
+  return `EMP${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+export function generateNextCompanyId(companies, counter = 1) {
+  let maxNum = counter - 1;
+  for (const comp of companies || []) {
+    const match = String(comp.companyId || '').match(/(\d+)$/);
+    if (match) {
+      const n = Number(match[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `COMP${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+export function generateNextTransactionMeta(transactions, counter = 1, year = '2026') {
+  let maxNum = counter - 1;
+  for (const tx of transactions || []) {
+    const match = String(tx.transactionNumber || '').match(/(\d+)$/);
+    if (match) {
+      const n = Number(match[1]);
+      if (n > maxNum) maxNum = n;
+    }
+  }
   const next = maxNum + 1;
-  return `EMP${String(next).padStart(3, '0')}`;
+  return {
+    transactionId: `TXN_${Date.now()}_${next}`,
+    transactionNumber: `TXN-${year}-${String(next).padStart(4, '0')}`,
+    nextCounter: next + 1,
+  };
 }

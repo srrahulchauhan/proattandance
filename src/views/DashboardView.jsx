@@ -1,24 +1,37 @@
-import React from 'react';
+import React, { useMemo } from 'react';
+import { motion } from 'framer-motion';
 import {
-  ArrowUpRight,
+  AlertTriangle,
+  ArrowLeftRight,
   CalendarCheck,
   CheckCircle2,
-  ChevronRight,
   Clock,
-  Edit3,
-  FileBarChart2,
   Fingerprint,
   IndianRupee,
-  Settings,
+  Percent,
+  Receipt,
   UserCheck,
   UserPlus,
   Users,
   UserX,
   Wallet,
 } from 'lucide-react';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { AnimatedCounter } from '../components/AnimatedCounter';
 import { Avatar } from '../components/Avatar';
-import { DonutChart } from '../components/DonutChart';
-import { formatDisplayDate, formatMonthLabel } from '../utils/dateUtils';
+import { DateFilterBar } from '../components/DateFilterBar';
+import { formatDisplayDate, getFilterLabel } from '../utils/dateUtils';
 import {
   STATUS_META,
   calculateAttendanceRecord,
@@ -26,457 +39,499 @@ import {
 } from '../utils/salaryCalculations';
 
 export function DashboardView({
+  currentCompany,
   stats,
+  companiesComparison,
   employees,
   attendanceRecords,
+  dateFilter,
   todayDate,
-  monthKey,
   policy,
-  onNavigate,
+  isTransitioning,
+  onChangeFilter,
   onQuickMark,
   onOpenMarkModal,
   onOpenAddEmployee,
-  onOpenPolicy,
+  onOpenAddCompany,
+  onNavigate,
 }) {
-  const todayMap = new Map(
-    attendanceRecords
-      .filter((r) => r.date === todayDate)
-      .map((r) => [r.employeeId, r])
+  const companyEmployees = useMemo(
+    () =>
+      employees.filter(
+        (e) => e.companyId === currentCompany?.companyId && e.status === 'Active'
+      ),
+    [employees, currentCompany]
   );
 
-  const maxDailyChart = Math.max(
-    1,
-    ...stats.dailyEarningsSeries.map((d) => d.amount)
-  );
+  const quickMarkDate =
+    dateFilter.mode === 'daily' ? dateFilter.date : todayDate;
 
-  const formatCompactCurrency = (amt) => {
-    if (amt >= 100000) return `₹${(amt / 100000).toFixed(1)}L`;
-    if (amt >= 1000) return `₹${(amt / 1000).toFixed(1)}k`;
-    return `₹${amt}`;
-  };
+  const quickMarkMap = useMemo(() => {
+    const map = new Map();
+    for (const r of attendanceRecords) {
+      if (r.companyId === currentCompany?.companyId && r.date === quickMarkDate) {
+        map.set(r.employeeId, r);
+      }
+    }
+    return map;
+  }, [attendanceRecords, currentCompany, quickMarkDate]);
 
-  const metricCards = [
+  const isCompanyInactive = currentCompany?.status === 'Inactive';
+
+  const kpiCards = [
     {
-      label: "Today's Salary Earning",
-      value: formatCurrency(stats.todayTotalSalaryEarning),
-      sub: formatDisplayDate(todayDate),
-      bg: 'bg-emerald-50 border-emerald-200/70',
-      iconBg: 'bg-emerald-500 text-white',
-      icon: IndianRupee,
-      onClick: () => onNavigate('reports', undefined, 'daily'),
-    },
-    {
-      label: "Today's Attendance",
-      value: `${stats.todayEmployeeAttendance} / ${stats.activeEmployees}`,
-      sub: 'Today',
-      bg: 'bg-blue-50 border-blue-200/70',
-      iconBg: 'bg-blue-600 text-white',
-      icon: CalendarCheck,
-      onClick: () => onNavigate('attendance'),
-    },
-    {
-      label: "Today's Present",
-      value: stats.todayPresentEmployees,
-      sub: 'Employees',
-      bg: 'bg-white border-slate-200/80',
-      iconBg: 'bg-emerald-100 text-emerald-700',
-      icon: UserCheck,
-      onClick: () => onNavigate('attendance'),
-    },
-    {
-      label: "Today's Half Day",
-      value: stats.todayHalfDayEmployees,
-      sub: 'Employees',
-      bg: 'bg-amber-50 border-amber-200/70',
-      iconBg: 'bg-amber-500 text-white',
-      icon: Clock,
-      onClick: () => onNavigate('attendance'),
-    },
-    {
-      label: "Today's Absent",
-      value: stats.todayAbsentEmployees,
-      sub: 'Employees',
-      bg: 'bg-red-50 border-red-200/70',
-      iconBg: 'bg-red-500 text-white',
-      icon: UserX,
-      onClick: () => onNavigate('attendance'),
-    },
-    {
-      label: 'Month Earned Salary',
-      value: formatCurrency(stats.currentMonthEarnedSalary),
-      sub: formatMonthLabel(monthKey),
-      bg: 'bg-indigo-50 border-indigo-200/70',
-      iconBg: 'bg-indigo-600 text-white',
-      icon: Wallet,
-      onClick: () => onNavigate('salary'),
-    },
-    {
-      label: 'Expected Monthly Payroll',
-      value: formatCurrency(stats.expectedMonthlyPayroll),
-      sub: 'Target',
-      bg: 'bg-white border-slate-200/80',
-      iconBg: 'bg-slate-100 text-slate-700',
-      icon: FileBarChart2,
-      onClick: () => onNavigate('reports', undefined, 'monthly'),
-    },
-    {
-      label: 'Total Employees',
-      value: stats.totalEmployees,
-      sub: `${stats.activeEmployees} Active`,
-      bg: 'bg-white border-slate-200/80',
-      iconBg: 'bg-blue-100 text-blue-700',
+      label: 'Total Active Employees',
+      value: stats.totalActiveEmployees,
       icon: Users,
+      accent: 'from-blue-500 to-blue-600',
+      bg: 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/50',
       onClick: () => onNavigate('employees'),
     },
     {
-      label: 'Paid Salary',
-      value: formatCurrency(stats.paidSalary),
-      sub: 'Settled',
-      bg: 'bg-emerald-50 border-emerald-200/70',
-      iconBg: 'bg-emerald-600 text-white',
+      label: 'Total Present Days',
+      value: stats.totalPresentDays,
+      icon: UserCheck,
+      accent: 'from-emerald-500 to-emerald-600',
+      bg: 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-100 dark:border-emerald-900/50',
+      onClick: () => onNavigate('attendance'),
+    },
+    {
+      label: 'Total Absent Days',
+      value: stats.totalAbsentDays,
+      icon: UserX,
+      accent: 'from-red-500 to-rose-600',
+      bg: 'bg-red-50/70 dark:bg-red-950/30 border-red-100 dark:border-red-900/50',
+      onClick: () => onNavigate('attendance'),
+    },
+    {
+      label: 'Half-Day Attendance',
+      value: stats.halfDayAttendance,
+      icon: Clock,
+      accent: 'from-amber-500 to-orange-500',
+      bg: 'bg-amber-50/70 dark:bg-amber-950/30 border-amber-100 dark:border-amber-900/50',
+      onClick: () => onNavigate('attendance'),
+    },
+    {
+      label: 'Attendance Percentage',
+      value: stats.attendancePercentage,
+      suffix: '%',
+      icon: Percent,
+      accent: 'from-indigo-500 to-violet-600',
+      bg: 'bg-indigo-50/70 dark:bg-indigo-950/30 border-indigo-100 dark:border-indigo-900/50',
+      onClick: () => onNavigate('attendance'),
+    },
+    {
+      label: 'Total Salary Earned',
+      value: stats.totalSalaryEarned,
+      isCurrency: true,
+      icon: IndianRupee,
+      accent: 'from-blue-600 to-indigo-700',
+      bg: 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800',
+      onClick: () => onNavigate('salary'),
+    },
+    {
+      label: 'Total Salary Paid',
+      value: stats.totalSalaryPaid,
+      isCurrency: true,
       icon: CheckCircle2,
-      onClick: () => onNavigate('reports', undefined, 'paid'),
+      accent: 'from-emerald-600 to-teal-600',
+      bg: 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800',
+      onClick: () => onNavigate('salary'),
     },
     {
       label: 'Pending Salary',
-      value: formatCurrency(stats.pendingSalary),
-      sub: 'Payable',
-      bg: 'bg-orange-50 border-orange-200/70',
-      iconBg: 'bg-orange-500 text-white',
-      icon: ArrowUpRight,
-      onClick: () => onNavigate('reports', undefined, 'pending'),
+      value: stats.pendingSalary,
+      isCurrency: true,
+      icon: Wallet,
+      accent: 'from-orange-500 to-red-500',
+      bg: 'bg-orange-50/60 dark:bg-orange-950/30 border-orange-100 dark:border-orange-900/50',
+      onClick: () => onNavigate('salary'),
+    },
+    {
+      label: 'Monthly Expenses',
+      value: stats.monthlyExpenses,
+      isCurrency: true,
+      icon: Receipt,
+      accent: 'from-purple-500 to-fuchsia-600',
+      bg: 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800',
+      onClick: () => onNavigate('transactions'),
+    },
+    {
+      label: 'Total Transactions',
+      value: stats.totalTransactions,
+      icon: ArrowLeftRight,
+      accent: 'from-cyan-500 to-blue-600',
+      bg: 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800',
+      onClick: () => onNavigate('transactions'),
     },
   ];
 
+  if (!currentCompany) {
+    return (
+      <div className="rounded-3xl border border-dashed border-blue-200 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
+        <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+          Create Your First Company Workspace
+        </h2>
+        <button
+          type="button"
+          onClick={onOpenAddCompany}
+          className="mt-4 inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-blue-500 to-indigo-600 px-6 py-2.5 text-sm font-bold text-white shadow-md"
+        >
+          Add New Company
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {/* Desktop Header (Mobile uses Android MobileAppBar) */}
-      <div className="hidden lg:flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
-          Dashboard
-        </h1>
+      {/* Top Split Section: Quick Mark Attendance (Left) & Advanced Date Filter System (Right) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Quick Mark Attendance Panel */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.25 }}
+          className="lg:col-span-7 flex flex-col justify-between rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-5 text-white shadow-xl shadow-blue-600/20 relative overflow-hidden"
+        >
+          <div className="pointer-events-none absolute -right-12 -top-12 h-44 w-44 rounded-full bg-white/10" />
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenPolicy}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50"
-          >
-            <Settings size={15} className="text-blue-600" />
-            Policy
-          </button>
-          <button
-            type="button"
-            onClick={onOpenAddEmployee}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-white px-3.5 py-2 text-xs font-bold text-blue-700 shadow-xs hover:bg-blue-50"
-          >
-            <UserPlus size={15} />
-            <span>Add Employee</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('mark')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-blue-700 px-4 py-2 text-xs font-bold text-white shadow-md shadow-blue-600/25 hover:brightness-105"
-          >
-            <Fingerprint size={15} />
-            <span>Mark Attendance</span>
-          </button>
-        </div>
-      </div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-xs">
+                <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                <span>{currentCompany.name}</span>
+                <span>•</span>
+                <span>{getFilterLabel(dateFilter)}</span>
+              </div>
+              <h1 className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight">
+                Quick Mark Attendance ({formatDisplayDate(quickMarkDate)})
+              </h1>
+            </div>
 
-      {/* Hero Summary Card (Clickable -> Daily Report with Live Pulse & Floating Glow) */}
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => onNavigate('reports', undefined, 'daily')}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') onNavigate('reports', undefined, 'daily');
-        }}
-        className="animate-fade-up relative cursor-pointer overflow-hidden rounded-3xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 p-5 sm:p-6 text-white shadow-xl shadow-blue-600/25 hover:shadow-2xl hover:shadow-blue-600/30 active:scale-[0.985] transition-all duration-200"
-      >
-        <div className="animate-soft-float pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-12 left-1/3 h-32 w-32 rounded-full bg-blue-300/15 blur-xl" />
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-bold backdrop-blur-xs">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-80" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            {!isCompanyInactive && (
+              <button
+                type="button"
+                onClick={() => onOpenMarkModal(companyEmployees[0]?.id, quickMarkDate)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-blue-700 shadow-md hover:bg-blue-50 active:scale-95 transition"
+              >
+                <Fingerprint size={15} />
+                <span>Mark Modal</span>
+              </button>
+            )}
+          </div>
+
+          {isCompanyInactive ? (
+            <div className="mt-4 flex items-center gap-2.5 rounded-2xl bg-amber-400/20 border border-amber-200/30 p-3.5 text-xs font-bold text-amber-100">
+              <AlertTriangle size={18} className="shrink-0 text-amber-300" />
+              <span>
+                {currentCompany.name} is Inactive. Attendance marking is disabled — historical
+                attendance, salary, and reports remain accessible.
               </span>
-              <span>Live Daily Salary Engine</span>
-              <span>•</span>
-              <span>{policy.weeklyOffPaid ? 'Paid Weekly Off' : 'Unpaid Weekly Off'}</span>
             </div>
-            <div className="mt-3 text-3xl sm:text-4xl font-extrabold tracking-tight">
-              {formatCurrency(stats.todayTotalSalaryEarning)}
-            </div>
-            <p className="mt-1 text-xs sm:text-sm text-blue-100">
-              {stats.todayEmployeeAttendance} Marked • {stats.todayPresentEmployees} Present •{' '}
-              {stats.todayHalfDayEmployees} Half Day • {stats.todayAbsentEmployees} Absent
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onOpenMarkModal(employees[0]?.id, todayDate);
-              }}
-              className="rounded-full bg-white px-4 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 shadow-md hover:bg-blue-50 active:scale-95"
-            >
-              Quick Mark Today
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* All 10 Live Metrics Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-        {metricCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <button
-              key={card.label}
-              type="button"
-              onClick={card.onClick}
-              className={`flex flex-col justify-between rounded-2xl border p-3.5 text-left shadow-xs transition hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] ${card.bg}`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-bold leading-tight text-slate-600">
-                  {card.label}
-                </span>
-                <div
-                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${card.iconBg}`}
-                >
-                  <Icon size={14} />
-                </div>
-              </div>
-              <div className="mt-2.5 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900">
-                {card.value}
-              </div>
-              <div className="mt-0.5 text-[11px] font-medium text-slate-500">{card.sub}</div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Charts Row: Monthly Distribution + Daily Earnings Trend (Both Clickable) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <button
-          type="button"
-          onClick={() => onNavigate('attendance')}
-          className="w-full text-left rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-blue-200 hover:shadow-md active:scale-[0.99]"
-        >
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Attendance Overview
-            </h2>
-            <ChevronRight size={18} className="text-slate-400" />
-          </div>
-
-          <DonutChart
-            centerTitle={`${stats.attendanceDistribution.presentPct}%`}
-            centerSubtitle="Present/Paid"
-            segments={[
-              {
-                label: 'Present & Paid',
-                percent: stats.attendanceDistribution.presentPct,
-                color: '#18B25D',
-              },
-              {
-                label: 'Half Day',
-                percent: stats.attendanceDistribution.halfPct,
-                color: '#F59E0B',
-              },
-              {
-                label: 'Absent / Unpaid',
-                percent: stats.attendanceDistribution.absentPct,
-                color: '#EF4444',
-              },
-            ]}
-          />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('reports', undefined, 'daily')}
-          className="w-full text-left rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition hover:border-blue-200 hover:shadow-md active:scale-[0.99]"
-        >
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-extrabold text-slate-900">
-              Daily Earnings
-            </h2>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-bold text-blue-700">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              Live
-              <ChevronRight size={13} />
-            </span>
-          </div>
-
-          {stats.dailyEarningsSeries.length === 0 ? (
-            <div className="flex h-36 items-center justify-center text-xs font-medium text-slate-400">
-              No records yet
+          ) : companyEmployees.length === 0 ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-white/10 p-3.5">
+              <span className="text-xs font-semibold text-blue-100">
+                No active employees in {currentCompany.name} yet.
+              </span>
+              <button
+                type="button"
+                onClick={onOpenAddEmployee}
+                className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-1.5 text-xs font-extrabold text-blue-700"
+              >
+                <UserPlus size={14} />
+                Add Employee
+              </button>
             </div>
           ) : (
-            <div className="flex h-40 items-end justify-around gap-2 pt-6">
-              {stats.dailyEarningsSeries.map((pt) => {
-                const heightPx = Math.max(
-                  18,
-                  Math.round((pt.amount / maxDailyChart) * 105)
-                );
-                const isToday = pt.date === todayDate;
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {companyEmployees.slice(0, 4).map((emp) => {
+                const rawRec = quickMarkMap.get(emp.id);
+                const calc = rawRec ? calculateAttendanceRecord(rawRec, emp, policy) : null;
                 return (
-                  <div key={pt.date} className="flex flex-1 min-w-0 flex-col items-center gap-1.5">
-                    <span className="truncate max-w-full text-[10px] font-bold text-slate-500">
-                      <span className="sm:hidden">{formatCompactCurrency(pt.amount)}</span>
-                      <span className="hidden sm:inline">{formatCurrency(pt.amount)}</span>
-                    </span>
-                    <div
-                      className={`w-6 sm:w-8 rounded-t-lg transition-all duration-500 ease-out ${
-                        isToday
-                          ? 'bg-gradient-to-t from-blue-700 to-blue-500 shadow-md shadow-blue-600/25'
-                          : 'bg-gradient-to-t from-blue-200 to-blue-400'
-                      }`}
-                      style={{ height: heightPx }}
-                    />
-                    <span
-                      className={`text-[11px] font-bold ${
-                        isToday ? 'text-blue-700' : 'text-slate-500'
-                      }`}
+                  <div
+                    key={emp.id}
+                    className="flex items-center justify-between gap-2 rounded-2xl bg-white/12 px-3 py-2 backdrop-blur-xs border border-white/10"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('profile', emp.id)}
+                      className="flex min-w-0 items-center gap-2 text-left"
                     >
-                      {pt.label}
-                    </span>
+                      <Avatar employee={emp} size={32} online />
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-extrabold text-white">
+                          {emp.name}
+                        </div>
+                        <div className="text-[10.5px] font-semibold text-blue-100">
+                          {calc ? `${calc.status} (${formatCurrency(calc.earnedAmount)})` : 'Unmarked'}
+                        </div>
+                      </div>
+                    </button>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      {[
+                        { code: 'P', st: 'Present', cls: 'bg-emerald-500 text-white' },
+                        { code: 'H', st: 'Half Day', cls: 'bg-amber-500 text-white' },
+                        { code: 'A', st: 'Absent', cls: 'bg-red-500 text-white' },
+                      ].map((b) => (
+                        <button
+                          key={b.code}
+                          type="button"
+                          onClick={() => onQuickMark(emp.id, quickMarkDate, b.st)}
+                          className={`h-7 w-7 rounded-lg text-[10.5px] font-extrabold transition active:scale-90 ${
+                            calc?.status === b.st
+                              ? `${b.cls} ring-2 ring-white`
+                              : 'bg-white/20 text-white hover:bg-white/30'
+                          }`}
+                          title={b.st}
+                        >
+                          {b.code}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </button>
+        </motion.div>
+
+        {/* Opposite Side: Advanced Date Filter System */}
+        <div className="lg:col-span-5">
+          <DateFilterBar dateFilter={dateFilter} onChangeFilter={onChangeFilter} />
+        </div>
       </div>
 
-      {/* Today's Employee Attendance & Live Earnings Roster */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+      {/* Loading Skeleton during filter/company switch OR 10 Live KPI Cards */}
+      {isTransitioning ? (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {Array.from({ length: 10 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+            >
+              <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-700" />
+              <div className="mt-4 h-6 w-16 rounded bg-slate-200 dark:bg-slate-700" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {kpiCards.map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <motion.button
+                key={card.label}
+                type="button"
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.025 }}
+                whileHover={{ y: -3 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={card.onClick}
+                className={`flex flex-col justify-between rounded-2xl border p-4 text-left shadow-xs transition-shadow hover:shadow-md ${card.bg}`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[11.5px] font-bold leading-snug text-slate-600 dark:text-slate-300">
+                    {card.label}
+                  </span>
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm`}
+                  >
+                    <Icon size={15} />
+                  </div>
+                </div>
+                <div className="mt-3 text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  <AnimatedCounter
+                    value={card.value}
+                    isCurrency={card.isCurrency}
+                    suffix={card.suffix || ''}
+                  />
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Interactive Recharts Analytics Row 1 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                Monthly Attendance Chart
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Present, Half Day &amp; Absent trend
+              </p>
+            </div>
+            <CalendarCheck size={18} className="text-blue-600" />
+          </div>
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.dailySeries}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                <Tooltip />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="present" name="Present" fill="#10B981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="halfDay" name="Half Day" fill="#F59E0B" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="absent" name="Absent" fill="#EF4444" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4 flex items-center justify-between">
+            <div>
+              <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                Salary Earned vs Salary Paid
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Employee-wise earnings, paid &amp; pending
+              </p>
+            </div>
+            <Wallet size={18} className="text-emerald-600" />
+          </div>
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={stats.employeeCharts}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatCurrency(val)} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="earned" name="Earned" fill="#2563EB" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="paid" name="Paid" fill="#10B981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="pending" name="Pending" fill="#F97316" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Interactive Recharts Analytics Row 2: Yearly Overview & Company Comparison */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              Yearly Salary &amp; Expense Overview ({dateFilter.year})
+            </h3>
+          </div>
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={stats.yearlyOverview}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatCurrency(val)} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Area
+                  type="monotone"
+                  dataKey="earned"
+                  name="Earned"
+                  stroke="#2563EB"
+                  fill="#93C5FD"
+                  fillOpacity={0.35}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="paid"
+                  name="Paid"
+                  stroke="#10B981"
+                  fill="#6EE7B7"
+                  fillOpacity={0.35}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="expense"
+                  name="Expenses"
+                  stroke="#A855F7"
+                  fill="#D8B4FE"
+                  fillOpacity={0.3}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-4">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              Company-wise Salary Comparison
+            </h3>
+          </div>
+          <div className="h-60 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={companiesComparison}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
+                <Tooltip formatter={(val) => formatCurrency(val)} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Bar dataKey="earned" name="Period Earned" fill="#1668E3" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="monthlySalary" name="Monthly Base" fill="#8B5CF6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Active Employees Live Roster */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-extrabold text-slate-900">
-            Today&apos;s Attendance ({formatDisplayDate(todayDate)})
-          </h2>
+          <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+            Active Employees — {currentCompany.name} ({formatDisplayDate(quickMarkDate)})
+          </h3>
           <button
             type="button"
-            onClick={() => onNavigate('attendance')}
+            onClick={() => onNavigate('employees')}
             className="text-xs font-bold text-blue-600 hover:underline"
           >
-            Calendar →
+            Manage All Employees →
           </button>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          {employees.length === 0 ? (
-            <div className="col-span-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-blue-200 bg-blue-50/40 p-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-100 text-blue-600 mb-3">
-                <UserPlus size={22} />
-              </div>
-              <div className="text-sm font-extrabold text-slate-900">
-                No Employees Yet
-              </div>
-              <button
-                type="button"
-                onClick={onOpenAddEmployee}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-blue-500 to-blue-700 px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
-              >
-                <UserPlus size={15} />
-                Create First Employee
-              </button>
-            </div>
-          ) : (
-            employees.map((emp) => {
-            const rawRec = todayMap.get(emp.id);
-            const calc = rawRec ? calculateAttendanceRecord(rawRec, emp, policy) : null;
+          {companyEmployees.map((emp) => {
+            const raw = quickMarkMap.get(emp.id);
+            const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
             const meta = calc ? STATUS_META[calc.status] : null;
-
             return (
               <div
                 key={emp.id}
-                role="button"
-                tabIndex={0}
                 onClick={() => onNavigate('profile', emp.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') onNavigate('profile', emp.id);
-                }}
-                className="flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3 hover:border-blue-200 hover:bg-blue-50/30 active:scale-[0.985] transition"
+                className="flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 transition hover:border-blue-200 dark:border-slate-800 dark:bg-slate-800/60"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                    <Avatar employee={emp} size={42} online={emp.status === 'Active'} />
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar employee={emp} size={42} online />
                     <div className="min-w-0">
-                      <div className="truncate text-sm font-bold text-slate-900">
+                      <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
                         {emp.name}
                       </div>
-                      <div className="text-[11.5px] font-medium text-slate-500">
-                        {emp.id} • {formatCurrency(emp.dailyRate)}/day
+                      <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                        {emp.id} • {emp.designation} • {formatCurrency(emp.dailyRate)}/day
                       </div>
                     </div>
                   </div>
-
                   {calc ? (
-                    <div className="text-right shrink-0">
-                      <span
-                        className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}
-                      >
-                        {calc.status}
-                      </span>
-                      <div className="mt-0.5 text-xs font-extrabold text-slate-900">
-                        {formatCurrency(calc.earnedAmount)}
-                      </div>
-                    </div>
+                    <span className={`rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${meta.badge}`}>
+                      {calc.status}
+                    </span>
                   ) : (
-                    <span className="rounded-full bg-slate-200/70 px-2.5 py-1 text-[11px] font-bold text-slate-600 shrink-0">
+                    <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                       Unmarked
                     </span>
                   )}
                 </div>
-
-                {/* 1-Tap Android Quick Mark Chips */}
-                <div
-                  className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {[
-                    { code: 'P', status: 'Present', activeCls: 'bg-emerald-600 text-white border-emerald-600 shadow-xs' },
-                    { code: 'HD', status: 'Half Day', activeCls: 'bg-amber-500 text-white border-amber-500 shadow-xs' },
-                    { code: 'A', status: 'Absent', activeCls: 'bg-red-600 text-white border-red-600 shadow-xs' },
-                  ].map((chip) => {
-                    const isActive = calc?.status === chip.status;
-                    return (
-                      <button
-                        key={chip.code}
-                        type="button"
-                        onClick={() => onQuickMark(emp.id, todayDate, chip.status)}
-                        className={`rounded-xl border py-1.5 text-[11px] font-extrabold active:scale-95 transition ${
-                          isActive
-                            ? chip.activeCls
-                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-100'
-                        }`}
-                        title={`Mark ${chip.status}`}
-                      >
-                        {chip.code}
-                      </button>
-                    );
-                  })}
-
-                  <button
-                    type="button"
-                    onClick={() => onOpenMarkModal(emp.id, todayDate)}
-                    className="inline-flex items-center justify-center gap-1 rounded-xl border border-slate-200 bg-white py-1.5 text-[11px] font-bold text-blue-600 hover:bg-blue-50 active:scale-95"
-                  >
-                    <Edit3 size={12} />
-                    <span>Edit</span>
-                  </button>
-                </div>
               </div>
             );
-          })
-          )}
+          })}
         </div>
       </div>
     </div>

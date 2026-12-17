@@ -1,136 +1,651 @@
-import { getCurrentMonthKey, getTodayISO, getWeekdayName } from './dateUtils';
+import { getCurrentMonthKey, getTodayISO, getWeekdayName, shiftMonth } from './dateUtils';
 
-const STORAGE_KEY = 'attendance_pro_salary_system_v3';
-const LEGACY_KEYS = ['attendance_pro_salary_system_v2', 'attendance_pro_data'];
+const STORAGE_KEY = 'attendance_pro_saas_v4';
+const PREV_STORAGE_KEY = 'attendance_pro_salary_system_v3';
 
 export const DEFAULT_POLICY = {
   weeklyOffPaid: true,
   holidayPaid: true,
+  leavePaid: true,
 };
 
-export function buildEmptyState() {
+export const DEFAULT_SETTINGS = {
+  theme: 'light',
+  googleClientId: '',
+  googleAccessToken: '',
+  notificationsEnabled: true,
+};
+
+export function buildEmptySaaSState() {
   return {
+    companies: [],
+    currentCompanyId: '',
     employees: [],
     attendanceRecords: [],
-    payments: [],
+    transactions: [],
     policy: { ...DEFAULT_POLICY },
-    idCounter: 1,
+    settings: { ...DEFAULT_SETTINGS },
+    counters: {
+      company: 1,
+      employee: 1,
+      transaction: 1,
+    },
   };
 }
 
-export function buildSampleSeed() {
+export function buildInitialSaaSPreview() {
   const today = getTodayISO();
-  const monthKey = getCurrentMonthKey();
-  const [year, month, todayDay] = today.split('-').map(Number);
+  const currentMonth = getCurrentMonthKey();
+  const prevMonth = shiftMonth(currentMonth, -1);
+  const [curY, curM, curDay] = today.split('-').map(Number);
+  const [prevY, prevM] = prevMonth.split('-').map(Number);
+
+  const companies = [
+    {
+      companyId: 'COMP001',
+      name: 'Aptara',
+      logo: '',
+      brandColor: '#1668E3',
+      location: 'Noida, India',
+      address: 'Sector 63, Noida, Uttar Pradesh 201301',
+      department: 'Engineering & Operations',
+      designation: 'Payroll & Operations Lead',
+      employmentType: 'Full-Time',
+      joiningDate: `${prevY}-01-15`,
+      leavingDate: '',
+      status: 'Active',
+      monthlySalary: 32000,
+      dailySalary: 1231,
+      salaryType: 'Monthly',
+      salaryPaymentDate: '5',
+      workingDaysPerMonth: 26,
+      salaryNotes: 'Monthly payroll cycle on 5th of every month',
+      offerLetterReceived: 'Yes',
+      offerLetterFile: null,
+      offerLetterDate: `${prevY}-01-05`,
+      offerLetterNotes: 'Signed digital offer letter',
+      documents: {
+        appointmentLetter: null,
+        relievingLetter: null,
+        experienceLetter: null,
+        otherDocuments: null,
+      },
+    },
+    {
+      companyId: 'COMP002',
+      name: 'ABC Technologies',
+      logo: '',
+      brandColor: '#7C3AED',
+      location: 'Gurugram, India',
+      address: 'Cyber City, Phase II, Gurugram',
+      department: 'Software Development',
+      designation: 'Frontend Developer',
+      employmentType: 'Full-Time',
+      joiningDate: '2023-04-01',
+      leavingDate: `${prevY - 1}-12-20`,
+      status: 'Inactive',
+      monthlySalary: 24000,
+      dailySalary: 923,
+      salaryType: 'Monthly',
+      salaryPaymentDate: '1',
+      workingDaysPerMonth: 26,
+      salaryNotes: 'Full and final settlement completed',
+      offerLetterReceived: 'Yes',
+      offerLetterFile: null,
+      offerLetterDate: '2023-03-20',
+      offerLetterNotes: 'Hard copy & PDF archived',
+      documents: {
+        appointmentLetter: null,
+        relievingLetter: null,
+        experienceLetter: null,
+        otherDocuments: null,
+      },
+    },
+    {
+      companyId: 'COMP003',
+      name: 'XYZ Solutions',
+      logo: '',
+      brandColor: '#059669',
+      location: 'Bengaluru, India',
+      address: 'Indiranagar, 100 Feet Road, Bengaluru',
+      department: 'Product & UI',
+      designation: 'Junior UI Developer',
+      employmentType: 'Contract',
+      joiningDate: '2022-02-10',
+      leavingDate: '2023-03-15',
+      status: 'Inactive',
+      monthlySalary: 18000,
+      dailySalary: 692,
+      salaryType: 'Daily',
+      salaryPaymentDate: '7',
+      workingDaysPerMonth: 26,
+      salaryNotes: 'Completed 13-month contract',
+      offerLetterReceived: 'Yes',
+      offerLetterFile: null,
+      offerLetterDate: '2022-02-01',
+      offerLetterNotes: 'Contract engagement letter',
+      documents: {
+        appointmentLetter: null,
+        relievingLetter: null,
+        experienceLetter: null,
+        otherDocuments: null,
+      },
+    },
+  ];
 
   const employees = [
     {
       id: 'EMP001',
+      employeeId: 'EMP001',
+      companyId: 'COMP001',
       name: 'Rahul Chauhan',
       photo: '',
       mobile: '+91 9876543210',
-      company: 'ABC Tech Pvt Ltd',
+      email: 'rahul.chauhan@aptara.com',
+      company: 'Aptara',
       department: 'Development',
       designation: 'Software Developer',
-      joiningDate: '2025-01-15',
+      joiningDate: `${prevY}-02-01`,
+      monthlySalary: 20800,
       dailyRate: 800,
-      rateHistory: [{ effectiveDate: '2025-01-15', rate: 800 }],
       monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: `${prevY}-02-01`, rate: 800 }],
       weeklyOff: 'Sunday',
       status: 'Active',
+      gender: 'male',
       avatarBg: '#E6EFFD',
       avatarSkin: '#E8B89A',
       avatarHair: '#1E2430',
       avatarShirt: '#2C3E50',
-      gender: 'male',
     },
     {
       id: 'EMP002',
+      employeeId: 'EMP002',
+      companyId: 'COMP001',
       name: 'Priya Sharma',
       photo: '',
       mobile: '+91 9823411220',
-      company: 'ABC Tech Pvt Ltd',
+      email: 'priya.sharma@aptara.com',
+      company: 'Aptara',
       department: 'Human Resources',
       designation: 'HR Manager',
-      joiningDate: '2024-03-04',
+      joiningDate: `${prevY}-01-15`,
+      monthlySalary: 28600,
       dailyRate: 1100,
-      rateHistory: [{ effectiveDate: '2024-03-04', rate: 1100 }],
       monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: `${prevY}-01-15`, rate: 1100 }],
       weeklyOff: 'Sunday',
       status: 'Active',
+      gender: 'female',
       avatarBg: '#FCE7F3',
       avatarSkin: '#ECC3A6',
       avatarHair: '#2A1E1C',
       avatarShirt: '#3B5998',
+    },
+    {
+      id: 'EMP003',
+      employeeId: 'EMP003',
+      companyId: 'COMP001',
+      name: 'Amit Kumar',
+      photo: '',
+      mobile: '+91 9811234567',
+      email: 'amit.kumar@aptara.com',
+      company: 'Aptara',
+      department: 'Operations',
+      designation: 'Team Coordinator',
+      joiningDate: `${prevY}-03-10`,
+      monthlySalary: 19500,
+      dailyRate: 750,
+      monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: `${prevY}-03-10`, rate: 750 }],
+      weeklyOff: 'Sunday',
+      status: 'Active',
+      gender: 'male',
+      avatarBg: '#E0F2FE',
+      avatarSkin: '#D9A382',
+      avatarHair: '#1C1F26',
+      avatarShirt: '#1E3A5F',
+    },
+    {
+      id: 'EMP004',
+      employeeId: 'EMP004',
+      companyId: 'COMP001',
+      name: 'Neha Singh',
+      photo: '',
+      mobile: '+91 9765432109',
+      email: 'neha.singh@aptara.com',
+      company: 'Aptara',
+      department: 'Finance',
+      designation: 'Payroll Analyst',
+      joiningDate: `${prevY}-01-20`,
+      monthlySalary: 24700,
+      dailyRate: 950,
+      monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: `${prevY}-01-20`, rate: 950 }],
+      weeklyOff: 'Sunday',
+      status: 'Active',
       gender: 'female',
+      avatarBg: '#EDE9FE',
+      avatarSkin: '#EFC6AA',
+      avatarHair: '#261C1B',
+      avatarShirt: '#2563EB',
+    },
+    {
+      id: 'EMP005',
+      employeeId: 'EMP005',
+      companyId: 'COMP001',
+      name: 'Vikram Patel',
+      photo: '',
+      mobile: '+91 9845098765',
+      email: 'vikram.patel@aptara.com',
+      company: 'Aptara',
+      department: 'QA',
+      designation: 'QA Engineer',
+      joiningDate: `${prevY}-05-01`,
+      monthlySalary: 20800,
+      dailyRate: 800,
+      monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: `${prevY}-05-01`, rate: 800 }],
+      weeklyOff: 'Sunday',
+      status: 'Inactive',
+      gender: 'male',
+      avatarBg: '#F1F5F9',
+      avatarSkin: '#D8A181',
+      avatarHair: '#242933',
+      avatarShirt: '#475569',
+    },
+    {
+      id: 'EMP006',
+      employeeId: 'EMP006',
+      companyId: 'COMP002',
+      name: 'Rohit Verma',
+      photo: '',
+      mobile: '+91 9910223344',
+      email: 'rohit@abctech.in',
+      company: 'ABC Technologies',
+      department: 'Engineering',
+      designation: 'Backend Developer',
+      joiningDate: '2023-05-01',
+      monthlySalary: 23400,
+      dailyRate: 900,
+      monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: '2023-05-01', rate: 900 }],
+      weeklyOff: 'Sunday',
+      status: 'Active',
+      gender: 'male',
+      avatarBg: '#DCFCE7',
+      avatarSkin: '#DFAB8B',
+      avatarHair: '#1E2229',
+      avatarShirt: '#334155',
+    },
+    {
+      id: 'EMP007',
+      employeeId: 'EMP007',
+      companyId: 'COMP003',
+      name: 'Sneha Gupta',
+      photo: '',
+      mobile: '+91 9898112233',
+      email: 'sneha@xyzsolutions.in',
+      company: 'XYZ Solutions',
+      department: 'Product & UI',
+      designation: 'UI Designer',
+      joiningDate: '2022-03-01',
+      monthlySalary: 18200,
+      dailyRate: 700,
+      monthlyWorkingDays: 26,
+      rateHistory: [{ effectiveDate: '2022-03-01', rate: 700 }],
+      weeklyOff: 'Sunday',
+      status: 'Active',
+      gender: 'female',
+      avatarBg: '#FEF3C7',
+      avatarSkin: '#F0C7AD',
+      avatarHair: '#31211E',
+      avatarShirt: '#1D4ED8',
     },
   ];
 
   const attendanceRecords = [];
-  const maxSeedDay = Math.min(todayDay, new Date(year, month, 0).getDate());
+  const aptaraActive = employees.filter(
+    (e) => e.companyId === 'COMP001' && e.status === 'Active'
+  );
 
-  employees.forEach((emp) => {
-    for (let d = 1; d <= maxSeedDay; d += 1) {
-      const dateStr = `${monthKey}-${String(d).padStart(2, '0')}`;
+  // Seed previous month historical attendance for Aptara active employees
+  const prevMonthDays = new Date(prevY, prevM, 0).getDate();
+  aptaraActive.forEach((emp, idx) => {
+    for (let d = 1; d <= prevMonthDays; d += 1) {
+      const dateStr = `${prevMonth}-${String(d).padStart(2, '0')}`;
       const weekday = getWeekdayName(dateStr);
-      const isOff = weekday === emp.weeklyOff;
+      if (weekday === emp.weeklyOff) continue;
+      let status = 'Present';
+      if ((d + idx) % 14 === 0) status = 'Absent';
+      else if ((d + idx) % 9 === 0) status = 'Half Day';
+      else if (d === 12 && idx === 1) status = 'Leave';
+
       attendanceRecords.push({
-        id: `${emp.id}_${dateStr}`,
+        id: `COMP001_${emp.id}_${dateStr}`,
+        attendanceId: `COMP001_${emp.id}_${dateStr}`,
+        companyId: 'COMP001',
         employeeId: emp.id,
         date: dateStr,
-        status: isOff ? 'Weekly Off' : 'Present',
-        checkIn: isOff ? '' : '09:15 AM',
-        checkOut: isOff ? '' : '06:00 PM',
+        status,
+        checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
+        checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
         notes: '',
+        createdAt: `${dateStr}T09:15:00`,
+        updatedAt: `${dateStr}T09:15:00`,
       });
     }
   });
 
+  // Seed current month attendance up to today
+  const maxCurDay = Math.min(curDay, new Date(curY, curM, 0).getDate());
+  aptaraActive.forEach((emp, idx) => {
+    for (let d = 1; d <= maxCurDay; d += 1) {
+      const dateStr = `${currentMonth}-${String(d).padStart(2, '0')}`;
+      const weekday = getWeekdayName(dateStr);
+      if (weekday === emp.weeklyOff) continue;
+      let status = 'Present';
+      if (d === maxCurDay && idx === 2) status = 'Half Day';
+      else if (d === maxCurDay && idx === 3) status = 'Absent';
+      else if ((d + idx) % 11 === 0) status = 'Half Day';
+      else if ((d + idx) % 15 === 0) status = 'Absent';
+      else if (d === 4 && idx === 0) status = 'Leave';
+
+      attendanceRecords.push({
+        id: `COMP001_${emp.id}_${dateStr}`,
+        attendanceId: `COMP001_${emp.id}_${dateStr}`,
+        companyId: 'COMP001',
+        employeeId: emp.id,
+        date: dateStr,
+        status,
+        checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
+        checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
+        notes: '',
+        createdAt: `${dateStr}T09:15:00`,
+        updatedAt: `${dateStr}T09:15:00`,
+      });
+    }
+  });
+
+  // Historical attendance for Inactive companies (ABC Technologies & XYZ Solutions)
+  [
+    { companyId: 'COMP002', empId: 'EMP006', month: `${prevY - 1}-11` },
+    { companyId: 'COMP003', empId: 'EMP007', month: '2023-02' },
+  ].forEach((hist) => {
+    for (let d = 1; d <= 20; d += 1) {
+      const dateStr = `${hist.month}-${String(d).padStart(2, '0')}`;
+      attendanceRecords.push({
+        id: `${hist.companyId}_${hist.empId}_${dateStr}`,
+        attendanceId: `${hist.companyId}_${hist.empId}_${dateStr}`,
+        companyId: hist.companyId,
+        employeeId: hist.empId,
+        date: dateStr,
+        status: d === 8 ? 'Half Day' : d === 14 ? 'Absent' : 'Present',
+        checkIn: '09:30 AM',
+        checkOut: '06:00 PM',
+        notes: 'Historical record',
+        createdAt: `${dateStr}T09:30:00`,
+        updatedAt: `${dateStr}T09:30:00`,
+      });
+    }
+  });
+
+  const transactions = [
+    {
+      transactionId: 'TXN_SEED_1',
+      transactionNumber: `TXN-${prevY}-0001`,
+      companyId: 'COMP001',
+      employeeId: 'EMP001',
+      month: prevMonth,
+      date: `${prevMonth}-28`,
+      type: 'Salary Payment',
+      amount: 18500,
+      paymentMethod: 'Bank Transfer',
+      status: 'Paid',
+      description: 'Previous month full salary settlement',
+    },
+    {
+      transactionId: 'TXN_SEED_2',
+      transactionNumber: `TXN-${prevY}-0002`,
+      companyId: 'COMP001',
+      employeeId: 'EMP002',
+      month: prevMonth,
+      date: `${prevMonth}-28`,
+      type: 'Salary Payment',
+      amount: 25000,
+      paymentMethod: 'Bank Transfer',
+      status: 'Paid',
+      description: 'Previous month salary payout',
+    },
+    {
+      transactionId: 'TXN_SEED_3',
+      transactionNumber: `TXN-${curY}-0003`,
+      companyId: 'COMP001',
+      employeeId: 'EMP001',
+      month: currentMonth,
+      date: `${currentMonth}-06`,
+      type: 'Advance',
+      amount: 2500,
+      paymentMethod: 'UPI',
+      status: 'Paid',
+      description: 'Mid-month advance via UPI',
+    },
+    {
+      transactionId: 'TXN_SEED_4',
+      transactionNumber: `TXN-${curY}-0004`,
+      companyId: 'COMP001',
+      employeeId: 'EMP002',
+      month: currentMonth,
+      date: `${currentMonth}-10`,
+      type: 'Salary Payment',
+      amount: 8000,
+      paymentMethod: 'Bank Transfer',
+      status: 'Paid',
+      description: 'Partial salary payout',
+    },
+    {
+      transactionId: 'TXN_SEED_5',
+      transactionNumber: `TXN-${curY}-0005`,
+      companyId: 'COMP001',
+      employeeId: '',
+      month: currentMonth,
+      date: `${currentMonth}-05`,
+      type: 'Monthly Expense',
+      amount: 4200,
+      paymentMethod: 'UPI',
+      status: 'Completed',
+      description: 'Office internet & refreshments',
+    },
+    {
+      transactionId: 'TXN_SEED_6',
+      transactionNumber: `TXN-${prevY - 1}-0006`,
+      companyId: 'COMP002',
+      employeeId: 'EMP006',
+      month: `${prevY - 1}-11`,
+      date: `${prevY - 1}-11-30`,
+      type: 'Salary Payment',
+      amount: 16650,
+      paymentMethod: 'Bank Transfer',
+      status: 'Paid',
+      description: 'ABC Technologies historical payout',
+    },
+    {
+      transactionId: 'TXN_SEED_7',
+      transactionNumber: 'TXN-2023-0007',
+      companyId: 'COMP003',
+      employeeId: 'EMP007',
+      month: '2023-02',
+      date: '2023-02-28',
+      type: 'Salary Payment',
+      amount: 12950,
+      paymentMethod: 'Cash',
+      status: 'Paid',
+      description: 'XYZ Solutions historical payout',
+    },
+  ];
+
   return {
+    companies,
+    currentCompanyId: 'COMP001',
     employees,
     attendanceRecords,
-    payments: [],
+    transactions,
     policy: { ...DEFAULT_POLICY },
-    idCounter: 3,
+    settings: { ...DEFAULT_SETTINGS },
+    counters: {
+      company: 4,
+      employee: 8,
+      transaction: 8,
+    },
   };
 }
 
-export function loadAppState() {
+function migrateFromV3(v3Raw) {
+  const v3 = JSON.parse(v3Raw);
+  const v3Emps = Array.isArray(v3.employees) ? v3.employees : [];
+  const v3Att = Array.isArray(v3.attendanceRecords) ? v3.attendanceRecords : [];
+  const v3Pay = Array.isArray(v3.payments) ? v3.payments : [];
+
+  if (v3Emps.length === 0 && v3Att.length === 0 && v3Pay.length === 0) {
+    return buildInitialSaaSPreview();
+  }
+
+  const companyName = v3Emps[0]?.company || 'Aptara';
+  const companyId = 'COMP001';
+  const defaultJoin = v3Emps[0]?.joiningDate || getTodayISO();
+
+  const company = {
+    companyId,
+    name: companyName,
+    logo: '',
+    brandColor: '#1668E3',
+    location: 'India',
+    address: '',
+    department: v3Emps[0]?.department || 'Operations',
+    designation: v3Emps[0]?.designation || 'Admin',
+    employmentType: 'Full-Time',
+    joiningDate: defaultJoin,
+    leavingDate: '',
+    status: 'Active',
+    monthlySalary: Number(v3Emps[0]?.dailyRate || 800) * 26,
+    dailySalary: Number(v3Emps[0]?.dailyRate || 800),
+    salaryType: 'Monthly',
+    salaryPaymentDate: '5',
+    workingDaysPerMonth: 26,
+    salaryNotes: 'Migrated from existing LocalStorage workspace',
+    offerLetterReceived: 'Yes',
+    offerLetterFile: null,
+    offerLetterDate: defaultJoin,
+    offerLetterNotes: '',
+    documents: {
+      appointmentLetter: null,
+      relievingLetter: null,
+      experienceLetter: null,
+      otherDocuments: null,
+    },
+  };
+
+  const employees = v3Emps.map((e) => ({
+    ...e,
+    employeeId: e.id,
+    companyId,
+    monthlySalary: Number(e.dailyRate || 0) * Number(e.monthlyWorkingDays || 26),
+  }));
+
+  const attendanceRecords = v3Att.map((r) => ({
+    ...r,
+    companyId,
+    attendanceId: `${companyId}_${r.employeeId}_${r.date}`,
+    id: `${companyId}_${r.employeeId}_${r.date}`,
+    createdAt: r.createdAt || `${r.date}T09:00:00`,
+    updatedAt: r.updatedAt || `${r.date}T09:00:00`,
+  }));
+
+  const transactions = v3Pay.map((p, idx) => ({
+    transactionId: p.id || `TXN_MIG_${idx + 1}`,
+    transactionNumber: `TXN-MIG-${String(idx + 1).padStart(4, '0')}`,
+    companyId,
+    employeeId: p.employeeId || '',
+    month: p.month || (p.date ? p.date.slice(0, 7) : getCurrentMonthKey()),
+    date: p.date || getTodayISO(),
+    type: p.type || 'Salary Payment',
+    amount: Number(p.amount || 0),
+    paymentMethod: p.paymentMethod || 'Bank Transfer',
+    status: 'Paid',
+    description: p.note || 'Migrated payment record',
+  }));
+
+  return {
+    companies: [company],
+    currentCompanyId: companyId,
+    employees,
+    attendanceRecords,
+    transactions,
+    policy: { ...DEFAULT_POLICY, ...(v3.policy || {}) },
+    settings: { ...DEFAULT_SETTINGS },
+    counters: {
+      company: 2,
+      employee: Number(v3.idCounter || employees.length + 1),
+      transaction: transactions.length + 1,
+    },
+  };
+}
+
+export function loadSaaSState() {
   try {
-    for (const oldKey of LEGACY_KEYS) {
-      localStorage.removeItem(oldKey);
-    }
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      const empty = buildEmptyState();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(empty));
-      return empty;
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        companies: Array.isArray(parsed.companies) ? parsed.companies : [],
+        currentCompanyId:
+          parsed.currentCompanyId || parsed.companies?.[0]?.companyId || '',
+        employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+        attendanceRecords: Array.isArray(parsed.attendanceRecords)
+          ? parsed.attendanceRecords
+          : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) },
+        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+        counters: {
+          company: Number(parsed.counters?.company || 1),
+          employee: Number(parsed.counters?.employee || 1),
+          transaction: Number(parsed.counters?.transaction || 1),
+        },
+      };
     }
-    const parsed = JSON.parse(raw);
-    return {
-      employees: Array.isArray(parsed.employees) ? parsed.employees : [],
-      attendanceRecords: Array.isArray(parsed.attendanceRecords)
-        ? parsed.attendanceRecords
-        : [],
-      payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-      policy: parsed.policy ? { ...DEFAULT_POLICY, ...parsed.policy } : { ...DEFAULT_POLICY },
-      idCounter: Number(parsed.idCounter || 1),
-    };
+
+    const v3Raw = localStorage.getItem(PREV_STORAGE_KEY);
+    if (v3Raw) {
+      const migrated = migrateFromV3(v3Raw);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+
+    const preview = buildInitialSaaSPreview();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(preview));
+    return preview;
   } catch {
-    return buildEmptyState();
+    return buildInitialSaaSPreview();
   }
 }
 
-export function saveAppState(state) {
+export function saveSaaSState(state) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Ignore storage quota errors cleanly
+    // Ignore storage quota warnings
   }
 }
 
-export function clearDatabaseState() {
-  const empty = buildEmptyState();
-  saveAppState(empty);
+export function resetToPreviewState() {
+  const preview = buildInitialSaaSPreview();
+  saveSaaSState(preview);
+  return preview;
+}
+
+export function clearAllSaaSData() {
+  const empty = buildEmptySaaSState();
+  saveSaaSState(empty);
   return empty;
 }
