@@ -38,6 +38,7 @@ import {
 } from '../utils/salaryCalculations';
 
 export function DashboardView({
+  companies,
   currentCompany,
   stats,
   companiesComparison,
@@ -47,6 +48,7 @@ export function DashboardView({
   todayDate,
   policy,
   isTransitioning,
+  onSelectCompany,
   onQuickMark,
   onOpenMarkModal,
   onOpenAddEmployee,
@@ -75,6 +77,35 @@ export function DashboardView({
   }, [attendanceRecords, currentCompany, quickMarkDate]);
 
   const isCompanyInactive = currentCompany?.status === 'Inactive';
+
+  const activeCompanies = useMemo(
+    () => (companies || []).filter((c) => c.status === 'Active'),
+    [companies]
+  );
+
+  // Live Today Stats for Current Company (updates immediately when marking today's attendance)
+  const todaySummary = useMemo(() => {
+    let present = 0;
+    let halfDay = 0;
+    let absent = 0;
+    let earnedToday = 0;
+    for (const emp of companyEmployees) {
+      const rec = quickMarkMap.get(emp.id);
+      if (!rec) continue;
+      const calc = calculateAttendanceRecord(rec, emp, policy);
+      earnedToday += calc.earnedAmount;
+      if (calc.status === 'Present') present += 1;
+      else if (calc.status === 'Half Day') halfDay += 1;
+      else if (calc.status === 'Absent') absent += 1;
+    }
+    return {
+      marked: quickMarkMap.size,
+      present,
+      halfDay,
+      absent,
+      earnedToday: Math.round(earnedToday),
+    };
+  }, [companyEmployees, quickMarkMap, policy]);
 
   const kpiCards = [
     {
@@ -183,7 +214,41 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
-      {/* Clean Hero Banner (No employee rows crammed inside) */}
+      {/* Active Companies Quick Switcher Strip (when multiple Active companies exist or current is Inactive) */}
+      {(activeCompanies.length > 1 || isCompanyInactive) && activeCompanies.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mr-1">
+              Active Companies:
+            </span>
+            {activeCompanies.map((comp) => {
+              const selected = comp.companyId === currentCompany?.companyId;
+              return (
+                <button
+                  key={comp.companyId}
+                  type="button"
+                  onClick={() => onSelectCompany?.(comp.companyId)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    selected
+                      ? 'bg-blue-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  <span>{comp.name}</span>
+                </button>
+              );
+            })}
+          </div>
+          {isCompanyInactive && (
+            <span className="text-[11px] font-bold text-amber-600">
+              Viewing Inactive ({currentCompany.name}) — tap an Active company above to mark attendance
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Clean Hero Banner (Live Today + Month Totals) */}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -194,18 +259,29 @@ export function DashboardView({
 
         <div>
           <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold backdrop-blur-xs">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="relative flex h-2 w-2">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-80" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+            </span>
             <span>{currentCompany.name}</span>
+            <span>•</span>
+            <span>{currentCompany.status}</span>
             <span>•</span>
             <span>{getFilterLabel(dateFilter)}</span>
           </div>
           <h1 className="mt-2.5 text-xl sm:text-2xl font-extrabold tracking-tight">
-            {currentCompany.name} Overview
+            {currentCompany.name} Live Dashboard
           </h1>
-          <p className="mt-1 text-xs sm:text-sm font-medium text-blue-100">
-            {formatDisplayDate(quickMarkDate)} • {stats.totalActiveEmployees} Active
-            Employees • Earned {formatCurrency(stats.totalSalaryEarned)}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span className="rounded-xl bg-white/15 px-2.5 py-1">
+              Today ({formatDisplayDate(quickMarkDate)}): {todaySummary.marked}/
+              {stats.totalActiveEmployees} Marked •{' '}
+              <AnimatedCounter value={todaySummary.earnedToday} isCurrency />
+            </span>
+            <span className="rounded-xl bg-emerald-400/20 px-2.5 py-1 text-emerald-100">
+              Month Earned: <AnimatedCounter value={stats.totalSalaryEarned} isCurrency />
+            </span>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -219,10 +295,20 @@ export function DashboardView({
               <span>Mark Attendance</span>
             </button>
           ) : (
-            <div className="inline-flex items-center gap-2 rounded-2xl bg-amber-400/20 border border-amber-200/30 px-3.5 py-2 text-xs font-bold text-amber-100">
-              <AlertTriangle size={15} className="shrink-0 text-amber-300" />
-              <span>Inactive Company (Read Only)</span>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                activeCompanies[0] && onSelectCompany?.(activeCompanies[0].companyId)
+              }
+              className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
+            >
+              <AlertTriangle size={15} />
+              <span>
+                {activeCompanies[0]
+                  ? `Switch to ${activeCompanies[0].name}`
+                  : 'Inactive Company (Read Only)'}
+              </span>
+            </button>
           )}
         </div>
       </motion.div>

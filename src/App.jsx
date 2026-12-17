@@ -114,13 +114,27 @@ export function App() {
   };
 
   const currentCompany = useMemo(() => {
+    const chosen = appState.companies.find(
+      (c) => c.companyId === appState.currentCompanyId
+    );
+    if (chosen) return chosen;
     return (
-      appState.companies.find((c) => c.companyId === appState.currentCompanyId) ||
       appState.companies.find((c) => c.status === 'Active') ||
       appState.companies[0] ||
       null
     );
   }, [appState.companies, appState.currentCompanyId]);
+
+  // Keep Home Dashboard focused on Active company on initial/auto entry when current is missing
+  useEffect(() => {
+    if (!appState.currentCompanyId && appState.companies.length > 0) {
+      const firstActive =
+        appState.companies.find((c) => c.status === 'Active') || appState.companies[0];
+      if (firstActive) {
+        setAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
+      }
+    }
+  }, [appState.currentCompanyId, appState.companies]);
 
   useEffect(() => {
     if (!currentCompany) return;
@@ -171,6 +185,12 @@ export function App() {
   const navigate = (view, empId, reportTab) => {
     if (empId) setSelectedEmployeeId(empId);
     if (reportTab) setInitialReportTab(reportTab);
+    if (view === 'dashboard' && currentCompany?.status === 'Inactive') {
+      const firstActive = appState.companies.find((c) => c.status === 'Active');
+      if (firstActive) {
+        setAppState((prev) => ({ ...prev, currentCompanyId: firstActive.companyId }));
+      }
+    }
     setCurrentView(view);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -357,7 +377,8 @@ export function App() {
   const handleSaveAttendance = (payload) => {
     const comp = appState.companies.find((c) => c.companyId === payload.companyId);
     const emp = appState.employees.find((e) => e.id === payload.employeeId);
-    const key = `${payload.companyId}_${payload.employeeId}_${payload.date}`;
+    const companyId = emp?.companyId || payload.companyId;
+    const key = `${companyId}_${payload.employeeId}_${payload.date}`;
     const existed = appState.attendanceRecords.some((r) => r.id === key);
 
     if (comp?.status === 'Inactive') {
@@ -370,18 +391,20 @@ export function App() {
     }
 
     const nowIso = new Date().toISOString();
+    const normalizedPayload = { ...payload, companyId };
     const calc = emp
-      ? calculateAttendanceRecord(payload, emp, appState.policy)
+      ? calculateAttendanceRecord(normalizedPayload, emp, appState.policy)
       : { earnedAmount: 0 };
 
     setAppState((prev) => {
       const existing = prev.attendanceRecords.find((r) => r.id === key);
       return {
         ...prev,
+        currentCompanyId: companyId,
         attendanceRecords: deduplicateAttendance([
           ...prev.attendanceRecords,
           {
-            ...payload,
+            ...normalizedPayload,
             id: key,
             attendanceId: key,
             createdAt: existing?.createdAt || nowIso,
@@ -592,6 +615,7 @@ export function App() {
             >
               {currentView === 'dashboard' && (
                 <DashboardView
+                  companies={appState.companies}
                   currentCompany={currentCompany}
                   stats={dashboardStats}
                   companiesComparison={companiesComparison}
@@ -601,6 +625,7 @@ export function App() {
                   todayDate={todayDate}
                   policy={appState.policy}
                   isTransitioning={isTransitioning}
+                  onSelectCompany={handleSelectCompany}
                   onQuickMark={(empId, dt, st) =>
                     handleSaveAttendance({
                       companyId: currentCompany.companyId,

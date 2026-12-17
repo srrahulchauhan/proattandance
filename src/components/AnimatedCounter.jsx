@@ -1,15 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { animate } from 'framer-motion';
 
 export function AnimatedCounter({ value, prefix = '', suffix = '', isCurrency = false }) {
   const target = Number(value || 0);
   const [display, setDisplay] = useState(target);
+  const currentRef = useRef(target);
 
   useEffect(() => {
-    const controls = animate(display, target, {
-      duration: 0.45,
+    const startVal = currentRef.current;
+    if (startVal === target) {
+      setDisplay(target);
+      return undefined;
+    }
+    const controls = animate(startVal, target, {
+      duration: 0.35,
       ease: 'easeOut',
-      onUpdate: (latest) => setDisplay(Math.round(latest)),
+      onUpdate: (latest) => {
+        const rounded = Math.round(latest);
+        currentRef.current = rounded;
+        setDisplay(rounded);
+      },
+      onComplete: () => {
+        currentRef.current = target;
+        setDisplay(target);
+      },
     });
     return () => controls.stop();
   }, [target]);
