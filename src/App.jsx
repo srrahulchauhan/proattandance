@@ -823,6 +823,7 @@ export function App() {
                   initialReportType={initialReportTab}
                   onChangeFilter={setDateFilter}
                   onOpenProfile={(empId) => navigate('profile', empId)}
+                  onOpenMarkModal={openMarkModalSafe}
                   onNotify={showToast}
                 />
               )}
