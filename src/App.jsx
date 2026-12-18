@@ -1,17 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { CheckCircle2, X } from 'lucide-react';
-import { AttendanceFormModal } from './components/AttendanceFormModal';
 import { BottomNav } from './components/BottomNav';
-import { CompanyFormModal } from './components/CompanyFormModal';
-import { EmployeeFormModal } from './components/EmployeeFormModal';
 import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
-import { TransactionModal } from './components/TransactionModal';
 import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
-  calculateAllCompaniesComparison,
   calculateAttendanceRecord,
   calculateCompanyDashboardStats,
   deduplicateAttendance,
@@ -29,16 +23,70 @@ import {
   saveSaaSState,
   saveUIState,
 } from './utils/storage';
-import { AttendanceView } from './views/AttendanceView';
-import { CompaniesView } from './views/CompaniesView';
 import { DashboardView } from './views/DashboardView';
-import { EmployeeSalaryProfileView } from './views/EmployeeSalaryProfileView';
-import { EmployeesView } from './views/EmployeesView';
-import { EmploymentHistoryView } from './views/EmploymentHistoryView';
-import { ReportsView } from './views/ReportsView';
-import { SalaryManagementView } from './views/SalaryManagementView';
-import { SettingsView } from './views/SettingsView';
-import { TransactionsView } from './views/TransactionsView';
+
+const AttendanceView = lazy(() =>
+  import('./views/AttendanceView').then((m) => ({ default: m.AttendanceView }))
+);
+const CompaniesView = lazy(() =>
+  import('./views/CompaniesView').then((m) => ({ default: m.CompaniesView }))
+);
+const EmployeeSalaryProfileView = lazy(() =>
+  import('./views/EmployeeSalaryProfileView').then((m) => ({
+    default: m.EmployeeSalaryProfileView,
+  }))
+);
+const EmployeesView = lazy(() =>
+  import('./views/EmployeesView').then((m) => ({ default: m.EmployeesView }))
+);
+const EmploymentHistoryView = lazy(() =>
+  import('./views/EmploymentHistoryView').then((m) => ({
+    default: m.EmploymentHistoryView,
+  }))
+);
+const ReportsView = lazy(() =>
+  import('./views/ReportsView').then((m) => ({ default: m.ReportsView }))
+);
+const SalaryManagementView = lazy(() =>
+  import('./views/SalaryManagementView').then((m) => ({
+    default: m.SalaryManagementView,
+  }))
+);
+const SettingsView = lazy(() =>
+  import('./views/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const TransactionsView = lazy(() =>
+  import('./views/TransactionsView').then((m) => ({ default: m.TransactionsView }))
+);
+const AttendanceFormModal = lazy(() =>
+  import('./components/AttendanceFormModal').then((m) => ({
+    default: m.AttendanceFormModal,
+  }))
+);
+const CompanyFormModal = lazy(() =>
+  import('./components/CompanyFormModal').then((m) => ({ default: m.CompanyFormModal }))
+);
+const EmployeeFormModal = lazy(() =>
+  import('./components/EmployeeFormModal').then((m) => ({
+    default: m.EmployeeFormModal,
+  }))
+);
+const TransactionModal = lazy(() =>
+  import('./components/TransactionModal').then((m) => ({ default: m.TransactionModal }))
+);
+
+function ViewFallback() {
+  return (
+    <div className="space-y-4">
+      <div className="h-28 animate-pulse rounded-3xl bg-white/80 dark:bg-slate-900" />
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-24 animate-pulse rounded-2xl bg-white/80 dark:bg-slate-900" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function App() {
   const todayDate = getTodayISO();
@@ -261,19 +309,6 @@ export function App() {
   );
 
   const dashboardStats = currentMonthStats;
-
-  const companiesComparison = useMemo(
-    () =>
-      calculateAllCompaniesComparison({
-        companies: appState.companies,
-        employees: appState.employees,
-        attendanceRecords: appState.attendanceRecords,
-        transactions: appState.transactions,
-        dateFilter,
-        policy: appState.policy,
-      }),
-    [appState, dateFilter]
-  );
 
   const nextCompanyId = useMemo(
     () => generateNextCompanyId(appState.companies, appState.counters?.company),
@@ -710,14 +745,8 @@ export function App() {
         )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={currentView}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.18 }}
-            >
+          <Suspense fallback={<ViewFallback />}>
+            <div>
               {currentView === 'dashboard' && (
                 <DashboardView
                   companies={appState.companies}
@@ -1001,8 +1030,8 @@ export function App() {
                   }}
                 />
               )}
-            </motion.div>
-          </AnimatePresence>
+            </div>
+          </Suspense>
         </main>
 
         <BottomNav currentView={currentView} onNavigate={(view) => navigate(view)} />
@@ -1016,58 +1045,68 @@ export function App() {
         onClose={() => setMobileDrawerOpen(false)}
       />
 
-      <CompanyFormModal
-        isOpen={companyModal.isOpen}
-        mode={companyModal.mode}
-        company={companyModal.company}
-        generatedCompanyId={nextCompanyId}
-        onClose={() => setCompanyModal({ isOpen: false, mode: 'add', company: null })}
-        onSave={handleSaveCompany}
-      />
+      <Suspense fallback={null}>
+        {companyModal.isOpen && (
+          <CompanyFormModal
+            isOpen={companyModal.isOpen}
+            mode={companyModal.mode}
+            company={companyModal.company}
+            generatedCompanyId={nextCompanyId}
+            onClose={() => setCompanyModal({ isOpen: false, mode: 'add', company: null })}
+            onSave={handleSaveCompany}
+          />
+        )}
 
-      <EmployeeFormModal
-        isOpen={employeeModal.isOpen}
-        mode={employeeModal.mode}
-        employee={employeeModal.employee}
-        currentCompany={currentCompany}
-        generatedId={nextEmployeeId}
-        onClose={() => setEmployeeModal({ isOpen: false, mode: 'add', employee: null })}
-        onSave={handleSaveEmployee}
-      />
+        {employeeModal.isOpen && (
+          <EmployeeFormModal
+            isOpen={employeeModal.isOpen}
+            mode={employeeModal.mode}
+            employee={employeeModal.employee}
+            currentCompany={currentCompany}
+            generatedId={nextEmployeeId}
+            onClose={() => setEmployeeModal({ isOpen: false, mode: 'add', employee: null })}
+            onSave={handleSaveEmployee}
+          />
+        )}
 
-      <AttendanceFormModal
-        isOpen={attendanceModal.isOpen}
-        company={currentCompany}
-        employees={appState.employees}
-        existingRecords={appState.attendanceRecords}
-        initialEmployeeId={attendanceModal.employeeId}
-        initialDate={attendanceModal.date}
-        onClose={() => setAttendanceModal({ isOpen: false, employeeId: '', date: '' })}
-        onSave={handleSaveAttendance}
-        onDelete={handleDeleteAttendance}
-      />
+        {attendanceModal.isOpen && (
+          <AttendanceFormModal
+            isOpen={attendanceModal.isOpen}
+            company={currentCompany}
+            employees={appState.employees}
+            existingRecords={appState.attendanceRecords}
+            initialEmployeeId={attendanceModal.employeeId}
+            initialDate={attendanceModal.date}
+            onClose={() => setAttendanceModal({ isOpen: false, employeeId: '', date: '' })}
+            onSave={handleSaveAttendance}
+            onDelete={handleDeleteAttendance}
+          />
+        )}
 
-      <TransactionModal
-        isOpen={transactionModal.isOpen}
-        mode={transactionModal.mode}
-        transaction={transactionModal.transaction}
-        company={currentCompany}
-        employees={appState.employees}
-        initialEmployee={transactionModal.initialEmployee}
-        initialType={transactionModal.initialType}
-        remainingPayable={transactionModal.remainingPayable}
-        onClose={() =>
-          setTransactionModal({
-            isOpen: false,
-            mode: 'add',
-            transaction: null,
-            initialEmployee: null,
-            initialType: 'Salary Payment',
-            remainingPayable: 0,
-          })
-        }
-        onSave={handleSaveTransaction}
-      />
+        {transactionModal.isOpen && (
+          <TransactionModal
+            isOpen={transactionModal.isOpen}
+            mode={transactionModal.mode}
+            transaction={transactionModal.transaction}
+            company={currentCompany}
+            employees={appState.employees}
+            initialEmployee={transactionModal.initialEmployee}
+            initialType={transactionModal.initialType}
+            remainingPayable={transactionModal.remainingPayable}
+            onClose={() =>
+              setTransactionModal({
+                isOpen: false,
+                mode: 'add',
+                transaction: null,
+                initialEmployee: null,
+                initialType: 'Salary Payment',
+                remainingPayable: 0,
+              })
+            }
+            onSave={handleSaveTransaction}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

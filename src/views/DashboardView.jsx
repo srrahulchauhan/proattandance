@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   Building2,
@@ -82,57 +81,37 @@ function HeroProfileSpotlight({ company, employees, onNavigate }) {
 
   if (!spotlight) {
     return (
-      <motion.div
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{ type: 'spring', stiffness: 280, damping: 20 }}
-        className="relative shrink-0"
-      >
+      <div className="relative shrink-0">
         <CompanyLogo company={company} size={58} />
-      </motion.div>
+      </div>
     );
   }
 
   return (
-    <motion.button
+    <button
       type="button"
       onClick={() => onNavigate('profile', spotlight.id)}
-      whileHover={{ scale: 1.06 }}
-      whileTap={{ scale: 0.95 }}
       title={`View ${spotlight.name}'s profile`}
-      className="group relative flex shrink-0 flex-col items-center focus:outline-none"
+      className="group relative flex shrink-0 flex-col items-center transition-transform duration-150 hover:scale-105 active:scale-95 focus:outline-none"
     >
-      <div className="relative rounded-2xl bg-gradient-to-tr from-emerald-400 via-cyan-300 to-blue-300 p-[2.5px] shadow-lg shadow-blue-950/30">
-        <div className="relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden rounded-[13px] bg-blue-900/60 backdrop-blur-xs">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={spotlight.id}
-              initial={{ opacity: 0, scale: 0.72, rotate: -8 }}
-              animate={{ opacity: 1, scale: 1, rotate: 0 }}
-              exit={{ opacity: 0, scale: 0.78, rotate: 8 }}
-              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
-              className="flex h-full w-full items-center justify-center"
-            >
-              {spotlight.photo ? (
-                <img
-                  src={spotlight.photo}
-                  alt={spotlight.name}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <Avatar employee={spotlight} size={52} />
-              )}
-            </motion.div>
-          </AnimatePresence>
+      <div className="relative rounded-2xl bg-gradient-to-tr from-emerald-400 via-cyan-300 to-blue-300 p-[2.5px] shadow-md">
+        <div className="relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden rounded-[13px] bg-blue-900">
+          {spotlight.photo ? (
+            <img
+              src={spotlight.photo}
+              alt={spotlight.name}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <Avatar employee={spotlight} size={52} />
+          )}
         </div>
-        <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-blue-700 bg-emerald-400">
-          <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
-        </span>
+        <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-blue-700 bg-emerald-400" />
       </div>
-      <span className="mt-1 max-w-[68px] truncate rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-extrabold text-white backdrop-blur-xs">
+      <span className="mt-1 max-w-[68px] truncate rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-extrabold text-white">
         {spotlight.name.split(' ')[0]}
       </span>
-    </motion.button>
+    </button>
   );
 }
 
@@ -144,7 +123,7 @@ function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
   if (!active || !payload || payload.length === 0) return null;
   const row = payload[0]?.payload;
   return (
-    <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+    <div className="rounded-2xl border border-slate-200 bg-white p-3 text-xs shadow-lg dark:border-slate-700 dark:bg-slate-900">
       <div className="mb-1.5 flex items-center justify-between gap-4 border-b border-slate-100 pb-1 font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
         <span>{label}</span>
         {typeof row?.attendancePct === 'number' && (
@@ -439,11 +418,10 @@ export function DashboardView({
     <div className="space-y-6">
       {/* 1. Live Company Profile Hero */}
       <div>
-        <AnimatePresence mode="wait">
-          <div
-            key={currentCompany.companyId}
-            className="relative z-20 overflow-visible rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 sm:p-6 text-white shadow-lg"
-          >
+        <div
+          key={currentCompany.companyId}
+          className="relative z-20 overflow-visible rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 sm:p-6 text-white shadow-lg"
+        >
 
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
@@ -467,7 +445,7 @@ export function DashboardView({
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
                           currentCompany.status === 'Active'
-                            ? 'bg-emerald-300 animate-ping'
+                            ? 'bg-emerald-300'
                             : 'bg-slate-300'
                         }`}
                       />
@@ -476,7 +454,7 @@ export function DashboardView({
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-semibold text-blue-50">
-                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
+                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1">
                       Joined: <strong className="text-white">{formatDisplayDate(currentCompany.joiningDate)}</strong>
                     </span>
                   </div>
@@ -540,15 +518,10 @@ export function DashboardView({
                     </button>
                   )}
 
-                  <AnimatePresence>
-                    {monthPickerOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                        transition={{ duration: 0.16 }}
-                        className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[min(90vw,18.5rem)] z-50 rounded-2xl border border-white/80 bg-white/95 p-3 text-slate-900 backdrop-blur-2xl shadow-2xl dark:border-slate-700 dark:bg-slate-900/95 dark:text-white"
-                      >
+                  {monthPickerOpen && (
+                    <div
+                      className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[min(90vw,18.5rem)] z-50 rounded-2xl border border-slate-200 bg-white p-3 text-slate-900 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                    >
                         <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
                           <button
                             type="button"
@@ -613,9 +586,8 @@ export function DashboardView({
                             Reset to {formatMonthLabel(actualCurrentMonthKey)}
                           </button>
                         )}
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                    </div>
+                  )}
                 </div>
 
                 {/* Right Side: Extra-Compact Mark Attendance Button */}
@@ -650,7 +622,6 @@ export function DashboardView({
               </div>
             </div>
           </div>
-        </AnimatePresence>
       </div>
 
       {/* 2. Current Month Dashboard */}
@@ -808,7 +779,7 @@ export function DashboardView({
                 </div>
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-xl border border-blue-200/60 bg-white/65 p-3 backdrop-blur-sm dark:border-slate-700/60 dark:bg-slate-900/55">
+                  <div className="rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
                       <span>{formatMonthLabel(currentMonthKey)}</span>
                       <AnimatedCounter value={month.attendancePct} suffix="%" />
@@ -834,7 +805,7 @@ export function DashboardView({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-indigo-200/60 bg-white/65 p-3 backdrop-blur-sm dark:border-slate-700/60 dark:bg-slate-900/55">
+                  <div className="rounded-xl border border-indigo-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
                       <span>Year {currentYear}</span>
                       <AnimatedCounter value={year.attendancePct} suffix="%" />
@@ -915,7 +886,7 @@ export function DashboardView({
                 <div
                   key={emp.id}
                   onClick={() => onNavigate('profile', emp.id)}
-                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-white/75 bg-white/55 p-3.5 backdrop-blur-lg transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-800/45 dark:hover:bg-slate-800/70"
+                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-shadow hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">

@@ -37,10 +37,7 @@ export function Sidebar({
         <div className="flex items-center gap-3 border-b border-slate-100 px-2 pb-4 mb-4 dark:border-slate-800">
           <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-100 dark:ring-blue-900/50">
             <CalendarCheck size={20} strokeWidth={2.4} />
-            <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-85" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
-            </span>
+            <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
           </div>
           <div>
             <div className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
