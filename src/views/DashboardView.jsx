@@ -881,7 +881,7 @@ export function DashboardView({
             {companyEmployees.map((emp) => {
               const raw = quickMarkMap.get(emp.id);
               const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
-              const meta = calc ? STATUS_META[calc.status] : null;
+              const meta = calc ? STATUS_META[calc.status] || STATUS_META.Present : null;
               return (
                 <div
                   key={emp.id}

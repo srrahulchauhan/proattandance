@@ -3,8 +3,6 @@ import { PlusCircle, Receipt, Wallet } from 'lucide-react';
 import {
   Area,
   AreaChart,
-  Bar,
-  BarChart,
   CartesianGrid,
   Cell,
   Legend,

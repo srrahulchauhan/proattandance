@@ -182,13 +182,14 @@ export function calculateEmployeeSummaryByFilter(
   }
 
   const uniqueRecords = deduplicateAttendance(
-    attendanceRecords.filter(
+    (attendanceRecords || []).filter(
       (r) =>
+        r &&
         r.employeeId === employee.id &&
         (!r.companyId || r.companyId === employee.companyId) &&
         isDateInFilter(r.date, dateFilter)
     )
-  ).sort((a, b) => a.date.localeCompare(b.date));
+  ).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
 
   let presentDays = 0;
   let halfDays = 0;
@@ -248,7 +249,7 @@ export function calculateEmployeeSummaryByFilter(
         t.type !== 'Monthly Expense' &&
         isDateInFilter(t.date, dateFilter)
     )
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
   let alreadyPaidAmount = 0;
   let advanceAmount = 0;
@@ -421,9 +422,11 @@ export function calculateCompanyDashboardStats({
   // Chart 1 & 5: Daily series within selected date filter
   const dailyMap = new Map();
   for (const rec of filteredRecords) {
-    const cur = dailyMap.get(rec.date) || {
-      date: rec.date,
-      label: rec.date.slice(5),
+    const recDate = rec.date || '';
+    if (!recDate) continue;
+    const cur = dailyMap.get(recDate) || {
+      date: recDate,
+      label: recDate.slice(5),
       present: 0,
       absent: 0,
       halfDay: 0,
@@ -435,14 +438,16 @@ export function calculateCompanyDashboardStats({
     if (rec.status === 'Present') cur.present += 1;
     else if (rec.status === 'Absent') cur.absent += 1;
     else if (rec.status === 'Half Day') cur.halfDay += 1;
-    else if (rec.status.includes('Leave')) cur.leave += 1;
+    else if (rec.status?.includes('Leave')) cur.leave += 1;
     cur.earned += rec.earnedAmount;
-    dailyMap.set(rec.date, cur);
+    dailyMap.set(recDate, cur);
   }
   for (const tx of companyTransactions) {
-    const cur = dailyMap.get(tx.date) || {
-      date: tx.date,
-      label: tx.date.slice(5),
+    const txDate = tx.date || '';
+    if (!txDate) continue;
+    const cur = dailyMap.get(txDate) || {
+      date: txDate,
+      label: txDate.slice(5),
       present: 0,
       absent: 0,
       halfDay: 0,
@@ -456,11 +461,11 @@ export function calculateCompanyDashboardStats({
     } else if (tx.type === 'Monthly Expense') {
       cur.expense += Number(tx.amount || 0);
     }
-    dailyMap.set(tx.date, cur);
+    dailyMap.set(txDate, cur);
   }
 
   const dailySeries = Array.from(dailyMap.values())
-    .sort((a, b) => a.date.localeCompare(b.date))
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
     .slice(-12)
     .map((d) => ({ ...d, earned: Math.round(d.earned), paid: Math.round(d.paid) }));
 
@@ -494,10 +499,10 @@ export function calculateCompanyDashboardStats({
     const mStr = String(idx + 1).padStart(2, '0');
     const prefix = `${selectedYear}-${mStr}`;
     const mRecs = uniqueCompanyRecords
-      .filter((r) => r.date.startsWith(prefix))
+      .filter((r) => (r.date || '').startsWith(prefix))
       .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
     const mTxs = (transactions || []).filter(
-      (t) => t.companyId === companyId && t.date.startsWith(prefix)
+      (t) => t.companyId === companyId && (t.date || '').startsWith(prefix)
     );
     const earned = Math.round(mRecs.reduce((s, r) => s + r.earnedAmount, 0));
     const paid = Math.round(

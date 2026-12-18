@@ -143,7 +143,8 @@ export function getMonthCalendarGrid(monthKey) {
 }
 
 export function isDateInFilter(isoDate, filter) {
-  if (!isoDate || !filter) return true;
+  if (!filter) return true;
+  if (!isoDate || typeof isoDate !== 'string') return false;
   const mode = filter.mode || 'monthly';
   if (mode === 'daily') {
     return isoDate === filter.date;
