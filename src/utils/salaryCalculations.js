@@ -488,7 +488,7 @@ export function calculateCompanyDashboardStats({
     };
   });
 
-  // Yearly 12-month overview for selected year
+  // Yearly 12-month overview for selected year (Salary + Attendance statistics)
   const selectedYear = dateFilter?.year || '2026';
   const yearlyOverview = SHORT_MONTH_NAMES.map((mName, idx) => {
     const mStr = String(idx + 1).padStart(2, '0');
@@ -510,6 +510,38 @@ export function calculateCompanyDashboardStats({
         .filter((t) => t.type === 'Monthly Expense')
         .reduce((s, t) => s + Number(t.amount || 0), 0)
     );
+
+    let present = 0;
+    let halfDay = 0;
+    let absent = 0;
+    let leave = 0;
+    let mCountable = 0;
+    let mUnits = 0;
+
+    for (const r of mRecs) {
+      if (r.status === 'Present') {
+        present += 1;
+        mCountable += 1;
+        mUnits += 1;
+      } else if (r.status === 'Half Day') {
+        halfDay += 1;
+        mCountable += 1;
+        mUnits += 0.5;
+      } else if (r.status === 'Absent') {
+        absent += 1;
+        mCountable += 1;
+      } else if (r.status === 'Leave' || r.status === 'Paid Leave' || r.status === 'Unpaid Leave') {
+        leave += 1;
+        mCountable += 1;
+        if (r.status === 'Paid Leave' || (r.status === 'Leave' && policy?.leavePaid)) {
+          mUnits += 1;
+        }
+      }
+    }
+
+    const attendancePct =
+      mCountable > 0 ? Math.round((mUnits / mCountable) * 100) : 0;
+
     return {
       month: mName,
       monthKey: prefix,
@@ -517,8 +549,19 @@ export function calculateCompanyDashboardStats({
       paid,
       pending: Math.max(0, earned - paid),
       expense,
+      present,
+      halfDay,
+      absent,
+      leave,
+      attendancePct,
     };
   });
+
+  const companyMonthlySalary = Number(company?.monthlySalary || 0);
+  const currentMonthSalary =
+    companyMonthlySalary > 0 ? companyMonthlySalary : expectedMonthlyPayroll;
+  const remainingSalary = Math.max(0, Math.round(currentMonthSalary - totalSalaryPaid));
+  const totalWorkingDays = Number(company?.workingDaysPerMonth || 26);
 
   return {
     totalEmployees: companyEmployees.length,
@@ -528,9 +571,13 @@ export function calculateCompanyDashboardStats({
     halfDayAttendance,
     leaveDays,
     attendancePercentage,
+    totalWorkingDays,
+    currentMonthSalary: Math.round(currentMonthSalary),
+    totalAnnualSalary: Math.round(currentMonthSalary * 12),
     totalSalaryEarned: Math.round(totalSalaryEarned),
     totalSalaryPaid: Math.round(totalSalaryPaid),
     pendingSalary,
+    remainingSalary,
     monthlyExpenses: Math.round(monthlyExpenses),
     totalTransactions: companyTransactions.length,
     expectedMonthlyPayroll,

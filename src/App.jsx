@@ -9,7 +9,7 @@ import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
 import { TransactionModal } from './components/TransactionModal';
-import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
+import { getCurrentMonthKey, getCurrentYear, getTodayISO } from './utils/dateUtils';
 import {
   calculateAllCompaniesComparison,
   calculateAttendanceRecord,
@@ -43,6 +43,7 @@ import { TransactionsView } from './views/TransactionsView';
 export function App() {
   const todayDate = getTodayISO();
   const currentMonth = getCurrentMonthKey();
+  const currentYear = getCurrentYear();
 
   const [appState, setAppState] = useState(() => loadSaaSState());
 
@@ -212,18 +213,40 @@ export function App() {
     }
   }, [currentCompany, appState.employees, selectedEmployeeId]);
 
-  const dashboardStats = useMemo(
+  const currentMonthStats = useMemo(
     () =>
       calculateCompanyDashboardStats({
         company: currentCompany,
         employees: appState.employees,
         attendanceRecords: appState.attendanceRecords,
         transactions: appState.transactions,
-        dateFilter,
+        dateFilter: {
+          mode: 'monthly',
+          year: currentMonth.slice(0, 4),
+          month: currentMonth.slice(5, 7),
+        },
         policy: appState.policy,
       }),
-    [currentCompany, appState, dateFilter]
+    [currentCompany, appState, currentMonth]
   );
+
+  const currentYearStats = useMemo(
+    () =>
+      calculateCompanyDashboardStats({
+        company: currentCompany,
+        employees: appState.employees,
+        attendanceRecords: appState.attendanceRecords,
+        transactions: appState.transactions,
+        dateFilter: {
+          mode: 'yearly',
+          year: currentYear,
+        },
+        policy: appState.policy,
+      }),
+    [currentCompany, appState, currentYear]
+  );
+
+  const dashboardStats = currentMonthStats;
 
   const companiesComparison = useMemo(
     () =>
@@ -684,11 +707,12 @@ export function App() {
                 <DashboardView
                   companies={appState.companies}
                   currentCompany={currentCompany}
-                  stats={dashboardStats}
-                  companiesComparison={companiesComparison}
+                  currentMonthStats={currentMonthStats}
+                  currentYearStats={currentYearStats}
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
-                  dateFilter={dateFilter}
+                  currentMonthKey={currentMonth}
+                  currentYear={currentYear}
                   todayDate={todayDate}
                   policy={appState.policy}
                   isTransitioning={isTransitioning}
