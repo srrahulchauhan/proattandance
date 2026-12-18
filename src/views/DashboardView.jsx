@@ -426,50 +426,8 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
-      {/* 1. Current Company Selection Bar & Live Company Profile Hero */}
-      <div className="space-y-3">
-        {/* Interactive Company Switcher Strip */}
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/95 p-2.5 sm:px-4 sm:py-2.5 shadow-2xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar snap-x sm:flex-wrap">
-            <span className="mr-1 shrink-0 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
-              Companies:
-            </span>
-            {companies.map((comp) => {
-              const selected = comp.companyId === currentCompany.companyId;
-              return (
-                <button
-                  key={comp.companyId}
-                  type="button"
-                  onClick={() => onSelectCompany?.(comp.companyId)}
-                  className={`snap-start inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
-                    selected
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
-                      : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300'
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      comp.status === 'Active' ? 'bg-emerald-400' : 'bg-slate-400'
-                    }`}
-                  />
-                  <span className="whitespace-nowrap">{comp.name}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={onOpenAddCompany}
-            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-blue-700 hover:bg-blue-100 active:scale-95 transition dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
-          >
-            <Plus size={14} />
-            <span className="hidden xs:inline sm:inline">Add Company</span>
-            <span className="xs:hidden sm:hidden">Add</span>
-          </button>
-        </div>
-
-        {/* Selected Company Hero Card */}
+      {/* 1. Live Company Profile Hero */}
+      <div>
         <AnimatePresence mode="wait">
           <motion.div
             key={currentCompany.companyId}

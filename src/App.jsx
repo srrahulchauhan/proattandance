@@ -649,15 +649,24 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F7FC] dark:bg-slate-950 flex overflow-x-clip transition-colors">
-      <Sidebar
-        currentView={currentView}
-        currentCompany={currentCompany}
-        stats={dashboardStats}
-        onNavigate={(view) => navigate(view)}
-      />
+    <div className="relative min-h-[100dvh] bg-gradient-to-br from-[#EAF1FF] via-[#F4F7FD] to-[#EBF3FF] dark:from-[#060A16] dark:via-[#0B1224] dark:to-[#0A0F21] flex overflow-x-clip transition-colors">
+      {/* Live Animated Ambient Aurora Background */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <div className="bg-ambient-grid absolute inset-0 opacity-60 dark:opacity-40" />
+        <div className="aurora-orb-1 absolute -top-24 -left-24 h-[340px] w-[340px] sm:h-[480px] sm:w-[480px] rounded-full bg-gradient-to-br from-blue-400/35 via-cyan-300/25 to-indigo-400/20 blur-3xl dark:from-blue-600/25 dark:via-cyan-500/15 dark:to-indigo-600/20" />
+        <div className="aurora-orb-2 absolute top-1/3 -right-24 h-[320px] w-[320px] sm:h-[460px] sm:w-[460px] rounded-full bg-gradient-to-tr from-indigo-400/30 via-violet-400/25 to-sky-300/20 blur-3xl dark:from-indigo-600/25 dark:via-purple-600/20 dark:to-blue-500/15" />
+        <div className="aurora-orb-3 absolute -bottom-24 left-1/4 h-[300px] w-[300px] sm:h-[440px] sm:w-[440px] rounded-full bg-gradient-to-tr from-emerald-400/25 via-teal-300/20 to-blue-400/20 blur-3xl dark:from-emerald-500/15 dark:via-teal-500/15 dark:to-blue-600/20" />
+      </div>
 
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="relative z-10 flex w-full min-w-0">
+        <Sidebar
+          currentView={currentView}
+          currentCompany={currentCompany}
+          stats={dashboardStats}
+          onNavigate={(view) => navigate(view)}
+        />
+
+        <div className="flex-1 min-w-0 flex flex-col">
         <SaaSHeader
           companies={appState.companies}
           currentCompany={currentCompany}
