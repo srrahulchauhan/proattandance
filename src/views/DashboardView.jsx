@@ -374,7 +374,7 @@ export function DashboardView({
       tagCls: 'bg-blue-500/15 text-blue-700 border-blue-300/60 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30',
       dotCls: 'bg-blue-600 dark:bg-blue-300',
       surface:
-        'border-blue-200/75 bg-gradient-to-br from-blue-500/20 via-white/38 to-indigo-500/20 hover:from-blue-500/28 hover:to-indigo-500/28 dark:border-blue-400/30 dark:from-blue-500/25 dark:via-slate-900/42 dark:to-indigo-500/25',
+        'border-blue-300/65 bg-gradient-to-br from-blue-500/24 via-white/40 to-indigo-500/24 shadow-[0_14px_34px_-10px_rgba(37,99,235,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(37,99,235,0.46)] dark:border-blue-400/35 dark:from-blue-500/28 dark:via-slate-900/45 dark:to-indigo-500/28',
       glow: 'bg-blue-400/45 dark:bg-blue-500/40',
       glowTwo: 'bg-cyan-300/40 dark:bg-cyan-500/30',
       waveColor: '#2563EB',
@@ -391,7 +391,7 @@ export function DashboardView({
       tagCls: 'bg-indigo-500/15 text-indigo-700 border-indigo-300/60 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-400/30',
       dotCls: 'bg-indigo-600 dark:bg-indigo-300',
       surface:
-        'border-indigo-200/75 bg-gradient-to-br from-indigo-500/20 via-white/38 to-violet-500/20 hover:from-indigo-500/28 hover:to-violet-500/28 dark:border-indigo-400/30 dark:from-indigo-500/25 dark:via-slate-900/42 dark:to-violet-500/25',
+        'border-indigo-300/65 bg-gradient-to-br from-indigo-500/24 via-white/40 to-violet-500/24 shadow-[0_14px_34px_-10px_rgba(79,70,229,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(79,70,229,0.46)] dark:border-indigo-400/35 dark:from-indigo-500/28 dark:via-slate-900/45 dark:to-violet-500/28',
       glow: 'bg-indigo-400/45 dark:bg-indigo-500/40',
       glowTwo: 'bg-violet-300/40 dark:bg-violet-500/30',
       waveColor: '#4F46E5',
@@ -407,7 +407,7 @@ export function DashboardView({
       tagCls: 'bg-emerald-500/15 text-emerald-700 border-emerald-300/60 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-400/30',
       dotCls: 'bg-emerald-600 dark:bg-emerald-300',
       surface:
-        'border-emerald-200/75 bg-gradient-to-br from-emerald-500/20 via-white/38 to-teal-500/20 hover:from-emerald-500/28 hover:to-teal-500/28 dark:border-emerald-400/30 dark:from-emerald-500/25 dark:via-slate-900/42 dark:to-teal-500/25',
+        'border-emerald-300/65 bg-gradient-to-br from-emerald-500/24 via-white/40 to-teal-500/24 shadow-[0_14px_34px_-10px_rgba(16,185,129,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(16,185,129,0.46)] dark:border-emerald-400/35 dark:from-emerald-500/28 dark:via-slate-900/45 dark:to-teal-500/28',
       glow: 'bg-emerald-400/45 dark:bg-emerald-500/40',
       glowTwo: 'bg-teal-300/40 dark:bg-teal-500/30',
       waveColor: '#059669',
@@ -423,7 +423,7 @@ export function DashboardView({
       tagCls: 'bg-rose-500/15 text-rose-700 border-rose-300/60 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-400/30',
       dotCls: 'bg-rose-600 dark:bg-rose-300',
       surface:
-        'border-rose-200/75 bg-gradient-to-br from-rose-500/20 via-white/38 to-red-500/20 hover:from-rose-500/28 hover:to-red-500/28 dark:border-rose-400/30 dark:from-rose-500/25 dark:via-slate-900/42 dark:to-red-500/25',
+        'border-rose-300/65 bg-gradient-to-br from-rose-500/24 via-white/40 to-red-500/24 shadow-[0_14px_34px_-10px_rgba(244,63,94,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(244,63,94,0.46)] dark:border-rose-400/35 dark:from-rose-500/28 dark:via-slate-900/45 dark:to-red-500/28',
       glow: 'bg-rose-400/45 dark:bg-rose-500/40',
       glowTwo: 'bg-pink-300/40 dark:bg-pink-500/30',
       waveColor: '#E11D48',
@@ -439,7 +439,7 @@ export function DashboardView({
       tagCls: 'bg-amber-500/15 text-amber-800 border-amber-300/60 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-400/30',
       dotCls: 'bg-amber-600 dark:bg-amber-300',
       surface:
-        'border-amber-200/75 bg-gradient-to-br from-amber-500/20 via-white/38 to-orange-500/20 hover:from-amber-500/28 hover:to-orange-500/28 dark:border-amber-400/30 dark:from-amber-500/25 dark:via-slate-900/42 dark:to-orange-500/25',
+        'border-amber-300/65 bg-gradient-to-br from-amber-500/24 via-white/40 to-orange-500/24 shadow-[0_14px_34px_-10px_rgba(245,158,11,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(245,158,11,0.46)] dark:border-amber-400/35 dark:from-amber-500/28 dark:via-slate-900/45 dark:to-orange-500/28',
       glow: 'bg-amber-400/45 dark:bg-amber-500/40',
       glowTwo: 'bg-orange-300/40 dark:bg-orange-500/30',
       waveColor: '#D97706',
@@ -456,7 +456,7 @@ export function DashboardView({
       tagCls: 'bg-slate-500/15 text-slate-700 border-slate-300/60 dark:bg-slate-500/20 dark:text-slate-200 dark:border-slate-400/30',
       dotCls: 'bg-slate-600 dark:bg-slate-300',
       surface:
-        'border-slate-300/75 bg-gradient-to-br from-slate-500/18 via-white/38 to-blue-500/18 hover:from-slate-500/25 hover:to-blue-500/25 dark:border-slate-500/35 dark:from-slate-600/25 dark:via-slate-900/42 dark:to-blue-700/20',
+        'border-slate-300/70 bg-gradient-to-br from-slate-500/22 via-white/40 to-blue-500/20 shadow-[0_14px_34px_-10px_rgba(71,85,105,0.28)] hover:shadow-[0_20px_42px_-8px_rgba(71,85,105,0.40)] dark:border-slate-400/35 dark:from-slate-600/28 dark:via-slate-900/45 dark:to-blue-700/24',
       glow: 'bg-slate-400/40 dark:bg-slate-400/30',
       glowTwo: 'bg-blue-300/35 dark:bg-blue-500/25',
       waveColor: '#475569',
@@ -473,7 +473,7 @@ export function DashboardView({
       tagCls: 'bg-cyan-500/15 text-cyan-800 border-cyan-300/60 dark:bg-cyan-500/20 dark:text-cyan-200 dark:border-cyan-400/30',
       dotCls: 'bg-cyan-600 dark:bg-cyan-300',
       surface:
-        'border-cyan-200/75 bg-gradient-to-br from-cyan-500/20 via-white/38 to-blue-500/20 hover:from-cyan-500/28 hover:to-blue-500/28 dark:border-cyan-400/30 dark:from-cyan-500/25 dark:via-slate-900/42 dark:to-blue-500/25',
+        'border-cyan-300/65 bg-gradient-to-br from-cyan-500/24 via-white/40 to-blue-500/24 shadow-[0_14px_34px_-10px_rgba(6,182,212,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(6,182,212,0.46)] dark:border-cyan-400/35 dark:from-cyan-500/28 dark:via-slate-900/45 dark:to-blue-500/28',
       glow: 'bg-cyan-400/45 dark:bg-cyan-500/40',
       glowTwo: 'bg-blue-400/35 dark:bg-blue-500/30',
       waveColor: '#0284C7',
@@ -490,7 +490,7 @@ export function DashboardView({
       tagCls: 'bg-orange-500/15 text-orange-800 border-orange-300/60 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-400/30',
       dotCls: 'bg-orange-600 dark:bg-orange-300',
       surface:
-        'border-orange-200/75 bg-gradient-to-br from-orange-500/20 via-white/38 to-rose-500/20 hover:from-orange-500/28 hover:to-rose-500/28 dark:border-orange-400/30 dark:from-orange-500/25 dark:via-slate-900/42 dark:to-rose-500/25',
+        'border-orange-300/65 bg-gradient-to-br from-orange-500/24 via-white/40 to-rose-500/24 shadow-[0_14px_34px_-10px_rgba(249,115,22,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(249,115,22,0.46)] dark:border-orange-400/35 dark:from-orange-500/28 dark:via-slate-900/45 dark:to-rose-500/28',
       glow: 'bg-orange-400/45 dark:bg-orange-500/40',
       glowTwo: 'bg-rose-400/35 dark:bg-rose-500/30',
       waveColor: '#EA580C',
@@ -507,7 +507,7 @@ export function DashboardView({
       tagCls: 'bg-teal-500/15 text-teal-800 border-teal-300/60 dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/30',
       dotCls: 'bg-teal-600 dark:bg-teal-300',
       surface:
-        'border-teal-200/75 bg-gradient-to-br from-teal-500/20 via-white/38 to-emerald-500/20 hover:from-teal-500/28 hover:to-emerald-500/28 dark:border-teal-400/30 dark:from-teal-500/25 dark:via-slate-900/42 dark:to-emerald-500/25',
+        'border-teal-300/65 bg-gradient-to-br from-teal-500/24 via-white/40 to-emerald-500/24 shadow-[0_14px_34px_-10px_rgba(20,184,166,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(20,184,166,0.46)] dark:border-teal-400/35 dark:from-teal-500/28 dark:via-slate-900/45 dark:to-emerald-500/28',
       glow: 'bg-teal-400/45 dark:bg-teal-500/40',
       glowTwo: 'bg-emerald-300/40 dark:bg-emerald-500/30',
       waveColor: '#0D9488',
@@ -524,7 +524,7 @@ export function DashboardView({
       tagCls: 'bg-violet-500/15 text-violet-800 border-violet-300/60 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-400/30',
       dotCls: 'bg-violet-600 dark:bg-violet-300',
       surface:
-        'border-violet-200/75 bg-gradient-to-br from-violet-500/20 via-white/38 to-fuchsia-500/20 hover:from-violet-500/28 hover:to-fuchsia-500/28 dark:border-violet-400/30 dark:from-violet-500/25 dark:via-slate-900/42 dark:to-fuchsia-500/25',
+        'border-violet-300/65 bg-gradient-to-br from-violet-500/24 via-white/40 to-fuchsia-500/24 shadow-[0_14px_34px_-10px_rgba(139,92,246,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(139,92,246,0.46)] dark:border-violet-400/35 dark:from-violet-500/28 dark:via-slate-900/45 dark:to-fuchsia-500/28',
       glow: 'bg-violet-400/45 dark:bg-violet-500/40',
       glowTwo: 'bg-fuchsia-400/35 dark:bg-fuchsia-500/30',
       waveColor: '#7C3AED',
@@ -643,34 +643,34 @@ export function DashboardView({
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto">
-                {/* Interactive Month Switcher Inside Hero Card */}
-                <div className="relative flex flex-wrap items-center justify-between sm:justify-start gap-1.5" ref={monthPickerRef}>
-                  <div className="inline-flex w-full sm:w-auto items-center justify-between rounded-2xl sm:rounded-full border border-white/25 bg-white/15 p-1 backdrop-blur-md shadow-inner">
+              <div className="flex flex-row flex-wrap items-center justify-between gap-2 w-full lg:w-auto lg:justify-end">
+                {/* Left Side: Compact Month Switcher Inside Hero Card */}
+                <div className="relative flex items-center gap-1.5" ref={monthPickerRef}>
+                  <div className="inline-flex items-center rounded-full border border-white/25 bg-white/15 p-0.5 backdrop-blur-md shadow-inner">
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, -1))}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
                       title="Previous Month"
                       aria-label="Previous Month"
                     >
-                      <ChevronLeft size={16} />
+                      <ChevronLeft size={14} />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setMonthPickerOpen((o) => !o)}
-                      className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl sm:rounded-full bg-white/15 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25 active:scale-95"
+                      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-white transition hover:bg-white/25 active:scale-95"
                       title="Click to select any previous or upcoming month"
                     >
                       <span
-                        className={`h-2 w-2 rounded-full ${
+                        className={`h-1.5 w-1.5 rounded-full ${
                           isHistoricalMonth ? 'bg-amber-300' : 'bg-emerald-300 animate-pulse'
                         }`}
                       />
                       <span className="whitespace-nowrap">{formatMonthLabel(currentMonthKey)}</span>
                       <ChevronDown
-                        size={13}
+                        size={12}
                         className={`transition-transform duration-200 ${
                           monthPickerOpen ? 'rotate-180' : ''
                         }`}
@@ -680,11 +680,11 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, 1))}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
                       title="Next Month"
                       aria-label="Next Month"
                     >
-                      <ChevronRight size={16} />
+                      <ChevronRight size={14} />
                     </button>
                   </div>
 
@@ -692,11 +692,11 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(actualCurrentMonthKey)}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/25 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-md transition hover:bg-emerald-400/40 active:scale-95"
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/25 px-2 py-1 text-[10.5px] font-extrabold text-white backdrop-blur-md transition hover:bg-emerald-400/40 active:scale-95"
                       title="Jump back to Current Month"
                     >
-                      <RotateCcw size={11} />
-                      <span>Current</span>
+                      <RotateCcw size={10} />
+                      <span className="hidden xs:inline">Now</span>
                     </button>
                   )}
 
@@ -778,15 +778,16 @@ export function DashboardView({
                   </AnimatePresence>
                 </div>
 
+                {/* Right Side: Compact Mark Attendance Button */}
                 {!isCompanyInactive ? (
                   <button
                     type="button"
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-white/60 bg-white/90 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 backdrop-blur-md shadow-lg shadow-blue-950/20 hover:bg-white active:scale-95 transition"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/60 bg-white/95 px-3.5 py-1.5 text-[11.5px] sm:text-xs font-extrabold text-blue-700 backdrop-blur-md shadow-md shadow-blue-950/20 hover:bg-white active:scale-95 transition"
                   >
-                    <Fingerprint size={16} />
+                    <Fingerprint size={14} />
                     <span>Mark Attendance</span>
                   </button>
                 ) : (
@@ -796,9 +797,9 @@ export function DashboardView({
                       activeCompanies[0] &&
                       onSelectCompany?.(activeCompanies[0].companyId)
                     }
-                    className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
+                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] sm:text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
                   >
-                    <AlertTriangle size={15} />
+                    <AlertTriangle size={14} />
                     <span>
                       {activeCompanies[0]
                         ? `Switch to ${activeCompanies[0].name}`
@@ -862,11 +863,20 @@ export function DashboardView({
                   whileHover={{ y: -4, scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-2xl shadow-[0_8px_28px_rgba(15,35,95,0.08)] transition-all hover:shadow-xl ${card.surface}`}
+                  className={`animate-trending-bg group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-2xl transition-all duration-300 ${card.surface}`}
                 >
-                  {/* Top Specular Glass Rim & Hover Sheen */}
+                  {/* Top Specular Glass Rim & Continuous Shimmer Beam */}
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/30" />
-                  <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full dark:via-white/15" />
+                  <motion.div
+                    animate={{ x: ['-130%', '220%'] }}
+                    transition={{
+                      duration: 3.6,
+                      repeat: Infinity,
+                      repeatDelay: 4 + idx * 0.45,
+                      ease: 'easeInOut',
+                    }}
+                    className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent dark:via-white/10"
+                  />
 
                   {/* Live Moving Floating Aurora Orbs Inside Each Card */}
                   <motion.div
