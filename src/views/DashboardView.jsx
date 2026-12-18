@@ -7,12 +7,16 @@ import {
   CalendarCheck,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Fingerprint,
   IndianRupee,
   Percent,
   PieChart as PieChartIcon,
   Plus,
+  RotateCcw,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -39,8 +43,10 @@ import { AnimatedCounter } from '../components/AnimatedCounter';
 import { Avatar } from '../components/Avatar';
 import { CompanyLogo } from '../components/CompanySwitcher';
 import {
+  SHORT_MONTH_NAMES,
   formatDisplayDate,
   formatMonthLabel,
+  shiftMonth,
 } from '../utils/dateUtils';
 import {
   STATUS_META,
@@ -202,11 +208,13 @@ export function DashboardView({
   employees,
   attendanceRecords,
   currentMonthKey,
+  actualCurrentMonthKey,
   currentYear,
   todayDate,
   policy,
   isTransitioning,
   onSelectCompany,
+  onChangeDashboardMonth,
   onQuickMark,
   onOpenMarkModal,
   onOpenAddEmployee,
@@ -215,6 +223,28 @@ export function DashboardView({
 }) {
   const [salaryChartMode, setSalaryChartMode] = useState('all');
   const [attendanceChartMode, setAttendanceChartMode] = useState('counts');
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(() => Number(currentMonthKey.slice(0, 4)));
+  const monthPickerRef = useRef(null);
+
+  useEffect(() => {
+    setPickerYear(Number(currentMonthKey.slice(0, 4)));
+  }, [currentMonthKey]);
+
+  useEffect(() => {
+    if (!monthPickerOpen) return undefined;
+    const handleOutside = (e) => {
+      if (monthPickerRef.current && !monthPickerRef.current.contains(e.target)) {
+        setMonthPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [monthPickerOpen]);
+
+  const isHistoricalMonth = Boolean(
+    actualCurrentMonthKey && currentMonthKey !== actualCurrentMonthKey
+  );
 
   const companyEmployees = useMemo(
     () =>
@@ -566,21 +596,152 @@ export function DashboardView({
         </AnimatePresence>
       </div>
 
-      {/* 2. Current Month Dashboard */}
+      {/* 2. Current Month Dashboard (with Interactive Month History Picker) */}
       <section className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
               <Calendar size={16} />
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-              Current Month Dashboard
-            </h2>
+            <div>
+              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+                {isHistoricalMonth ? 'Monthly History Dashboard' : 'Current Month Dashboard'}
+              </h2>
+            </div>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-            <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-            {formatMonthLabel(currentMonthKey)}
-          </span>
+
+          <div className="relative flex flex-wrap items-center gap-1.5" ref={monthPickerRef}>
+            {isHistoricalMonth && (
+              <button
+                type="button"
+                onClick={() => onChangeDashboardMonth?.(actualCurrentMonthKey)}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 active:scale-95 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                title="Jump back to Current Month"
+              >
+                <RotateCcw size={11} />
+                <span>Current</span>
+              </button>
+            )}
+
+            <div className="inline-flex items-center rounded-full border border-blue-200/80 bg-white/75 p-0.5 backdrop-blur-md shadow-xs dark:border-blue-800/70 dark:bg-slate-900/70">
+              <button
+                type="button"
+                onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, -1))}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-100/80 active:scale-90 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                title="Previous Month"
+                aria-label="Previous Month"
+              >
+                <ChevronLeft size={15} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMonthPickerOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 rounded-full bg-blue-50/90 px-3 py-1 text-xs font-extrabold text-blue-700 transition hover:bg-blue-100/90 active:scale-95 dark:bg-blue-950/70 dark:text-blue-300"
+                title="Click to select any previous or upcoming month"
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    isHistoricalMonth ? 'bg-amber-500' : 'bg-blue-600 animate-pulse'
+                  }`}
+                />
+                <span>{formatMonthLabel(currentMonthKey)}</span>
+                <ChevronDown
+                  size={13}
+                  className={`transition-transform duration-200 ${
+                    monthPickerOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, 1))}
+                className="flex h-7 w-7 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-100/80 active:scale-90 dark:text-blue-300 dark:hover:bg-blue-900/50"
+                title="Next Month"
+                aria-label="Next Month"
+              >
+                <ChevronRight size={15} />
+              </button>
+            </div>
+
+            <AnimatePresence>
+              {monthPickerOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute right-0 top-full mt-2 w-[min(90vw,18rem)] z-40 rounded-2xl border border-white/80 bg-white/95 p-3 backdrop-blur-2xl shadow-2xl dark:border-slate-700 dark:bg-slate-900/95"
+                >
+                  <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y - 1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
+                      aria-label="Previous Year"
+                    >
+                      <ChevronLeft size={14} />
+                    </button>
+                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                      {pickerYear}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerYear((y) => y + 1)}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
+                      aria-label="Next Year"
+                    >
+                      <ChevronRight size={14} />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {SHORT_MONTH_NAMES.map((mName, idx) => {
+                      const mNum = String(idx + 1).padStart(2, '0');
+                      const targetKey = `${pickerYear}-${mNum}`;
+                      const isSelected = targetKey === currentMonthKey;
+                      const isCurrentReal = targetKey === actualCurrentMonthKey;
+                      return (
+                        <button
+                          key={targetKey}
+                          type="button"
+                          onClick={() => {
+                            onChangeDashboardMonth?.(targetKey);
+                            setMonthPickerOpen(false);
+                          }}
+                          className={`relative rounded-xl py-2 text-xs font-bold transition active:scale-95 ${
+                            isSelected
+                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                              : 'bg-slate-100/80 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-950/60'
+                          }`}
+                        >
+                          {mName}
+                          {isCurrentReal && !isSelected && (
+                            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {isHistoricalMonth && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onChangeDashboardMonth?.(actualCurrentMonthKey);
+                        setMonthPickerOpen(false);
+                      }}
+                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    >
+                      <RotateCcw size={12} />
+                      Reset to {formatMonthLabel(actualCurrentMonthKey)}
+                    </button>
+                  )}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
         </div>
 
         {isTransitioning ? (

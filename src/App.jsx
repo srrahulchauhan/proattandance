@@ -9,7 +9,7 @@ import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
 import { TransactionModal } from './components/TransactionModal';
-import { getCurrentMonthKey, getCurrentYear, getTodayISO } from './utils/dateUtils';
+import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
   calculateAllCompaniesComparison,
   calculateAttendanceRecord,
@@ -42,8 +42,7 @@ import { TransactionsView } from './views/TransactionsView';
 
 export function App() {
   const todayDate = getTodayISO();
-  const currentMonth = getCurrentMonthKey();
-  const currentYear = getCurrentYear();
+  const actualCurrentMonth = getCurrentMonthKey();
 
   const [appState, setAppState] = useState(() => loadSaaSState());
 
@@ -53,13 +52,13 @@ export function App() {
         currentView: 'dashboard',
         initialReportTab: 'employee',
         selectedEmployeeId: '',
-        attendanceMonthKey: currentMonth,
+        attendanceMonthKey: actualCurrentMonth,
         dateFilter: {
           mode: 'monthly',
-          year: currentMonth.slice(0, 4),
-          month: currentMonth.slice(5, 7),
+          year: actualCurrentMonth.slice(0, 4),
+          month: actualCurrentMonth.slice(5, 7),
           date: todayDate,
-          startDate: `${currentMonth}-01`,
+          startDate: `${actualCurrentMonth}-01`,
           endDate: todayDate,
         },
       }),
@@ -74,6 +73,9 @@ export function App() {
   const [notificationsCount, setNotificationsCount] = useState(2);
 
   const [dateFilter, setDateFilter] = useState(initialUI.dateFilter);
+  const [selectedDashboardMonth, setSelectedDashboardMonth] = useState(actualCurrentMonth);
+  const currentMonth = selectedDashboardMonth;
+  const currentYear = selectedDashboardMonth.slice(0, 4);
   const [attendanceMonthKey, setAttendanceMonthKey] = useState(
     initialUI.attendanceMonthKey
   );
@@ -178,6 +180,18 @@ export function App() {
   const triggerBriefSkeleton = () => {
     setIsTransitioning(true);
     window.setTimeout(() => setIsTransitioning(false), 180);
+  };
+
+  const handleChangeDashboardMonth = (nextMonthKey) => {
+    if (!nextMonthKey || !/^\d{4}-\d{2}$/.test(nextMonthKey)) return;
+    setSelectedDashboardMonth(nextMonthKey);
+    setDateFilter((prev) => ({
+      ...prev,
+      mode: 'monthly',
+      year: nextMonthKey.slice(0, 4),
+      month: nextMonthKey.slice(5, 7),
+    }));
+    triggerBriefSkeleton();
   };
 
   const currentCompany = useMemo(() => {
@@ -721,11 +735,13 @@ export function App() {
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
                   currentMonthKey={currentMonth}
+                  actualCurrentMonthKey={actualCurrentMonth}
                   currentYear={currentYear}
                   todayDate={todayDate}
                   policy={appState.policy}
                   isTransitioning={isTransitioning}
                   onSelectCompany={handleSelectCompany}
+                  onChangeDashboardMonth={handleChangeDashboardMonth}
                   onQuickMark={(empId, dt, st) =>
                     handleSaveAttendance({
                       companyId: currentCompany.companyId,
