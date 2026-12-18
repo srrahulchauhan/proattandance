@@ -32,7 +32,7 @@ export function Sidebar({
   onNavigate,
 }) {
   return (
-    <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between border-r border-slate-200/80 bg-white/95 backdrop-blur-md px-4 py-5 sticky top-0 h-screen overflow-y-auto dark:border-slate-800 dark:bg-slate-900/95">
+    <aside className="hidden lg:flex lg:w-68 lg:shrink-0 lg:flex-col lg:justify-between border-r border-white/70 bg-white/65 backdrop-blur-2xl px-4 py-5 sticky top-0 h-screen overflow-y-auto dark:border-slate-800/80 dark:bg-slate-900/60">
       <div>
         <div className="flex items-center gap-3 border-b border-slate-100 px-2 pb-4 mb-4 dark:border-slate-800">
           <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-100 dark:ring-blue-900/50">

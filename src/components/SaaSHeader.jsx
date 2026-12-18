@@ -28,7 +28,7 @@ export function SaaSHeader({
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 transform-gpu border-b border-slate-200/80 bg-white/85 px-3 py-2.5 backdrop-blur-xl shadow-[0_6px_24px_rgba(15,35,95,0.05)] dark:border-slate-800/90 dark:bg-slate-900/85 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 transform-gpu border-b border-white/70 bg-white/65 px-3 py-2.5 backdrop-blur-2xl shadow-[0_6px_24px_rgba(15,35,95,0.05)] dark:border-slate-800/80 dark:bg-slate-900/65 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button

@@ -998,6 +998,7 @@ export function App() {
         </main>
 
         <BottomNav currentView={currentView} onNavigate={(view) => navigate(view)} />
+        </div>
       </div>
 
       <MobileDrawer

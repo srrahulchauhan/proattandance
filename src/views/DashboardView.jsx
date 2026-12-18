@@ -310,6 +310,7 @@ export function DashboardView({
       value: currentMonthStats.totalActiveEmployees,
       icon: Users,
       accent: 'from-blue-500 to-blue-700',
+      glow: 'bg-blue-400/20',
       onClick: () => onNavigate('employees'),
     },
     {
@@ -318,6 +319,7 @@ export function DashboardView({
       isCurrency: true,
       icon: IndianRupee,
       accent: 'from-blue-600 to-indigo-700',
+      glow: 'bg-indigo-400/20',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -325,6 +327,7 @@ export function DashboardView({
       value: currentMonthStats.totalPresentDays,
       icon: UserCheck,
       accent: 'from-emerald-500 to-emerald-600',
+      glow: 'bg-emerald-400/20',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -332,6 +335,7 @@ export function DashboardView({
       value: currentMonthStats.totalAbsentDays,
       icon: UserX,
       accent: 'from-red-500 to-rose-600',
+      glow: 'bg-rose-400/20',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -339,6 +343,7 @@ export function DashboardView({
       value: currentMonthStats.halfDayAttendance,
       icon: Clock,
       accent: 'from-amber-500 to-orange-500',
+      glow: 'bg-amber-400/20',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -347,6 +352,7 @@ export function DashboardView({
       suffix: ' d',
       icon: CalendarDays,
       accent: 'from-slate-600 to-slate-800',
+      glow: 'bg-slate-400/20',
       onClick: () => onNavigate('companies'),
     },
     {
@@ -355,6 +361,7 @@ export function DashboardView({
       isCurrency: true,
       icon: TrendingUp,
       accent: 'from-blue-500 to-cyan-600',
+      glow: 'bg-cyan-400/20',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -363,6 +370,7 @@ export function DashboardView({
       isCurrency: true,
       icon: Wallet,
       accent: 'from-orange-500 to-red-500',
+      glow: 'bg-orange-400/20',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -371,6 +379,7 @@ export function DashboardView({
       isCurrency: true,
       icon: CheckCircle2,
       accent: 'from-emerald-600 to-teal-600',
+      glow: 'bg-teal-400/20',
       onClick: () => onNavigate('transactions'),
     },
     {
@@ -379,6 +388,7 @@ export function DashboardView({
       isCurrency: true,
       icon: IndianRupee,
       accent: 'from-violet-500 to-purple-600',
+      glow: 'bg-violet-400/20',
       onClick: () => onNavigate('salary'),
     },
   ];
@@ -390,6 +400,7 @@ export function DashboardView({
       isCurrency: true,
       icon: TrendingUp,
       accent: 'from-blue-600 to-indigo-700',
+      glow: 'bg-blue-400/20',
     },
     {
       label: 'Total Annual Salary',
@@ -397,18 +408,21 @@ export function DashboardView({
       isCurrency: true,
       icon: IndianRupee,
       accent: 'from-indigo-500 to-violet-600',
+      glow: 'bg-violet-400/20',
     },
     {
       label: 'Total Present Days',
       value: currentYearStats.totalPresentDays,
       icon: UserCheck,
       accent: 'from-emerald-500 to-emerald-600',
+      glow: 'bg-emerald-400/20',
     },
     {
       label: 'Total Absent Days',
       value: currentYearStats.totalAbsentDays,
       icon: UserX,
       accent: 'from-red-500 to-rose-600',
+      glow: 'bg-rose-400/20',
     },
   ];
 
@@ -435,10 +449,19 @@ export function DashboardView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22 }}
-            className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900 p-4 sm:p-6 text-white shadow-xl shadow-blue-600/20"
+            className="relative overflow-hidden rounded-3xl border border-white/45 bg-gradient-to-br from-blue-600/80 via-indigo-600/75 to-violet-700/80 p-4 sm:p-6 text-white backdrop-blur-2xl shadow-[0_20px_50px_rgba(37,99,235,0.22)] dark:border-blue-400/25 dark:from-blue-600/45 dark:via-indigo-700/45 dark:to-purple-800/45"
           >
-            <div className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-white/10 blur-xl" />
-            <div className="pointer-events-none absolute -left-10 -bottom-16 h-44 w-44 rounded-full bg-cyan-300/15 blur-2xl" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+            <motion.div
+              animate={{ x: [0, 26, -12, 0], y: [0, -16, 12, 0], scale: [1, 1.15, 0.94, 1] }}
+              transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-cyan-300/25 blur-2xl"
+            />
+            <motion.div
+              animate={{ x: [0, -20, 14, 0], y: [0, 14, -10, 0], scale: [1, 0.92, 1.12, 1] }}
+              transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+              className="pointer-events-none absolute -left-10 -bottom-16 h-48 w-48 rounded-full bg-emerald-300/20 blur-2xl"
+            />
 
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
@@ -485,7 +508,7 @@ export function DashboardView({
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 shadow-lg shadow-blue-950/20 hover:bg-blue-50 active:scale-95 transition"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-white/60 bg-white/90 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 backdrop-blur-md shadow-lg shadow-blue-950/20 hover:bg-white active:scale-95 transition"
                   >
                     <Fingerprint size={16} />
                     <span>Mark Attendance</span>
@@ -557,10 +580,11 @@ export function DashboardView({
                   whileHover={{ y: -4, scale: 1.015 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-shadow hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                  className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-3.5 sm:p-4 text-left backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.06)] transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-lg dark:border-slate-700/60 dark:bg-slate-900/50 dark:hover:border-blue-500/40 dark:hover:bg-slate-900/70"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="text-[11px] sm:text-[11.5px] font-bold leading-snug text-slate-500 dark:text-slate-400">
+                  <div className={`pointer-events-none absolute -right-5 -top-5 h-20 w-20 rounded-full blur-2xl transition-opacity opacity-70 group-hover:opacity-100 ${card.glow}`} />
+                  <div className="relative z-10 flex items-start justify-between gap-2">
+                    <span className="text-[11px] sm:text-[11.5px] font-bold leading-snug text-slate-600 dark:text-slate-300">
                       {card.label}
                     </span>
                     <div
@@ -569,14 +593,14 @@ export function DashboardView({
                       <Icon size={14} />
                     </div>
                   </div>
-                  <div className="mt-2.5 truncate text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  <div className="relative z-10 mt-2.5 truncate text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <AnimatedCounter
                       value={card.value}
                       isCurrency={card.isCurrency}
                       suffix={card.suffix || ''}
                     />
                   </div>
-                  <div className={`mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
+                  <div className={`relative z-10 mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
                 </motion.button>
               );
             })}
@@ -590,7 +614,7 @@ export function DashboardView({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: false, amount: 'some' }}
             transition={{ duration: 0.35 }}
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50"
           >
             <div className="mb-2 flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
@@ -601,7 +625,7 @@ export function DashboardView({
                 <AnimatedCounter value={currentMonthStats.attendancePercentage} suffix="%" />
               </span>
             </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800/70">
               <motion.div
                 initial={{ width: 0 }}
                 whileInView={{ width: `${currentMonthStats.attendancePercentage}%` }}
@@ -617,7 +641,7 @@ export function DashboardView({
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: false, amount: 'some' }}
             transition={{ duration: 0.35, delay: 0.05 }}
-            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50"
           >
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
@@ -643,7 +667,7 @@ export function DashboardView({
       </section>
 
       {/* Active Company Employees: Current Month & Current Year Live Data */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
@@ -679,7 +703,7 @@ export function DashboardView({
                 transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -3 }}
                 onClick={() => onNavigate('profile', emp.id)}
-                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition-shadow hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                className="cursor-pointer rounded-2xl border border-white/75 bg-white/55 p-4 backdrop-blur-lg transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-800/45 dark:hover:bg-slate-800/70"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-slate-700">
                   <div className="flex min-w-0 items-center gap-3">
@@ -699,7 +723,7 @@ export function DashboardView({
                 </div>
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                  <div className="rounded-xl border border-blue-200/60 bg-white/65 p-3 backdrop-blur-sm dark:border-slate-700/60 dark:bg-slate-900/55">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
                       <span>{formatMonthLabel(currentMonthKey)}</span>
                       <AnimatedCounter value={month.attendancePct} suffix="%" />
@@ -725,7 +749,7 @@ export function DashboardView({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-indigo-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                  <div className="rounded-xl border border-indigo-200/60 bg-white/65 p-3 backdrop-blur-sm dark:border-slate-700/60 dark:bg-slate-900/55">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
                       <span>Year {currentYear}</span>
                       <AnimatedCounter value={year.attendancePct} suffix="%" />
@@ -758,7 +782,7 @@ export function DashboardView({
       </section>
 
       {/* Live Quick Mark Attendance Section */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -806,7 +830,7 @@ export function DashboardView({
                 <div
                   key={emp.id}
                   onClick={() => onNavigate('profile', emp.id)}
-                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-slate-200/70 bg-slate-50/70 p-3.5 transition hover:border-blue-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-800/60"
+                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-white/75 bg-white/55 p-3.5 backdrop-blur-lg transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-800/45 dark:hover:bg-slate-800/70"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
@@ -897,10 +921,11 @@ export function DashboardView({
                 viewport={{ once: false, amount: 'some' }}
                 transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
                 whileHover={{ y: -4, scale: 1.015 }}
-                className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-xs transition-shadow hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-3.5 sm:p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.06)] transition-all hover:border-indigo-300/80 hover:bg-white/80 hover:shadow-lg dark:border-slate-700/60 dark:bg-slate-900/50 dark:hover:border-indigo-500/40 dark:hover:bg-slate-900/70"
               >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="text-[11px] sm:text-[11.5px] font-bold text-slate-500 dark:text-slate-400">
+                <div className={`pointer-events-none absolute -right-5 -top-5 h-20 w-20 rounded-full blur-2xl transition-opacity opacity-70 group-hover:opacity-100 ${card.glow}`} />
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <span className="text-[11px] sm:text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
                     {card.label}
                   </span>
                   <div
@@ -909,13 +934,13 @@ export function DashboardView({
                     <Icon size={14} />
                   </div>
                 </div>
-                <div className="mt-2.5 truncate text-base sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                <div className="relative z-10 mt-2.5 truncate text-base sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                   <AnimatedCounter
                     value={card.value}
                     isCurrency={card.isCurrency}
                   />
                 </div>
-                <div className={`mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
+                <div className={`relative z-10 mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
               </motion.div>
             );
           })}
@@ -923,7 +948,7 @@ export function DashboardView({
 
         {/* Live Interactive Analytics Charts (Replay animation on scroll + live data sync) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
             {(replayKey) => (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1034,7 +1059,7 @@ export function DashboardView({
             )}
           </ScrollAnimatedChartCard>
 
-          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
             {(replayKey) => (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1156,7 +1181,7 @@ export function DashboardView({
 
         {/* Live Month Mix & Employee Earnings Visuals */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
             {(replayKey) => (
               <>
                 <div className="mb-3 flex items-center justify-between">
@@ -1230,7 +1255,7 @@ export function DashboardView({
             )}
           </ScrollAnimatedChartCard>
 
-          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
             {(replayKey) => (
               <>
                 <div className="mb-3 flex items-center justify-between">
