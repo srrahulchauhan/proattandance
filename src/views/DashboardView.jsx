@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useInView } from 'framer-motion';
 import {
   AlertTriangle,
   Building2,
@@ -11,6 +11,7 @@ import {
   Fingerprint,
   IndianRupee,
   Percent,
+  PieChart as PieChartIcon,
   Plus,
   TrendingUp,
   UserCheck,
@@ -25,7 +26,10 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   Legend,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -44,6 +48,152 @@ import {
   calculateAttendanceRecord,
   formatCurrency,
 } from '../utils/salaryCalculations';
+
+function formatAxisCurrency(value) {
+  const n = Number(value || 0);
+  if (n >= 100000) return `₹${(n / 100000).toFixed(1).replace(/\.0$/, '')}L`;
+  if (n >= 1000) return `₹${Math.round(n / 1000)}k`;
+  return `₹${n}`;
+}
+
+function HeroProfileSpotlight({ company, employees, onNavigate }) {
+  const candidates = useMemo(() => {
+    const withPhoto = (employees || []).filter((e) => Boolean(e.photo));
+    return withPhoto.length > 0 ? withPhoto : employees || [];
+  }, [employees]);
+
+  const [index, setIndex] = useState(0);
+
+  useEffect(() => {
+    setIndex(0);
+    if (candidates.length <= 1) return undefined;
+    const id = setInterval(() => {
+      setIndex((prev) => (prev + 1) % candidates.length);
+    }, 3500);
+    return () => clearInterval(id);
+  }, [candidates.length, company?.companyId]);
+
+  const spotlight = candidates[index % Math.max(1, candidates.length)];
+
+  if (!spotlight) {
+    return (
+      <motion.div
+        initial={{ scale: 0.85, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 280, damping: 20 }}
+        className="relative shrink-0"
+      >
+        <CompanyLogo company={company} size={58} />
+      </motion.div>
+    );
+  }
+
+  return (
+    <motion.button
+      type="button"
+      onClick={() => onNavigate('profile', spotlight.id)}
+      whileHover={{ scale: 1.06 }}
+      whileTap={{ scale: 0.95 }}
+      title={`View ${spotlight.name}'s profile`}
+      className="group relative flex shrink-0 flex-col items-center focus:outline-none"
+    >
+      <div className="relative rounded-2xl bg-gradient-to-tr from-emerald-400 via-cyan-300 to-blue-300 p-[2.5px] shadow-lg shadow-blue-950/30">
+        <div className="relative flex h-[56px] w-[56px] items-center justify-center overflow-hidden rounded-[13px] bg-blue-900/60 backdrop-blur-xs">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={spotlight.id}
+              initial={{ opacity: 0, scale: 0.72, rotate: -8 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              exit={{ opacity: 0, scale: 0.78, rotate: 8 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 22 }}
+              className="flex h-full w-full items-center justify-center"
+            >
+              {spotlight.photo ? (
+                <img
+                  src={spotlight.photo}
+                  alt={spotlight.name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Avatar employee={spotlight} size={52} />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+        <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-blue-700 bg-emerald-400">
+          <span className="h-1.5 w-1.5 animate-ping rounded-full bg-white" />
+        </span>
+      </div>
+      <span className="mt-1 max-w-[68px] truncate rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-extrabold text-white backdrop-blur-xs">
+        {spotlight.name.split(' ')[0]}
+      </span>
+    </motion.button>
+  );
+}
+
+function ScrollAnimatedChartCard({ children, className = '' }) {
+  const ref = useRef(null);
+  const isInView = useInView(ref, { once: false, amount: 0.2 });
+  const [replayKey, setReplayKey] = useState(0);
+  const wasInViewRef = useRef(false);
+
+  useEffect(() => {
+    if (isInView && !wasInViewRef.current) {
+      setReplayKey((k) => k + 1);
+    }
+    wasInViewRef.current = isInView;
+  }, [isInView]);
+
+  return (
+    <motion.div
+      ref={ref}
+      initial={{ opacity: 0, y: 20, scale: 0.98 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: false, amount: 0.15 }}
+      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+      className={className}
+    >
+      {children(replayKey, isInView)}
+    </motion.div>
+  );
+}
+
+function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
+  if (!active || !payload || payload.length === 0) return null;
+  const row = payload[0]?.payload;
+  return (
+    <div className="rounded-2xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95">
+      <div className="mb-1.5 flex items-center justify-between gap-4 border-b border-slate-100 pb-1 font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
+        <span>{label}</span>
+        {typeof row?.attendancePct === 'number' && (
+          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+            {row.attendancePct}% Rate
+          </span>
+        )}
+      </div>
+      <div className="space-y-1">
+        {payload.map((entry) => (
+          <div key={entry.dataKey} className="flex items-center justify-between gap-4 font-semibold">
+            <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: entry.color }}
+              />
+              {entry.name}
+            </span>
+            <span className="font-extrabold text-slate-900 dark:text-white">
+              {mode === 'currency'
+                ? formatCurrency(entry.value)
+                : mode === 'pct'
+                  ? `${entry.value}%`
+                  : `${entry.value} d`}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function DashboardView({
   companies,
@@ -64,6 +214,9 @@ export function DashboardView({
   onOpenAddCompany,
   onNavigate,
 }) {
+  const [salaryChartMode, setSalaryChartMode] = useState('all');
+  const [attendanceChartMode, setAttendanceChartMode] = useState('counts');
+
   const companyEmployees = useMemo(
     () =>
       employees.filter(
@@ -117,6 +270,16 @@ export function DashboardView({
       },
     }));
   }, [companyEmployees, currentMonthStats, currentYearStats]);
+
+  const attendanceMixData = useMemo(() => {
+    const items = [
+      { name: 'Present', value: currentMonthStats.totalPresentDays || 0, color: '#10B981' },
+      { name: 'Half Day', value: currentMonthStats.halfDayAttendance || 0, color: '#F59E0B' },
+      { name: 'Absent', value: currentMonthStats.totalAbsentDays || 0, color: '#EF4444' },
+      { name: 'Leave', value: currentMonthStats.leaveDays || 0, color: '#8B5CF6' },
+    ];
+    return items.filter((item) => item.value > 0);
+  }, [currentMonthStats]);
 
   if (!currentCompany) {
     return (
@@ -274,9 +437,9 @@ export function DashboardView({
       {/* 1. Current Company Selection Bar & Live Company Profile Hero */}
       <div className="space-y-3">
         {/* Interactive Company Switcher Strip */}
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3.5 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="mr-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white/95 p-2.5 sm:px-4 sm:py-2.5 shadow-2xs backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto no-scrollbar snap-x sm:flex-wrap">
+            <span className="mr-1 shrink-0 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
               Companies:
             </span>
             {companies.map((comp) => {
@@ -286,9 +449,9 @@ export function DashboardView({
                   key={comp.companyId}
                   type="button"
                   onClick={() => onSelectCompany?.(comp.companyId)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
+                  className={`snap-start inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition active:scale-95 ${
                     selected
-                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                      ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/25'
                       : 'bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
@@ -297,7 +460,7 @@ export function DashboardView({
                       comp.status === 'Active' ? 'bg-emerald-400' : 'bg-slate-400'
                     }`}
                   />
-                  <span>{comp.name}</span>
+                  <span className="whitespace-nowrap">{comp.name}</span>
                 </button>
               );
             })}
@@ -306,10 +469,11 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenAddCompany}
-            className="inline-flex items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-extrabold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
+            className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2.5 sm:px-3 py-1.5 text-xs font-extrabold text-blue-700 hover:bg-blue-100 active:scale-95 transition dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
           >
             <Plus size={14} />
-            Add Company
+            <span className="hidden xs:inline sm:inline">Add Company</span>
+            <span className="xs:hidden sm:hidden">Add</span>
           </button>
         </div>
 
@@ -321,20 +485,25 @@ export function DashboardView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22 }}
-            className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-5 sm:p-6 text-white shadow-xl shadow-blue-600/20"
+            className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-900 p-4 sm:p-6 text-white shadow-xl shadow-blue-600/20"
           >
-            <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/10" />
+            <div className="pointer-events-none absolute -right-14 -top-14 h-52 w-52 rounded-full bg-white/10 blur-xl" />
+            <div className="pointer-events-none absolute -left-10 -bottom-16 h-44 w-44 rounded-full bg-cyan-300/15 blur-2xl" />
 
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-              <div className="flex items-start gap-3.5">
-                <CompanyLogo company={currentCompany} size={54} />
-                <div>
+            <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+              <div className="flex items-start gap-3.5 min-w-0">
+                <HeroProfileSpotlight
+                  company={currentCompany}
+                  employees={companyEmployees}
+                  onNavigate={onNavigate}
+                />
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                    <h1 className="truncate text-lg sm:text-2xl font-extrabold tracking-tight">
                       {currentCompany.name}
                     </h1>
                     <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] sm:text-[11px] font-extrabold ${
                         currentCompany.status === 'Active'
                           ? 'bg-emerald-400/25 text-emerald-100 ring-1 ring-emerald-300/40'
                           : 'bg-white/20 text-slate-100'
@@ -351,29 +520,29 @@ export function DashboardView({
                     </span>
                   </div>
 
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold text-blue-100">
-                    <span>
-                      Joined: <strong>{formatDisplayDate(currentCompany.joiningDate)}</strong>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-semibold text-blue-50">
+                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
+                      Joined: <strong className="text-white">{formatDisplayDate(currentCompany.joiningDate)}</strong>
                     </span>
-                    <span>
-                      Monthly Salary:{' '}
-                      <strong>{formatCurrency(currentCompany.monthlySalary)}</strong>
+                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
+                      Monthly:{' '}
+                      <strong className="text-white">{formatCurrency(currentCompany.monthlySalary)}</strong>
                     </span>
-                    <span>
-                      Duration: <strong>{duration.formatted}</strong>
+                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
+                      Duration: <strong className="text-white">{duration.formatted}</strong>
                     </span>
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
                 {!isCompanyInactive ? (
                   <button
                     type="button"
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 shadow-md hover:bg-blue-50 active:scale-95 transition"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-white px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 shadow-lg shadow-blue-950/20 hover:bg-blue-50 active:scale-95 transition"
                   >
                     <Fingerprint size={16} />
                     <span>Mark Attendance</span>
@@ -385,7 +554,7 @@ export function DashboardView({
                       activeCompanies[0] &&
                       onSelectCompany?.(activeCompanies[0].companyId)
                     }
-                    className="inline-flex items-center gap-2 rounded-full bg-amber-400 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
+                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
                   >
                     <AlertTriangle size={15} />
                     <span>
@@ -431,38 +600,40 @@ export function DashboardView({
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
             {monthCards.map((card, idx) => {
               const Icon = card.icon;
               return (
                 <motion.button
                   key={`${currentCompany.companyId}-${card.label}`}
                   type="button"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.22, delay: idx * 0.025 }}
-                  whileHover={{ y: -3 }}
+                  initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                  viewport={{ once: false, amount: 'some' }}
+                  transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
+                  whileHover={{ y: -4, scale: 1.015 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-xs transition-shadow hover:border-blue-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                  className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-shadow hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="text-[11.5px] font-bold leading-snug text-slate-500 dark:text-slate-400">
+                    <span className="text-[11px] sm:text-[11.5px] font-bold leading-snug text-slate-500 dark:text-slate-400">
                       {card.label}
                     </span>
                     <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm`}
+                      className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform group-hover:scale-110`}
                     >
-                      <Icon size={15} />
+                      <Icon size={14} />
                     </div>
                   </div>
-                  <div className="mt-2.5 text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  <div className="mt-2.5 truncate text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <AnimatedCounter
                       value={card.value}
                       isCurrency={card.isCurrency}
                       suffix={card.suffix || ''}
                     />
                   </div>
+                  <div className={`mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
                 </motion.button>
               );
             })}
@@ -471,7 +642,13 @@ export function DashboardView({
 
         {/* Smooth Animated Progress Bars (Attendance % & Monthly Salary Earned) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 'some' }}
+            transition={{ duration: 0.35 }}
+            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+          >
             <div className="mb-2 flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                 <Percent size={14} className="text-emerald-600" />
@@ -484,33 +661,41 @@ export function DashboardView({
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${currentMonthStats.attendancePercentage}%` }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-500"
+                whileInView={{ width: `${currentMonthStats.attendancePercentage}%` }}
+                viewport={{ once: false, amount: 'some' }}
+                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600"
               />
             </div>
-          </div>
+          </motion.div>
 
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-2 flex items-center justify-between text-xs font-bold">
+          <motion.div
+            initial={{ opacity: 0, y: 14 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: false, amount: 'some' }}
+            transition={{ duration: 0.35, delay: 0.05 }}
+            className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+          >
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                 <Wallet size={14} className="text-blue-600" />
-                Earned vs Monthly Salary ({earnedRatioPct}%)
+                Earned vs Monthly ({earnedRatioPct}%)
               </span>
-              <span className="font-extrabold text-blue-600">
-                {formatCurrency(currentMonthStats.totalSalaryEarned)} /{' '}
+              <span className="font-extrabold text-blue-600 tabular-nums">
+                <AnimatedCounter value={currentMonthStats.totalSalaryEarned} isCurrency /> /{' '}
                 {formatCurrency(currentMonthStats.currentMonthSalary)}
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
               <motion.div
                 initial={{ width: 0 }}
-                animate={{ width: `${earnedRatioPct}%` }}
-                transition={{ duration: 0.6, ease: 'easeOut' }}
-                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-600"
+                whileInView={{ width: `${earnedRatioPct}%` }}
+                viewport={{ once: false, amount: 'some' }}
+                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600"
               />
             </div>
-          </div>
+          </motion.div>
         </div>
       </section>
 
@@ -545,11 +730,13 @@ export function DashboardView({
             {employeePeriodRows.map(({ employee: emp, month, year }, idx) => (
               <motion.div
                 key={`${currentCompany.companyId}-emp-${emp.id}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: idx * 0.025 }}
+                initial={{ opacity: 0, y: 16, scale: 0.97 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: false, amount: 'some' }}
+                transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -3 }}
                 onClick={() => onNavigate('profile', emp.id)}
-                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition-shadow hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-slate-700">
                   <div className="flex min-w-0 items-center gap-3">
@@ -572,25 +759,25 @@ export function DashboardView({
                   <div className="rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
                       <span>{formatMonthLabel(currentMonthKey)}</span>
-                      <span>{month.attendancePct}%</span>
+                      <AnimatedCounter value={month.attendancePct} suffix="%" />
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                       <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        P: {month.present}
+                        P: <AnimatedCounter value={month.present} />
                       </div>
                       <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                        H: {month.halfDay}
+                        H: <AnimatedCounter value={month.halfDay} />
                       </div>
                       <div className="rounded-lg bg-red-50 py-1 font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
-                        A: {month.absent}
+                        A: <AnimatedCounter value={month.absent} />
                       </div>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[11.5px] font-semibold">
                       <span className="text-slate-500 dark:text-slate-400">
-                        Earned: <strong className="text-slate-900 dark:text-white">{formatCurrency(month.earned)}</strong>
+                        Earned: <strong className="text-slate-900 dark:text-white"><AnimatedCounter value={month.earned} isCurrency /></strong>
                       </span>
                       <span className="text-orange-600 dark:text-orange-400">
-                        Pend: <strong>{formatCurrency(month.pending)}</strong>
+                        Pend: <strong><AnimatedCounter value={month.pending} isCurrency /></strong>
                       </span>
                     </div>
                   </div>
@@ -598,25 +785,25 @@ export function DashboardView({
                   <div className="rounded-xl border border-indigo-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
                     <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
                       <span>Year {currentYear}</span>
-                      <span>{year.attendancePct}%</span>
+                      <AnimatedCounter value={year.attendancePct} suffix="%" />
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
                       <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                        P: {year.present}
+                        P: <AnimatedCounter value={year.present} />
                       </div>
                       <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
-                        H: {year.halfDay}
+                        H: <AnimatedCounter value={year.halfDay} />
                       </div>
                       <div className="rounded-lg bg-red-50 py-1 font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
-                        A: {year.absent}
+                        A: <AnimatedCounter value={year.absent} />
                       </div>
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[11.5px] font-semibold">
                       <span className="text-slate-500 dark:text-slate-400">
-                        Earned: <strong className="text-slate-900 dark:text-white">{formatCurrency(year.earned)}</strong>
+                        Earned: <strong className="text-slate-900 dark:text-white"><AnimatedCounter value={year.earned} isCurrency /></strong>
                       </span>
                       <span className="text-emerald-600 dark:text-emerald-400">
-                        Paid: <strong>{formatCurrency(year.paid)}</strong>
+                        Paid: <strong><AnimatedCounter value={year.paid} isCurrency /></strong>
                       </span>
                     </div>
                   </div>
@@ -722,7 +909,7 @@ export function DashboardView({
                         key={b.code}
                         type="button"
                         onClick={() => onQuickMark(emp.id, todayDate, b.st)}
-                        className={`rounded-xl border py-1.5 text-xs font-extrabold transition active:scale-95 ${
+                        className={`min-h-[38px] rounded-xl border py-2 text-xs font-extrabold transition active:scale-95 ${
                           calc?.status === b.st
                             ? `${b.cls} shadow-xs`
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
@@ -756,116 +943,412 @@ export function DashboardView({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
           {yearCards.map((card, idx) => {
             const Icon = card.icon;
             return (
               <motion.div
                 key={`${currentCompany.companyId}-yr-${card.label}`}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: idx * 0.03 }}
-                className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+                initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                whileInView={{ opacity: 1, y: 0, scale: 1 }}
+                viewport={{ once: false, amount: 'some' }}
+                transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
+                whileHover={{ y: -4, scale: 1.015 }}
+                className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-xs transition-shadow hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-start justify-between gap-2">
-                  <span className="text-[11.5px] font-bold text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] sm:text-[11.5px] font-bold text-slate-500 dark:text-slate-400">
                     {card.label}
                   </span>
                   <div
-                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm`}
+                    className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform group-hover:scale-110`}
                   >
-                    <Icon size={15} />
+                    <Icon size={14} />
                   </div>
                 </div>
-                <div className="mt-2.5 text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                <div className="mt-2.5 truncate text-base sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                   <AnimatedCounter
                     value={card.value}
                     isCurrency={card.isCurrency}
                   />
                 </div>
+                <div className={`mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
               </motion.div>
             );
           })}
         </div>
 
-        {/* Yearly Charts: Monthly Salary Overview & Yearly Attendance Statistics */}
+        {/* Live Interactive Analytics Charts (Replay animation on scroll + live data sync) */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Monthly Salary Overview ({currentYear})
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Earned vs Received across all 12 months
-                </p>
-              </div>
-              <Wallet size={18} className="text-blue-600" />
-            </div>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={currentYearStats.yearlyOverview}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis tick={{ fontSize: 11 }} />
-                  <Tooltip formatter={(val) => formatCurrency(val)} />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Area
-                    type="monotone"
-                    dataKey="earned"
-                    name="Earned"
-                    stroke="#2563EB"
-                    fill="#93C5FD"
-                    fillOpacity={0.35}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="paid"
-                    name="Received"
-                    stroke="#10B981"
-                    fill="#6EE7B7"
-                    fillOpacity={0.35}
-                  />
-                  <Area
-                    type="monotone"
-                    dataKey="pending"
-                    name="Pending"
-                    stroke="#F97316"
-                    fill="#FDBA74"
-                    fillOpacity={0.25}
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {(replayKey) => (
+              <>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      Monthly Salary Overview ({currentYear})
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Live 12-month Earned, Received &amp; Pending trend
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold dark:bg-slate-800">
+                    {[
+                      { id: 'all', label: 'All' },
+                      { id: 'earnedPaid', label: 'Earned vs Paid' },
+                      { id: 'pending', label: 'Pending' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setSalaryChartMode(tab.id)}
+                        className={`rounded-lg px-2.5 py-1 transition ${
+                          salaryChartMode === tab.id
+                            ? 'bg-white text-blue-700 shadow-2xs dark:bg-slate-700 dark:text-blue-300'
+                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="h-56 sm:h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart
+                      key={`salary-area-${currentCompany.companyId}-${currentYear}-${salaryChartMode}-${replayKey}`}
+                      data={currentYearStats.yearlyOverview}
+                      margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                    >
+                      <defs>
+                        <linearGradient id="dashEarnedGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#2563EB" stopOpacity={0.42} />
+                          <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="dashPaidGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#10B981" stopOpacity={0.42} />
+                          <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="dashPendingGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor="#F97316" stopOpacity={0.38} />
+                          <stop offset="95%" stopColor="#F97316" stopOpacity={0.02} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <YAxis tickFormatter={formatAxisCurrency} tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                      <Tooltip content={<DashboardChartTooltip mode="currency" />} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      {(salaryChartMode === 'all' || salaryChartMode === 'earnedPaid') && (
+                        <Area
+                          type="monotone"
+                          dataKey="earned"
+                          name="Earned"
+                          stroke="#2563EB"
+                          strokeWidth={2.5}
+                          fill="url(#dashEarnedGrad)"
+                          dot={{ r: 2.5, fill: '#2563EB' }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
+                          isAnimationActive
+                          animationDuration={950}
+                          animationEasing="ease-out"
+                        />
+                      )}
+                      {(salaryChartMode === 'all' || salaryChartMode === 'earnedPaid') && (
+                        <Area
+                          type="monotone"
+                          dataKey="paid"
+                          name="Received"
+                          stroke="#10B981"
+                          strokeWidth={2.5}
+                          fill="url(#dashPaidGrad)"
+                          dot={{ r: 2.5, fill: '#10B981' }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
+                          isAnimationActive
+                          animationDuration={1050}
+                          animationEasing="ease-out"
+                        />
+                      )}
+                      {(salaryChartMode === 'all' || salaryChartMode === 'pending') && (
+                        <Area
+                          type="monotone"
+                          dataKey="pending"
+                          name="Pending"
+                          stroke="#F97316"
+                          strokeWidth={2.5}
+                          fill="url(#dashPendingGrad)"
+                          dot={{ r: 2.5, fill: '#F97316' }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
+                          isAnimationActive
+                          animationDuration={1150}
+                          animationEasing="ease-out"
+                        />
+                      )}
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
+          </ScrollAnimatedChartCard>
 
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                  Yearly Attendance Statistics ({currentYear})
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Present, Half Day &amp; Absent days per month
-                </p>
-              </div>
-              <CalendarCheck size={18} className="text-emerald-600" />
-            </div>
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={currentYearStats.yearlyOverview}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11 }} />
-                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                  <Tooltip />
-                  <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="present" name="Present" fill="#10B981" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="halfDay" name="Half Day" fill="#F59E0B" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="absent" name="Absent" fill="#EF4444" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {(replayKey) => (
+              <>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      Yearly Attendance Statistics ({currentYear})
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Present, Half Day, Absent &amp; Attendance Rate %
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-bold dark:bg-slate-800">
+                    {[
+                      { id: 'counts', label: 'Days' },
+                      { id: 'rate', label: 'Rate %' },
+                    ].map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setAttendanceChartMode(tab.id)}
+                        className={`rounded-lg px-2.5 py-1 transition ${
+                          attendanceChartMode === tab.id
+                            ? 'bg-white text-emerald-700 shadow-2xs dark:bg-slate-700 dark:text-emerald-300'
+                            : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    {attendanceChartMode === 'counts' ? (
+                      <BarChart
+                        key={`att-bar-${currentCompany.companyId}-${currentYear}-${replayKey}`}
+                        data={currentYearStats.yearlyOverview}
+                      >
+                        <defs>
+                          <linearGradient id="attPresentBar" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#10B981" />
+                            <stop offset="100%" stopColor="#059669" />
+                          </linearGradient>
+                          <linearGradient id="attHalfBar" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#FBBF24" />
+                            <stop offset="100%" stopColor="#D97706" />
+                          </linearGradient>
+                          <linearGradient id="attAbsentBar" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#F87171" />
+                            <stop offset="100%" stopColor="#DC2626" />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<DashboardChartTooltip mode="days" />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Bar
+                          dataKey="present"
+                          name="Present"
+                          fill="url(#attPresentBar)"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={900}
+                        />
+                        <Bar
+                          dataKey="halfDay"
+                          name="Half Day"
+                          fill="url(#attHalfBar)"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={1000}
+                        />
+                        <Bar
+                          dataKey="absent"
+                          name="Absent"
+                          fill="url(#attAbsentBar)"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={1100}
+                        />
+                      </BarChart>
+                    ) : (
+                      <AreaChart
+                        key={`att-rate-${currentCompany.companyId}-${currentYear}-${replayKey}`}
+                        data={currentYearStats.yearlyOverview}
+                      >
+                        <defs>
+                          <linearGradient id="attRateGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.45} />
+                            <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<DashboardChartTooltip mode="pct" />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Area
+                          type="monotone"
+                          dataKey="attendancePct"
+                          name="Attendance %"
+                          stroke="#8B5CF6"
+                          strokeWidth={2.75}
+                          fill="url(#attRateGrad)"
+                          dot={{ r: 3, fill: '#8B5CF6' }}
+                          activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
+                          isAnimationActive
+                          animationDuration={950}
+                        />
+                      </AreaChart>
+                    )}
+                  </ResponsiveContainer>
+                </div>
+              </>
+            )}
+          </ScrollAnimatedChartCard>
+        </div>
+
+        {/* Live Month Mix & Employee Earnings Visuals */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {(replayKey) => (
+              <>
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      {formatMonthLabel(currentMonthKey)} Attendance Mix
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Present, Half Day, Absent &amp; Leave distribution
+                    </p>
+                  </div>
+                  <PieChartIcon size={18} className="text-violet-600" />
+                </div>
+                {attendanceMixData.length === 0 ? (
+                  <div className="flex h-56 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs font-semibold text-slate-400 dark:border-slate-700">
+                    No attendance marked in {formatMonthLabel(currentMonthKey)} yet.
+                  </div>
+                ) : (
+                  <div className="relative flex min-h-[224px] sm:h-56 flex-col sm:flex-row items-center gap-4">
+                    <div className="relative h-48 sm:h-52 w-full sm:w-1/2">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart key={`mix-pie-${currentCompany.companyId}-${currentMonthKey}-${replayKey}`}>
+                          <Pie
+                            data={attendanceMixData}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius={52}
+                            outerRadius={78}
+                            paddingAngle={4}
+                            isAnimationActive
+                            animationDuration={900}
+                          >
+                            {attendanceMixData.map((entry) => (
+                              <Cell key={entry.name} fill={entry.color} stroke="none" />
+                            ))}
+                          </Pie>
+                          <Tooltip formatter={(val) => `${val} days`} />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                        <span className="text-xl font-extrabold text-slate-900 dark:text-white">
+                          <AnimatedCounter value={currentMonthStats.attendancePercentage} suffix="%" />
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Rate
+                        </span>
+                      </div>
+                    </div>
+                    <div className="grid w-full sm:w-1/2 grid-cols-2 gap-2">
+                      {attendanceMixData.map((item) => (
+                        <div
+                          key={item.name}
+                          className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/60"
+                        >
+                          <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: item.color }}
+                            />
+                            {item.name}
+                          </div>
+                          <div className="mt-1 text-base font-extrabold text-slate-900 dark:text-white">
+                            <AnimatedCounter value={item.value} suffix=" d" />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </ScrollAnimatedChartCard>
+
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {(replayKey) => (
+              <>
+                <div className="mb-3 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                      Employee Salary Breakdown ({formatMonthLabel(currentMonthKey)})
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Earned vs Paid &amp; Pending per active employee
+                    </p>
+                  </div>
+                  <TrendingUp size={18} className="text-blue-600" />
+                </div>
+                {(currentMonthStats.employeeCharts || []).length === 0 ? (
+                  <div className="flex h-56 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs font-semibold text-slate-400 dark:border-slate-700">
+                    Add employees to visualize per-staff salary comparison.
+                  </div>
+                ) : (
+                  <div className="h-56 w-full">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        key={`emp-sal-bar-${currentCompany.companyId}-${currentMonthKey}-${replayKey}`}
+                        data={currentMonthStats.employeeCharts.filter((e) => e.status === 'Active')}
+                        margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                      >
+                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                        <XAxis dataKey="name" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                        <YAxis tickFormatter={formatAxisCurrency} tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                        <Tooltip content={<DashboardChartTooltip mode="currency" />} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
+                        <Bar
+                          dataKey="earned"
+                          name="Earned"
+                          fill="#2563EB"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={900}
+                        />
+                        <Bar
+                          dataKey="paid"
+                          name="Paid"
+                          fill="#10B981"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={1000}
+                        />
+                        <Bar
+                          dataKey="pending"
+                          name="Pending"
+                          fill="#F97316"
+                          radius={[5, 5, 0, 0]}
+                          isAnimationActive
+                          animationDuration={1100}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                )}
+              </>
+            )}
+          </ScrollAnimatedChartCard>
         </div>
       </section>
     </div>

@@ -28,13 +28,13 @@ export function SaaSHeader({
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 transform-gpu border-b border-slate-200/80 bg-white/95 px-3.5 py-2.5 backdrop-blur-md shadow-[0_4px_20px_rgba(15,35,95,0.04)] dark:border-slate-800 dark:bg-slate-900/95 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 transform-gpu border-b border-slate-200/80 bg-white/85 px-3 py-2.5 backdrop-blur-xl shadow-[0_6px_24px_rgba(15,35,95,0.05)] dark:border-slate-800/90 dark:bg-slate-900/85 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 lg:hidden"
+            className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50/90 text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 lg:hidden"
             aria-label="Menu"
           >
             <Menu size={18} />
