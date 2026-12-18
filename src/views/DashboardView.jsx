@@ -200,6 +200,36 @@ function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
   );
 }
 
+function CardSparkWave({ path, id }) {
+  return (
+    <svg
+      viewBox="0 0 100 32"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full opacity-35"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={`wave-fill-${id}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${path} L100 32 L0 32 Z`} fill={`url(#wave-fill-${id})`} />
+      <motion.path
+        d={path}
+        fill="none"
+        stroke="rgba(255,255,255,0.85)"
+        strokeWidth="2"
+        strokeLinecap="round"
+        initial={{ pathLength: 0.15, opacity: 0.4 }}
+        whileInView={{ pathLength: 1, opacity: 0.95 }}
+        viewport={{ once: false, amount: 'some' }}
+        transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
+      />
+    </svg>
+  );
+}
+
 export function DashboardView({
   companies,
   currentCompany,
@@ -337,118 +367,128 @@ export function DashboardView({
   const monthCards = [
     {
       label: 'Total Active Employees',
+      badgeTag: 'Active Staff',
       value: currentMonthStats.totalActiveEmployees,
       icon: Users,
-      accent: 'from-blue-500 to-blue-700',
       surface:
-        'border-blue-200/80 bg-gradient-to-br from-blue-500/18 via-white/75 to-sky-400/18 hover:from-blue-500/24 hover:to-sky-400/25 dark:border-blue-500/30 dark:from-blue-600/25 dark:via-slate-900/65 dark:to-sky-600/20',
-      glow: 'bg-blue-400/40 dark:bg-blue-500/35',
-      glowTwo: 'bg-sky-300/35 dark:bg-cyan-500/25',
+        'border-blue-300/45 bg-gradient-to-br from-blue-600/90 via-blue-700/85 to-indigo-800/90 shadow-blue-600/20 dark:from-blue-600/75 dark:via-blue-800/80 dark:to-indigo-900/85',
+      glow: 'bg-cyan-300/35',
+      glowTwo: 'bg-indigo-300/25',
+      wavePath: 'M0 24 Q18 12 36 16 T70 8 T100 4',
       onClick: () => onNavigate('employees'),
     },
     {
       label: 'Current Month Salary',
+      badgeTag: 'Base Payroll',
       value: currentMonthStats.currentMonthSalary,
       isCurrency: true,
       icon: IndianRupee,
-      accent: 'from-blue-600 to-indigo-700',
       surface:
-        'border-indigo-200/80 bg-gradient-to-br from-indigo-500/18 via-white/75 to-blue-500/18 hover:from-indigo-500/24 hover:to-blue-500/25 dark:border-indigo-500/30 dark:from-indigo-600/25 dark:via-slate-900/65 dark:to-blue-600/20',
-      glow: 'bg-indigo-400/40 dark:bg-indigo-500/35',
-      glowTwo: 'bg-blue-400/30 dark:bg-blue-500/25',
+        'border-indigo-300/45 bg-gradient-to-br from-indigo-600/90 via-violet-600/85 to-purple-800/90 shadow-indigo-600/20 dark:from-indigo-600/75 dark:via-violet-800/80 dark:to-purple-900/85',
+      glow: 'bg-violet-300/35',
+      glowTwo: 'bg-blue-300/25',
+      wavePath: 'M0 22 C20 22 30 8 52 10 C74 12 84 4 100 5',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Total Present Days',
+      badgeTag: 'Attended',
       value: currentMonthStats.totalPresentDays,
       icon: UserCheck,
-      accent: 'from-emerald-500 to-emerald-600',
       surface:
-        'border-emerald-200/80 bg-gradient-to-br from-emerald-500/18 via-white/75 to-teal-400/18 hover:from-emerald-500/24 hover:to-teal-400/25 dark:border-emerald-500/30 dark:from-emerald-600/25 dark:via-slate-900/65 dark:to-teal-600/20',
-      glow: 'bg-emerald-400/40 dark:bg-emerald-500/35',
-      glowTwo: 'bg-teal-300/35 dark:bg-teal-500/25',
+        'border-emerald-300/45 bg-gradient-to-br from-emerald-500/90 via-emerald-600/85 to-teal-700/90 shadow-emerald-600/20 dark:from-emerald-600/75 dark:via-emerald-700/80 dark:to-teal-900/85',
+      glow: 'bg-lime-300/35',
+      glowTwo: 'bg-teal-200/25',
+      wavePath: 'M0 24 Q22 18 40 12 T75 8 T100 3',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Total Absent Days',
+      badgeTag: 'Missed',
       value: currentMonthStats.totalAbsentDays,
       icon: UserX,
-      accent: 'from-red-500 to-rose-600',
       surface:
-        'border-rose-200/80 bg-gradient-to-br from-rose-500/18 via-white/75 to-red-400/18 hover:from-rose-500/24 hover:to-red-400/25 dark:border-rose-500/30 dark:from-rose-600/25 dark:via-slate-900/65 dark:to-red-600/20',
-      glow: 'bg-rose-400/40 dark:bg-rose-500/35',
-      glowTwo: 'bg-red-300/30 dark:bg-red-500/25',
+        'border-rose-300/45 bg-gradient-to-br from-rose-500/90 via-red-600/85 to-rose-800/90 shadow-rose-600/20 dark:from-rose-600/75 dark:via-red-700/80 dark:to-rose-900/85',
+      glow: 'bg-pink-300/35',
+      glowTwo: 'bg-orange-300/25',
+      wavePath: 'M0 8 Q24 14 48 20 T82 18 T100 24',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Half Days',
+      badgeTag: '0.5 Day',
       value: currentMonthStats.halfDayAttendance,
       icon: Clock,
-      accent: 'from-amber-500 to-orange-500',
       surface:
-        'border-amber-200/80 bg-gradient-to-br from-amber-500/18 via-white/75 to-orange-400/18 hover:from-amber-500/24 hover:to-orange-400/25 dark:border-amber-500/30 dark:from-amber-600/25 dark:via-slate-900/65 dark:to-orange-600/20',
-      glow: 'bg-amber-400/40 dark:bg-amber-500/35',
-      glowTwo: 'bg-orange-300/35 dark:bg-orange-500/25',
+        'border-amber-300/45 bg-gradient-to-br from-amber-500/90 via-orange-500/85 to-amber-700/90 shadow-amber-500/20 dark:from-amber-600/75 dark:via-orange-700/80 dark:to-amber-900/85',
+      glow: 'bg-yellow-200/35',
+      glowTwo: 'bg-orange-300/25',
+      wavePath: 'M0 20 Q20 8 40 18 T76 12 T100 15',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Total Working Days',
+      badgeTag: 'Schedule',
       value: currentMonthStats.totalWorkingDays,
       suffix: ' d',
       icon: CalendarDays,
-      accent: 'from-slate-600 to-slate-800',
       surface:
-        'border-slate-300/80 bg-gradient-to-br from-slate-500/16 via-white/75 to-blue-400/16 hover:from-slate-500/22 hover:to-blue-400/22 dark:border-slate-500/35 dark:from-slate-700/30 dark:via-slate-900/65 dark:to-slate-600/25',
-      glow: 'bg-slate-400/35 dark:bg-slate-400/25',
-      glowTwo: 'bg-blue-300/30 dark:bg-blue-500/20',
+        'border-slate-400/40 bg-gradient-to-br from-slate-700/90 via-slate-800/85 to-blue-900/90 shadow-slate-800/20 dark:from-slate-700/80 dark:via-slate-800/85 dark:to-blue-950/90',
+      glow: 'bg-sky-300/30',
+      glowTwo: 'bg-indigo-300/20',
+      wavePath: 'M0 16 L24 16 L36 10 L58 18 L78 10 L100 10',
       onClick: () => onNavigate('companies'),
     },
     {
       label: 'Earned Salary',
+      badgeTag: 'Generated',
       value: currentMonthStats.totalSalaryEarned,
       isCurrency: true,
       icon: TrendingUp,
-      accent: 'from-blue-500 to-cyan-600',
       surface:
-        'border-cyan-200/80 bg-gradient-to-br from-cyan-500/18 via-white/75 to-blue-500/18 hover:from-cyan-500/24 hover:to-blue-500/25 dark:border-cyan-500/30 dark:from-cyan-600/25 dark:via-slate-900/65 dark:to-blue-600/20',
-      glow: 'bg-cyan-400/40 dark:bg-cyan-500/35',
-      glowTwo: 'bg-blue-400/30 dark:bg-blue-500/25',
+        'border-cyan-300/45 bg-gradient-to-br from-cyan-500/90 via-sky-600/85 to-blue-700/90 shadow-cyan-600/20 dark:from-cyan-600/75 dark:via-sky-700/80 dark:to-blue-900/85',
+      glow: 'bg-cyan-200/35',
+      glowTwo: 'bg-blue-300/25',
+      wavePath: 'M0 26 Q25 22 46 14 T80 8 T100 3',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Pending Salary',
+      badgeTag: 'Payable',
       value: currentMonthStats.pendingSalary,
       isCurrency: true,
       icon: Wallet,
-      accent: 'from-orange-500 to-red-500',
       surface:
-        'border-orange-200/80 bg-gradient-to-br from-orange-500/18 via-white/75 to-rose-400/18 hover:from-orange-500/24 hover:to-rose-400/25 dark:border-orange-500/30 dark:from-orange-600/25 dark:via-slate-900/65 dark:to-rose-600/20',
-      glow: 'bg-orange-400/40 dark:bg-orange-500/35',
-      glowTwo: 'bg-rose-400/30 dark:bg-red-500/25',
+        'border-orange-300/45 bg-gradient-to-br from-orange-500/90 via-red-500/85 to-pink-700/90 shadow-orange-600/20 dark:from-orange-600/75 dark:via-red-700/80 dark:to-pink-900/85',
+      glow: 'bg-amber-200/35',
+      glowTwo: 'bg-rose-300/25',
+      wavePath: 'M0 12 Q24 22 48 14 T80 18 T100 8',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Salary Received',
+      badgeTag: 'Paid Out',
       value: currentMonthStats.totalSalaryPaid,
       isCurrency: true,
       icon: CheckCircle2,
-      accent: 'from-emerald-600 to-teal-600',
       surface:
-        'border-teal-200/80 bg-gradient-to-br from-teal-500/18 via-white/75 to-emerald-400/18 hover:from-teal-500/24 hover:to-emerald-400/25 dark:border-teal-500/30 dark:from-teal-600/25 dark:via-slate-900/65 dark:to-emerald-600/20',
-      glow: 'bg-teal-400/40 dark:bg-teal-500/35',
-      glowTwo: 'bg-emerald-300/35 dark:bg-emerald-500/25',
+        'border-teal-300/45 bg-gradient-to-br from-teal-500/90 via-emerald-600/85 to-cyan-800/90 shadow-teal-600/20 dark:from-teal-600/75 dark:via-emerald-700/80 dark:to-cyan-900/85',
+      glow: 'bg-emerald-200/35',
+      glowTwo: 'bg-cyan-300/25',
+      wavePath: 'M0 24 Q20 14 44 16 T78 6 T100 4',
       onClick: () => onNavigate('transactions'),
     },
     {
       label: 'Remaining Salary',
+      badgeTag: 'Balance',
       value: currentMonthStats.remainingSalary,
       isCurrency: true,
       icon: IndianRupee,
-      accent: 'from-violet-500 to-purple-600',
       surface:
-        'border-violet-200/80 bg-gradient-to-br from-violet-500/18 via-white/75 to-purple-400/18 hover:from-violet-500/24 hover:to-purple-400/25 dark:border-violet-500/30 dark:from-violet-600/25 dark:via-slate-900/65 dark:to-purple-600/20',
-      glow: 'bg-violet-400/40 dark:bg-violet-500/35',
-      glowTwo: 'bg-purple-400/30 dark:bg-purple-500/25',
+        'border-purple-300/45 bg-gradient-to-br from-violet-600/90 via-purple-600/85 to-fuchsia-800/90 shadow-purple-600/20 dark:from-violet-600/75 dark:via-purple-700/80 dark:to-fuchsia-900/85',
+      glow: 'bg-fuchsia-300/35',
+      glowTwo: 'bg-indigo-300/25',
+      wavePath: 'M0 10 Q25 18 52 12 T82 20 T100 13',
       onClick: () => onNavigate('salary'),
     },
   ];
@@ -762,44 +802,56 @@ export function DashboardView({
               const Icon = card.icon;
               return (
                 <motion.button
-                  key={`${currentCompany.companyId}-${card.label}`}
+                  key={`${currentCompany.companyId}-${currentMonthKey}-${card.label}`}
                   type="button"
                   initial={{ opacity: 0, y: 18, scale: 0.96 }}
                   whileInView={{ opacity: 1, y: 0, scale: 1 }}
                   viewport={{ once: false, amount: 'some' }}
                   transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -4, scale: 1.015 }}
+                  whileHover={{ y: -4, scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-xl shadow-[0_10px_28px_rgba(15,35,95,0.07)] transition-all hover:shadow-xl ${card.surface}`}
+                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left text-white backdrop-blur-2xl shadow-lg transition-all hover:shadow-2xl ${card.surface}`}
                 >
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/25" />
+                  {/* Top Specular Glass Rim & Hover Sheen */}
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/75 to-transparent" />
+                  <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+
+                  {/* Breathing Aurora Orbs per Card */}
                   <motion.div
-                    animate={{ scale: [1, 1.18, 1], opacity: [0.6, 0.9, 0.6] }}
+                    animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.85, 0.5] }}
                     transition={{ duration: 4.5 + idx * 0.35, repeat: Infinity, ease: 'easeInOut' }}
                     className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl ${card.glow}`}
                   />
                   <div
-                    className={`pointer-events-none absolute -left-6 -bottom-6 h-20 w-20 rounded-full blur-2xl opacity-60 transition-opacity group-hover:opacity-95 ${card.glowTwo}`}
+                    className={`pointer-events-none absolute -left-6 -bottom-6 h-20 w-20 rounded-full blur-2xl opacity-55 transition-opacity group-hover:opacity-90 ${card.glowTwo}`}
                   />
+
+                  {/* Animated Card-Wise Sparkline Wave */}
+                  <CardSparkWave path={card.wavePath} id={`mc-${idx}`} />
+
                   <div className="relative z-10 flex items-start justify-between gap-2">
-                    <span className="text-[11px] sm:text-[11.5px] font-bold leading-snug text-slate-600 dark:text-slate-300">
-                      {card.label}
-                    </span>
-                    <div
-                      className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform group-hover:scale-110`}
-                    >
-                      <Icon size={14} />
+                    <div className="min-w-0">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-xs">
+                        <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                        {card.badgeTag}
+                      </span>
+                      <div className="mt-1.5 text-[11px] sm:text-xs font-bold leading-snug text-white/90">
+                        {card.label}
+                      </div>
+                    </div>
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/20 text-white backdrop-blur-md shadow-sm transition-transform group-hover:scale-110 group-hover:rotate-3">
+                      <Icon size={15} />
                     </div>
                   </div>
-                  <div className="relative z-10 mt-2.5 truncate text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+
+                  <div className="relative z-10 mt-3 truncate text-lg sm:text-xl font-extrabold tracking-tight text-white drop-shadow-xs">
                     <AnimatedCounter
                       value={card.value}
                       isCurrency={card.isCurrency}
                       suffix={card.suffix || ''}
                     />
                   </div>
-                  <div className={`relative z-10 mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
                 </motion.button>
               );
             })}
