@@ -53,24 +53,24 @@ export function CompanySwitcher({
   }, []);
 
   return (
-    <div className="relative" ref={containerRef}>
+    <div className="relative min-w-0" ref={containerRef}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2.5 rounded-2xl border border-slate-200/90 bg-white px-3 py-1.5 shadow-2xs transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-500 active:scale-[0.98]"
+        className="flex h-9 sm:h-10 max-w-[185px] sm:max-w-[250px] items-center gap-1.5 sm:gap-2 rounded-xl border border-slate-200/90 bg-white px-2 py-1 sm:px-2.5 shadow-2xs transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-500 active:scale-[0.98]"
       >
-        <CompanyLogo company={currentCompany} size={32} />
+        <CompanyLogo company={currentCompany} size={24} />
         <div className="min-w-0 text-left">
-          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-400">
+          <div className="hidden sm:block text-[9px] font-bold uppercase leading-none tracking-wider text-slate-400 dark:text-slate-400">
             Current Company
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="max-w-[110px] sm:max-w-[160px] truncate text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+          <div className="flex items-center gap-1 sm:mt-0.5">
+            <span className="max-w-[82px] sm:max-w-[132px] truncate text-xs font-extrabold leading-tight text-slate-900 dark:text-white">
               {currentCompany?.name || 'Select Company'}
             </span>
             {currentCompany && (
               <span
-                className={`rounded-full px-1.5 py-0.5 text-[9.5px] font-extrabold ${
+                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8.5px] sm:text-[9px] font-extrabold leading-none ${
                   currentCompany.status === 'Active'
                     ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
                     : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
@@ -82,8 +82,8 @@ export function CompanySwitcher({
           </div>
         </div>
         <ChevronDown
-          size={16}
-          className={`text-slate-400 transition-transform duration-200 ${
+          size={14}
+          className={`shrink-0 text-slate-400 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}
         />
@@ -96,7 +96,7 @@ export function CompanySwitcher({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 6, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="absolute left-0 mt-2 w-72 sm:w-80 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-800"
+            className="absolute left-0 mt-2 w-[min(86vw,18rem)] sm:w-72 z-50 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-2xl dark:border-slate-700 dark:bg-slate-800"
           >
             <div className="px-2.5 py-1.5 text-[10.5px] font-extrabold uppercase tracking-wider text-slate-400">
               Switch Company Workspace
