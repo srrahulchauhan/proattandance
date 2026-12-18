@@ -15,6 +15,7 @@ import {
   TrendingUp,
   UserCheck,
   UserPlus,
+  Users,
   UserX,
   Wallet,
 } from 'lucide-react';
@@ -87,18 +88,35 @@ export function DashboardView({
     [companies]
   );
 
-  const todaySummary = useMemo(() => {
-    let earnedToday = 0;
-    for (const emp of companyEmployees) {
-      const rec = quickMarkMap.get(emp.id);
-      if (!rec) continue;
-      earnedToday += calculateAttendanceRecord(rec, emp, policy).earnedAmount;
-    }
-    return {
-      marked: quickMarkMap.size,
-      earnedToday: Math.round(earnedToday),
-    };
-  }, [companyEmployees, quickMarkMap, policy]);
+  const employeePeriodRows = useMemo(() => {
+    const mMap = new Map(
+      (currentMonthStats?.employeeCharts || []).map((row) => [row.employeeId, row])
+    );
+    const yMap = new Map(
+      (currentYearStats?.employeeCharts || []).map((row) => [row.employeeId, row])
+    );
+    return companyEmployees.map((emp) => ({
+      employee: emp,
+      month: mMap.get(emp.id) || {
+        present: 0,
+        halfDay: 0,
+        absent: 0,
+        attendancePct: 0,
+        earned: 0,
+        paid: 0,
+        pending: 0,
+      },
+      year: yMap.get(emp.id) || {
+        present: 0,
+        halfDay: 0,
+        absent: 0,
+        attendancePct: 0,
+        earned: 0,
+        paid: 0,
+        pending: 0,
+      },
+    }));
+  }, [companyEmployees, currentMonthStats, currentYearStats]);
 
   if (!currentCompany) {
     return (
@@ -132,6 +150,13 @@ export function DashboardView({
   );
 
   const monthCards = [
+    {
+      label: 'Total Active Employees',
+      value: currentMonthStats.totalActiveEmployees,
+      icon: Users,
+      accent: 'from-blue-500 to-blue-700',
+      onClick: () => onNavigate('employees'),
+    },
     {
       label: 'Current Month Salary',
       value: currentMonthStats.currentMonthSalary,
@@ -338,17 +363,6 @@ export function DashboardView({
                       Duration: <strong>{duration.formatted}</strong>
                     </span>
                   </div>
-
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-bold">
-                    <span className="rounded-xl bg-white/15 px-2.5 py-1">
-                      Today ({formatDisplayDate(todayDate)}): {todaySummary.marked}/
-                      {currentMonthStats.totalActiveEmployees} Marked •{' '}
-                      <AnimatedCounter value={todaySummary.earnedToday} isCurrency />
-                    </span>
-                    <span className="rounded-xl bg-emerald-400/20 px-2.5 py-1 text-emerald-100">
-                      {formatMonthLabel(currentMonthKey)} • {currentYear}
-                    </span>
-                  </div>
                 </div>
               </div>
 
@@ -406,7 +420,7 @@ export function DashboardView({
 
         {isTransitioning ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
-            {Array.from({ length: 9 }).map((_, idx) => (
+            {Array.from({ length: 10 }).map((_, idx) => (
               <div
                 key={idx}
                 className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
@@ -498,6 +512,119 @@ export function DashboardView({
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Active Company Employees: Current Month & Current Year Live Data */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+              <Users size={16} />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                {currentCompany.name} — Active Employees Data
+              </h3>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Current Month ({formatMonthLabel(currentMonthKey)}) &amp; Current Year ({currentYear}) live attendance &amp; salary
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <Users size={13} />
+            {employeePeriodRows.length} Active Staff
+          </span>
+        </div>
+
+        {employeePeriodRows.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400">
+            No active employees found in {currentCompany.name}.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+            {employeePeriodRows.map(({ employee: emp, month, year }, idx) => (
+              <motion.div
+                key={`${currentCompany.companyId}-emp-${emp.id}`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.2, delay: idx * 0.025 }}
+                onClick={() => onNavigate('profile', emp.id)}
+                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/60 p-4 transition hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/50 dark:hover:bg-slate-800"
+              >
+                <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-slate-700">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Avatar employee={emp} size={42} online />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                        {emp.name}
+                      </div>
+                      <div className="truncate text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
+                        {emp.id} • {emp.designation || 'Staff'} • {formatCurrency(emp.dailyRate)}/day
+                      </div>
+                    </div>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                    View Profile →
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                      <span>{formatMonthLabel(currentMonthKey)}</span>
+                      <span>{month.attendancePct}%</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                      <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        P: {month.present}
+                      </div>
+                      <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                        H: {month.halfDay}
+                      </div>
+                      <div className="rounded-lg bg-red-50 py-1 font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                        A: {month.absent}
+                      </div>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11.5px] font-semibold">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Earned: <strong className="text-slate-900 dark:text-white">{formatCurrency(month.earned)}</strong>
+                      </span>
+                      <span className="text-orange-600 dark:text-orange-400">
+                        Pend: <strong>{formatCurrency(month.pending)}</strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-indigo-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900/70">
+                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
+                      <span>Year {currentYear}</span>
+                      <span>{year.attendancePct}%</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+                      <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                        P: {year.present}
+                      </div>
+                      <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
+                        H: {year.halfDay}
+                      </div>
+                      <div className="rounded-lg bg-red-50 py-1 font-bold text-red-700 dark:bg-red-950/50 dark:text-red-300">
+                        A: {year.absent}
+                      </div>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between text-[11.5px] font-semibold">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Earned: <strong className="text-slate-900 dark:text-white">{formatCurrency(year.earned)}</strong>
+                      </span>
+                      <span className="text-emerald-600 dark:text-emerald-400">
+                        Paid: <strong>{formatCurrency(year.paid)}</strong>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Live Quick Mark Attendance Section */}
