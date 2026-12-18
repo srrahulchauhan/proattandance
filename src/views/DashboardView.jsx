@@ -310,7 +310,10 @@ export function DashboardView({
       value: currentMonthStats.totalActiveEmployees,
       icon: Users,
       accent: 'from-blue-500 to-blue-700',
-      glow: 'bg-blue-400/20',
+      surface:
+        'border-blue-200/80 bg-gradient-to-br from-blue-500/18 via-white/75 to-sky-400/18 hover:from-blue-500/24 hover:to-sky-400/25 dark:border-blue-500/30 dark:from-blue-600/25 dark:via-slate-900/65 dark:to-sky-600/20',
+      glow: 'bg-blue-400/40 dark:bg-blue-500/35',
+      glowTwo: 'bg-sky-300/35 dark:bg-cyan-500/25',
       onClick: () => onNavigate('employees'),
     },
     {
@@ -319,7 +322,10 @@ export function DashboardView({
       isCurrency: true,
       icon: IndianRupee,
       accent: 'from-blue-600 to-indigo-700',
-      glow: 'bg-indigo-400/20',
+      surface:
+        'border-indigo-200/80 bg-gradient-to-br from-indigo-500/18 via-white/75 to-blue-500/18 hover:from-indigo-500/24 hover:to-blue-500/25 dark:border-indigo-500/30 dark:from-indigo-600/25 dark:via-slate-900/65 dark:to-blue-600/20',
+      glow: 'bg-indigo-400/40 dark:bg-indigo-500/35',
+      glowTwo: 'bg-blue-400/30 dark:bg-blue-500/25',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -327,7 +333,10 @@ export function DashboardView({
       value: currentMonthStats.totalPresentDays,
       icon: UserCheck,
       accent: 'from-emerald-500 to-emerald-600',
-      glow: 'bg-emerald-400/20',
+      surface:
+        'border-emerald-200/80 bg-gradient-to-br from-emerald-500/18 via-white/75 to-teal-400/18 hover:from-emerald-500/24 hover:to-teal-400/25 dark:border-emerald-500/30 dark:from-emerald-600/25 dark:via-slate-900/65 dark:to-teal-600/20',
+      glow: 'bg-emerald-400/40 dark:bg-emerald-500/35',
+      glowTwo: 'bg-teal-300/35 dark:bg-teal-500/25',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -335,7 +344,10 @@ export function DashboardView({
       value: currentMonthStats.totalAbsentDays,
       icon: UserX,
       accent: 'from-red-500 to-rose-600',
-      glow: 'bg-rose-400/20',
+      surface:
+        'border-rose-200/80 bg-gradient-to-br from-rose-500/18 via-white/75 to-red-400/18 hover:from-rose-500/24 hover:to-red-400/25 dark:border-rose-500/30 dark:from-rose-600/25 dark:via-slate-900/65 dark:to-red-600/20',
+      glow: 'bg-rose-400/40 dark:bg-rose-500/35',
+      glowTwo: 'bg-red-300/30 dark:bg-red-500/25',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -343,7 +355,10 @@ export function DashboardView({
       value: currentMonthStats.halfDayAttendance,
       icon: Clock,
       accent: 'from-amber-500 to-orange-500',
-      glow: 'bg-amber-400/20',
+      surface:
+        'border-amber-200/80 bg-gradient-to-br from-amber-500/18 via-white/75 to-orange-400/18 hover:from-amber-500/24 hover:to-orange-400/25 dark:border-amber-500/30 dark:from-amber-600/25 dark:via-slate-900/65 dark:to-orange-600/20',
+      glow: 'bg-amber-400/40 dark:bg-amber-500/35',
+      glowTwo: 'bg-orange-300/35 dark:bg-orange-500/25',
       onClick: () => onNavigate('attendance'),
     },
     {
@@ -352,7 +367,10 @@ export function DashboardView({
       suffix: ' d',
       icon: CalendarDays,
       accent: 'from-slate-600 to-slate-800',
-      glow: 'bg-slate-400/20',
+      surface:
+        'border-slate-300/80 bg-gradient-to-br from-slate-500/16 via-white/75 to-blue-400/16 hover:from-slate-500/22 hover:to-blue-400/22 dark:border-slate-500/35 dark:from-slate-700/30 dark:via-slate-900/65 dark:to-slate-600/25',
+      glow: 'bg-slate-400/35 dark:bg-slate-400/25',
+      glowTwo: 'bg-blue-300/30 dark:bg-blue-500/20',
       onClick: () => onNavigate('companies'),
     },
     {
@@ -361,7 +379,10 @@ export function DashboardView({
       isCurrency: true,
       icon: TrendingUp,
       accent: 'from-blue-500 to-cyan-600',
-      glow: 'bg-cyan-400/20',
+      surface:
+        'border-cyan-200/80 bg-gradient-to-br from-cyan-500/18 via-white/75 to-blue-500/18 hover:from-cyan-500/24 hover:to-blue-500/25 dark:border-cyan-500/30 dark:from-cyan-600/25 dark:via-slate-900/65 dark:to-blue-600/20',
+      glow: 'bg-cyan-400/40 dark:bg-cyan-500/35',
+      glowTwo: 'bg-blue-400/30 dark:bg-blue-500/25',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -370,7 +391,10 @@ export function DashboardView({
       isCurrency: true,
       icon: Wallet,
       accent: 'from-orange-500 to-red-500',
-      glow: 'bg-orange-400/20',
+      surface:
+        'border-orange-200/80 bg-gradient-to-br from-orange-500/18 via-white/75 to-rose-400/18 hover:from-orange-500/24 hover:to-rose-400/25 dark:border-orange-500/30 dark:from-orange-600/25 dark:via-slate-900/65 dark:to-rose-600/20',
+      glow: 'bg-orange-400/40 dark:bg-orange-500/35',
+      glowTwo: 'bg-rose-400/30 dark:bg-red-500/25',
       onClick: () => onNavigate('salary'),
     },
     {
@@ -379,7 +403,10 @@ export function DashboardView({
       isCurrency: true,
       icon: CheckCircle2,
       accent: 'from-emerald-600 to-teal-600',
-      glow: 'bg-teal-400/20',
+      surface:
+        'border-teal-200/80 bg-gradient-to-br from-teal-500/18 via-white/75 to-emerald-400/18 hover:from-teal-500/24 hover:to-emerald-400/25 dark:border-teal-500/30 dark:from-teal-600/25 dark:via-slate-900/65 dark:to-emerald-600/20',
+      glow: 'bg-teal-400/40 dark:bg-teal-500/35',
+      glowTwo: 'bg-emerald-300/35 dark:bg-emerald-500/25',
       onClick: () => onNavigate('transactions'),
     },
     {
@@ -388,7 +415,10 @@ export function DashboardView({
       isCurrency: true,
       icon: IndianRupee,
       accent: 'from-violet-500 to-purple-600',
-      glow: 'bg-violet-400/20',
+      surface:
+        'border-violet-200/80 bg-gradient-to-br from-violet-500/18 via-white/75 to-purple-400/18 hover:from-violet-500/24 hover:to-purple-400/25 dark:border-violet-500/30 dark:from-violet-600/25 dark:via-slate-900/65 dark:to-purple-600/20',
+      glow: 'bg-violet-400/40 dark:bg-violet-500/35',
+      glowTwo: 'bg-purple-400/30 dark:bg-purple-500/25',
       onClick: () => onNavigate('salary'),
     },
   ];
@@ -580,9 +610,17 @@ export function DashboardView({
                   whileHover={{ y: -4, scale: 1.015 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-3.5 sm:p-4 text-left backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.06)] transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-lg dark:border-slate-700/60 dark:bg-slate-900/50 dark:hover:border-blue-500/40 dark:hover:bg-slate-900/70"
+                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-xl shadow-[0_10px_28px_rgba(15,35,95,0.07)] transition-all hover:shadow-xl ${card.surface}`}
                 >
-                  <div className={`pointer-events-none absolute -right-5 -top-5 h-20 w-20 rounded-full blur-2xl transition-opacity opacity-70 group-hover:opacity-100 ${card.glow}`} />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/90 to-transparent dark:via-white/25" />
+                  <motion.div
+                    animate={{ scale: [1, 1.18, 1], opacity: [0.6, 0.9, 0.6] }}
+                    transition={{ duration: 4.5 + idx * 0.35, repeat: Infinity, ease: 'easeInOut' }}
+                    className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl ${card.glow}`}
+                  />
+                  <div
+                    className={`pointer-events-none absolute -left-6 -bottom-6 h-20 w-20 rounded-full blur-2xl opacity-60 transition-opacity group-hover:opacity-95 ${card.glowTwo}`}
+                  />
                   <div className="relative z-10 flex items-start justify-between gap-2">
                     <span className="text-[11px] sm:text-[11.5px] font-bold leading-snug text-slate-600 dark:text-slate-300">
                       {card.label}
