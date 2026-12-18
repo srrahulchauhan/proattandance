@@ -200,29 +200,29 @@ function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
   );
 }
 
-function CardSparkWave({ path, id }) {
+function CardSparkWave({ path, id, color = '#2563EB' }) {
   return (
     <svg
       viewBox="0 0 100 32"
       preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-10 w-full opacity-35"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-11 w-full opacity-50 dark:opacity-45"
       aria-hidden="true"
     >
       <defs>
         <linearGradient id={`wave-fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
         </linearGradient>
       </defs>
       <path d={`${path} L100 32 L0 32 Z`} fill={`url(#wave-fill-${id})`} />
       <motion.path
         d={path}
         fill="none"
-        stroke="rgba(255,255,255,0.85)"
+        stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
-        initial={{ pathLength: 0.15, opacity: 0.4 }}
-        whileInView={{ pathLength: 1, opacity: 0.95 }}
+        initial={{ pathLength: 0.15, opacity: 0.45 }}
+        whileInView={{ pathLength: 1, opacity: 0.9 }}
         viewport={{ once: false, amount: 'some' }}
         transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
       />
@@ -370,10 +370,14 @@ export function DashboardView({
       badgeTag: 'Active Staff',
       value: currentMonthStats.totalActiveEmployees,
       icon: Users,
+      accent: 'from-blue-500 to-indigo-600',
+      tagCls: 'bg-blue-500/15 text-blue-700 border-blue-300/60 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30',
+      dotCls: 'bg-blue-600 dark:bg-blue-300',
       surface:
-        'border-blue-300/45 bg-gradient-to-br from-blue-600/90 via-blue-700/85 to-indigo-800/90 shadow-blue-600/20 dark:from-blue-600/75 dark:via-blue-800/80 dark:to-indigo-900/85',
-      glow: 'bg-cyan-300/35',
-      glowTwo: 'bg-indigo-300/25',
+        'border-blue-200/75 bg-gradient-to-br from-blue-500/20 via-white/38 to-indigo-500/20 hover:from-blue-500/28 hover:to-indigo-500/28 dark:border-blue-400/30 dark:from-blue-500/25 dark:via-slate-900/42 dark:to-indigo-500/25',
+      glow: 'bg-blue-400/45 dark:bg-blue-500/40',
+      glowTwo: 'bg-cyan-300/40 dark:bg-cyan-500/30',
+      waveColor: '#2563EB',
       wavePath: 'M0 24 Q18 12 36 16 T70 8 T100 4',
       onClick: () => onNavigate('employees'),
     },
@@ -383,10 +387,14 @@ export function DashboardView({
       value: currentMonthStats.currentMonthSalary,
       isCurrency: true,
       icon: IndianRupee,
+      accent: 'from-indigo-500 to-violet-600',
+      tagCls: 'bg-indigo-500/15 text-indigo-700 border-indigo-300/60 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-400/30',
+      dotCls: 'bg-indigo-600 dark:bg-indigo-300',
       surface:
-        'border-indigo-300/45 bg-gradient-to-br from-indigo-600/90 via-violet-600/85 to-purple-800/90 shadow-indigo-600/20 dark:from-indigo-600/75 dark:via-violet-800/80 dark:to-purple-900/85',
-      glow: 'bg-violet-300/35',
-      glowTwo: 'bg-blue-300/25',
+        'border-indigo-200/75 bg-gradient-to-br from-indigo-500/20 via-white/38 to-violet-500/20 hover:from-indigo-500/28 hover:to-violet-500/28 dark:border-indigo-400/30 dark:from-indigo-500/25 dark:via-slate-900/42 dark:to-violet-500/25',
+      glow: 'bg-indigo-400/45 dark:bg-indigo-500/40',
+      glowTwo: 'bg-violet-300/40 dark:bg-violet-500/30',
+      waveColor: '#4F46E5',
       wavePath: 'M0 22 C20 22 30 8 52 10 C74 12 84 4 100 5',
       onClick: () => onNavigate('salary'),
     },
@@ -395,10 +403,14 @@ export function DashboardView({
       badgeTag: 'Attended',
       value: currentMonthStats.totalPresentDays,
       icon: UserCheck,
+      accent: 'from-emerald-500 to-teal-600',
+      tagCls: 'bg-emerald-500/15 text-emerald-700 border-emerald-300/60 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-400/30',
+      dotCls: 'bg-emerald-600 dark:bg-emerald-300',
       surface:
-        'border-emerald-300/45 bg-gradient-to-br from-emerald-500/90 via-emerald-600/85 to-teal-700/90 shadow-emerald-600/20 dark:from-emerald-600/75 dark:via-emerald-700/80 dark:to-teal-900/85',
-      glow: 'bg-lime-300/35',
-      glowTwo: 'bg-teal-200/25',
+        'border-emerald-200/75 bg-gradient-to-br from-emerald-500/20 via-white/38 to-teal-500/20 hover:from-emerald-500/28 hover:to-teal-500/28 dark:border-emerald-400/30 dark:from-emerald-500/25 dark:via-slate-900/42 dark:to-teal-500/25',
+      glow: 'bg-emerald-400/45 dark:bg-emerald-500/40',
+      glowTwo: 'bg-teal-300/40 dark:bg-teal-500/30',
+      waveColor: '#059669',
       wavePath: 'M0 24 Q22 18 40 12 T75 8 T100 3',
       onClick: () => onNavigate('attendance'),
     },
@@ -407,10 +419,14 @@ export function DashboardView({
       badgeTag: 'Missed',
       value: currentMonthStats.totalAbsentDays,
       icon: UserX,
+      accent: 'from-rose-500 to-red-600',
+      tagCls: 'bg-rose-500/15 text-rose-700 border-rose-300/60 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-400/30',
+      dotCls: 'bg-rose-600 dark:bg-rose-300',
       surface:
-        'border-rose-300/45 bg-gradient-to-br from-rose-500/90 via-red-600/85 to-rose-800/90 shadow-rose-600/20 dark:from-rose-600/75 dark:via-red-700/80 dark:to-rose-900/85',
-      glow: 'bg-pink-300/35',
-      glowTwo: 'bg-orange-300/25',
+        'border-rose-200/75 bg-gradient-to-br from-rose-500/20 via-white/38 to-red-500/20 hover:from-rose-500/28 hover:to-red-500/28 dark:border-rose-400/30 dark:from-rose-500/25 dark:via-slate-900/42 dark:to-red-500/25',
+      glow: 'bg-rose-400/45 dark:bg-rose-500/40',
+      glowTwo: 'bg-pink-300/40 dark:bg-pink-500/30',
+      waveColor: '#E11D48',
       wavePath: 'M0 8 Q24 14 48 20 T82 18 T100 24',
       onClick: () => onNavigate('attendance'),
     },
@@ -419,10 +435,14 @@ export function DashboardView({
       badgeTag: '0.5 Day',
       value: currentMonthStats.halfDayAttendance,
       icon: Clock,
+      accent: 'from-amber-500 to-orange-600',
+      tagCls: 'bg-amber-500/15 text-amber-800 border-amber-300/60 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-400/30',
+      dotCls: 'bg-amber-600 dark:bg-amber-300',
       surface:
-        'border-amber-300/45 bg-gradient-to-br from-amber-500/90 via-orange-500/85 to-amber-700/90 shadow-amber-500/20 dark:from-amber-600/75 dark:via-orange-700/80 dark:to-amber-900/85',
-      glow: 'bg-yellow-200/35',
-      glowTwo: 'bg-orange-300/25',
+        'border-amber-200/75 bg-gradient-to-br from-amber-500/20 via-white/38 to-orange-500/20 hover:from-amber-500/28 hover:to-orange-500/28 dark:border-amber-400/30 dark:from-amber-500/25 dark:via-slate-900/42 dark:to-orange-500/25',
+      glow: 'bg-amber-400/45 dark:bg-amber-500/40',
+      glowTwo: 'bg-orange-300/40 dark:bg-orange-500/30',
+      waveColor: '#D97706',
       wavePath: 'M0 20 Q20 8 40 18 T76 12 T100 15',
       onClick: () => onNavigate('attendance'),
     },
@@ -432,10 +452,14 @@ export function DashboardView({
       value: currentMonthStats.totalWorkingDays,
       suffix: ' d',
       icon: CalendarDays,
+      accent: 'from-slate-600 to-slate-800',
+      tagCls: 'bg-slate-500/15 text-slate-700 border-slate-300/60 dark:bg-slate-500/20 dark:text-slate-200 dark:border-slate-400/30',
+      dotCls: 'bg-slate-600 dark:bg-slate-300',
       surface:
-        'border-slate-400/40 bg-gradient-to-br from-slate-700/90 via-slate-800/85 to-blue-900/90 shadow-slate-800/20 dark:from-slate-700/80 dark:via-slate-800/85 dark:to-blue-950/90',
-      glow: 'bg-sky-300/30',
-      glowTwo: 'bg-indigo-300/20',
+        'border-slate-300/75 bg-gradient-to-br from-slate-500/18 via-white/38 to-blue-500/18 hover:from-slate-500/25 hover:to-blue-500/25 dark:border-slate-500/35 dark:from-slate-600/25 dark:via-slate-900/42 dark:to-blue-700/20',
+      glow: 'bg-slate-400/40 dark:bg-slate-400/30',
+      glowTwo: 'bg-blue-300/35 dark:bg-blue-500/25',
+      waveColor: '#475569',
       wavePath: 'M0 16 L24 16 L36 10 L58 18 L78 10 L100 10',
       onClick: () => onNavigate('companies'),
     },
@@ -445,10 +469,14 @@ export function DashboardView({
       value: currentMonthStats.totalSalaryEarned,
       isCurrency: true,
       icon: TrendingUp,
+      accent: 'from-cyan-500 to-blue-600',
+      tagCls: 'bg-cyan-500/15 text-cyan-800 border-cyan-300/60 dark:bg-cyan-500/20 dark:text-cyan-200 dark:border-cyan-400/30',
+      dotCls: 'bg-cyan-600 dark:bg-cyan-300',
       surface:
-        'border-cyan-300/45 bg-gradient-to-br from-cyan-500/90 via-sky-600/85 to-blue-700/90 shadow-cyan-600/20 dark:from-cyan-600/75 dark:via-sky-700/80 dark:to-blue-900/85',
-      glow: 'bg-cyan-200/35',
-      glowTwo: 'bg-blue-300/25',
+        'border-cyan-200/75 bg-gradient-to-br from-cyan-500/20 via-white/38 to-blue-500/20 hover:from-cyan-500/28 hover:to-blue-500/28 dark:border-cyan-400/30 dark:from-cyan-500/25 dark:via-slate-900/42 dark:to-blue-500/25',
+      glow: 'bg-cyan-400/45 dark:bg-cyan-500/40',
+      glowTwo: 'bg-blue-400/35 dark:bg-blue-500/30',
+      waveColor: '#0284C7',
       wavePath: 'M0 26 Q25 22 46 14 T80 8 T100 3',
       onClick: () => onNavigate('salary'),
     },
@@ -458,10 +486,14 @@ export function DashboardView({
       value: currentMonthStats.pendingSalary,
       isCurrency: true,
       icon: Wallet,
+      accent: 'from-orange-500 to-rose-600',
+      tagCls: 'bg-orange-500/15 text-orange-800 border-orange-300/60 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-400/30',
+      dotCls: 'bg-orange-600 dark:bg-orange-300',
       surface:
-        'border-orange-300/45 bg-gradient-to-br from-orange-500/90 via-red-500/85 to-pink-700/90 shadow-orange-600/20 dark:from-orange-600/75 dark:via-red-700/80 dark:to-pink-900/85',
-      glow: 'bg-amber-200/35',
-      glowTwo: 'bg-rose-300/25',
+        'border-orange-200/75 bg-gradient-to-br from-orange-500/20 via-white/38 to-rose-500/20 hover:from-orange-500/28 hover:to-rose-500/28 dark:border-orange-400/30 dark:from-orange-500/25 dark:via-slate-900/42 dark:to-rose-500/25',
+      glow: 'bg-orange-400/45 dark:bg-orange-500/40',
+      glowTwo: 'bg-rose-400/35 dark:bg-rose-500/30',
+      waveColor: '#EA580C',
       wavePath: 'M0 12 Q24 22 48 14 T80 18 T100 8',
       onClick: () => onNavigate('salary'),
     },
@@ -471,10 +503,14 @@ export function DashboardView({
       value: currentMonthStats.totalSalaryPaid,
       isCurrency: true,
       icon: CheckCircle2,
+      accent: 'from-teal-500 to-emerald-600',
+      tagCls: 'bg-teal-500/15 text-teal-800 border-teal-300/60 dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/30',
+      dotCls: 'bg-teal-600 dark:bg-teal-300',
       surface:
-        'border-teal-300/45 bg-gradient-to-br from-teal-500/90 via-emerald-600/85 to-cyan-800/90 shadow-teal-600/20 dark:from-teal-600/75 dark:via-emerald-700/80 dark:to-cyan-900/85',
-      glow: 'bg-emerald-200/35',
-      glowTwo: 'bg-cyan-300/25',
+        'border-teal-200/75 bg-gradient-to-br from-teal-500/20 via-white/38 to-emerald-500/20 hover:from-teal-500/28 hover:to-emerald-500/28 dark:border-teal-400/30 dark:from-teal-500/25 dark:via-slate-900/42 dark:to-emerald-500/25',
+      glow: 'bg-teal-400/45 dark:bg-teal-500/40',
+      glowTwo: 'bg-emerald-300/40 dark:bg-emerald-500/30',
+      waveColor: '#0D9488',
       wavePath: 'M0 24 Q20 14 44 16 T78 6 T100 4',
       onClick: () => onNavigate('transactions'),
     },
@@ -484,10 +520,14 @@ export function DashboardView({
       value: currentMonthStats.remainingSalary,
       isCurrency: true,
       icon: IndianRupee,
+      accent: 'from-violet-500 to-fuchsia-600',
+      tagCls: 'bg-violet-500/15 text-violet-800 border-violet-300/60 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-400/30',
+      dotCls: 'bg-violet-600 dark:bg-violet-300',
       surface:
-        'border-purple-300/45 bg-gradient-to-br from-violet-600/90 via-purple-600/85 to-fuchsia-800/90 shadow-purple-600/20 dark:from-violet-600/75 dark:via-purple-700/80 dark:to-fuchsia-900/85',
-      glow: 'bg-fuchsia-300/35',
-      glowTwo: 'bg-indigo-300/25',
+        'border-violet-200/75 bg-gradient-to-br from-violet-500/20 via-white/38 to-fuchsia-500/20 hover:from-violet-500/28 hover:to-fuchsia-500/28 dark:border-violet-400/30 dark:from-violet-500/25 dark:via-slate-900/42 dark:to-fuchsia-500/25',
+      glow: 'bg-violet-400/45 dark:bg-violet-500/40',
+      glowTwo: 'bg-fuchsia-400/35 dark:bg-fuchsia-500/30',
+      waveColor: '#7C3AED',
       wavePath: 'M0 10 Q25 18 52 12 T82 20 T100 13',
       onClick: () => onNavigate('salary'),
     },
@@ -549,19 +589,21 @@ export function DashboardView({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
             transition={{ duration: 0.22 }}
-            className="relative overflow-hidden rounded-3xl border border-white/45 bg-gradient-to-br from-blue-600/80 via-indigo-600/75 to-violet-700/80 p-4 sm:p-6 text-white backdrop-blur-2xl shadow-[0_20px_50px_rgba(37,99,235,0.22)] dark:border-blue-400/25 dark:from-blue-600/45 dark:via-indigo-700/45 dark:to-purple-800/45"
+            className="relative z-20 overflow-visible rounded-3xl border border-white/45 bg-gradient-to-br from-blue-600/80 via-indigo-600/75 to-violet-700/80 p-4 sm:p-6 text-white backdrop-blur-2xl shadow-[0_20px_50px_rgba(37,99,235,0.22)] dark:border-blue-400/25 dark:from-blue-600/45 dark:via-indigo-700/45 dark:to-purple-800/45"
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-            <motion.div
-              animate={{ x: [0, 26, -12, 0], y: [0, -16, 12, 0], scale: [1, 1.15, 0.94, 1] }}
-              transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-cyan-300/25 blur-2xl"
-            />
-            <motion.div
-              animate={{ x: [0, -20, 14, 0], y: [0, 14, -10, 0], scale: [1, 0.92, 1.12, 1] }}
-              transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-              className="pointer-events-none absolute -left-10 -bottom-16 h-48 w-48 rounded-full bg-emerald-300/20 blur-2xl"
-            />
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+              <motion.div
+                animate={{ x: [0, 26, -12, 0], y: [0, -16, 12, 0], scale: [1, 1.15, 0.94, 1] }}
+                transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-cyan-300/25 blur-2xl"
+              />
+              <motion.div
+                animate={{ x: [0, -20, 14, 0], y: [0, 14, -10, 0], scale: [1, 0.92, 1.12, 1] }}
+                transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
+                className="pointer-events-none absolute -left-10 -bottom-16 h-48 w-48 rounded-full bg-emerald-300/20 blur-2xl"
+              />
+            </div>
 
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
@@ -601,14 +643,148 @@ export function DashboardView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap lg:flex-nowrap items-stretch sm:items-center justify-between lg:justify-end gap-2.5 w-full lg:w-auto">
+                {/* Interactive Month Switcher Inside Hero Card */}
+                <div className="relative flex flex-wrap items-center justify-between sm:justify-start gap-1.5" ref={monthPickerRef}>
+                  <div className="inline-flex w-full sm:w-auto items-center justify-between rounded-2xl sm:rounded-full border border-white/25 bg-white/15 p-1 backdrop-blur-md shadow-inner">
+                    <button
+                      type="button"
+                      onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, -1))}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      title="Previous Month"
+                      aria-label="Previous Month"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setMonthPickerOpen((o) => !o)}
+                      className="inline-flex flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl sm:rounded-full bg-white/15 px-3 py-1.5 text-xs font-extrabold text-white transition hover:bg-white/25 active:scale-95"
+                      title="Click to select any previous or upcoming month"
+                    >
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          isHistoricalMonth ? 'bg-amber-300' : 'bg-emerald-300 animate-pulse'
+                        }`}
+                      />
+                      <span className="whitespace-nowrap">{formatMonthLabel(currentMonthKey)}</span>
+                      <ChevronDown
+                        size={13}
+                        className={`transition-transform duration-200 ${
+                          monthPickerOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, 1))}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      title="Next Month"
+                      aria-label="Next Month"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
+                  </div>
+
+                  {isHistoricalMonth && (
+                    <button
+                      type="button"
+                      onClick={() => onChangeDashboardMonth?.(actualCurrentMonthKey)}
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/25 px-2.5 py-1 text-[11px] font-extrabold text-white backdrop-blur-md transition hover:bg-emerald-400/40 active:scale-95"
+                      title="Jump back to Current Month"
+                    >
+                      <RotateCcw size={11} />
+                      <span>Current</span>
+                    </button>
+                  )}
+
+                  <AnimatePresence>
+                    {monthPickerOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                        transition={{ duration: 0.16 }}
+                        className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-[min(90vw,18.5rem)] z-50 rounded-2xl border border-white/80 bg-white/95 p-3 text-slate-900 backdrop-blur-2xl shadow-2xl dark:border-slate-700 dark:bg-slate-900/95 dark:text-white"
+                      >
+                        <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
+                          <button
+                            type="button"
+                            onClick={() => setPickerYear((y) => y - 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
+                            aria-label="Previous Year"
+                          >
+                            <ChevronLeft size={14} />
+                          </button>
+                          <span className="text-xs font-extrabold text-slate-900 dark:text-white">
+                            {pickerYear}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPickerYear((y) => y + 1)}
+                            className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
+                            aria-label="Next Year"
+                          >
+                            <ChevronRight size={14} />
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {SHORT_MONTH_NAMES.map((mName, idx) => {
+                            const mNum = String(idx + 1).padStart(2, '0');
+                            const targetKey = `${pickerYear}-${mNum}`;
+                            const isSelected = targetKey === currentMonthKey;
+                            const isCurrentReal = targetKey === actualCurrentMonthKey;
+                            return (
+                              <button
+                                key={targetKey}
+                                type="button"
+                                onClick={() => {
+                                  onChangeDashboardMonth?.(targetKey);
+                                  setMonthPickerOpen(false);
+                                }}
+                                className={`relative rounded-xl py-2 text-xs font-bold transition active:scale-95 ${
+                                  isSelected
+                                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
+                                    : 'bg-slate-100/80 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-950/60'
+                                }`}
+                              >
+                                {mName}
+                                {isCurrentReal && !isSelected && (
+                                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {isHistoricalMonth && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onChangeDashboardMonth?.(actualCurrentMonthKey);
+                              setMonthPickerOpen(false);
+                            }}
+                            className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          >
+                            <RotateCcw size={12} />
+                            Reset to {formatMonthLabel(actualCurrentMonthKey)}
+                          </button>
+                        )}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
                 {!isCompanyInactive ? (
                   <button
                     type="button"
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-white/60 bg-white/90 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 backdrop-blur-md shadow-lg shadow-blue-950/20 hover:bg-white active:scale-95 transition"
+                    className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-2xl sm:rounded-full border border-white/60 bg-white/90 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-blue-700 backdrop-blur-md shadow-lg shadow-blue-950/20 hover:bg-white active:scale-95 transition"
                   >
                     <Fingerprint size={16} />
                     <span>Mark Attendance</span>
@@ -620,7 +796,7 @@ export function DashboardView({
                       activeCompanies[0] &&
                       onSelectCompany?.(activeCompanies[0].companyId)
                     }
-                    className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
+                    className="inline-flex w-full sm:w-auto shrink-0 items-center justify-center gap-2 rounded-2xl sm:rounded-full bg-amber-400 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
                   >
                     <AlertTriangle size={15} />
                     <span>
@@ -636,152 +812,27 @@ export function DashboardView({
         </AnimatePresence>
       </div>
 
-      {/* 2. Current Month Dashboard (with Interactive Month History Picker) */}
+      {/* 2. Current Month Dashboard */}
       <section className="space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
               <Calendar size={16} />
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
-                {isHistoricalMonth ? 'Monthly History Dashboard' : 'Current Month Dashboard'}
-              </h2>
-            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              {isHistoricalMonth
+                ? `Monthly History Dashboard (${formatMonthLabel(currentMonthKey)})`
+                : 'Current Month Dashboard'}
+            </h2>
           </div>
-
-          <div className="relative flex flex-wrap items-center gap-1.5" ref={monthPickerRef}>
-            {isHistoricalMonth && (
-              <button
-                type="button"
-                onClick={() => onChangeDashboardMonth?.(actualCurrentMonthKey)}
-                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/90 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 shadow-2xs transition hover:bg-emerald-100 active:scale-95 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                title="Jump back to Current Month"
-              >
-                <RotateCcw size={11} />
-                <span>Current</span>
-              </button>
-            )}
-
-            <div className="inline-flex items-center rounded-full border border-blue-200/80 bg-white/75 p-0.5 backdrop-blur-md shadow-xs dark:border-blue-800/70 dark:bg-slate-900/70">
-              <button
-                type="button"
-                onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, -1))}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-100/80 active:scale-90 dark:text-blue-300 dark:hover:bg-blue-900/50"
-                title="Previous Month"
-                aria-label="Previous Month"
-              >
-                <ChevronLeft size={15} />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setMonthPickerOpen((o) => !o)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-blue-50/90 px-3 py-1 text-xs font-extrabold text-blue-700 transition hover:bg-blue-100/90 active:scale-95 dark:bg-blue-950/70 dark:text-blue-300"
-                title="Click to select any previous or upcoming month"
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    isHistoricalMonth ? 'bg-amber-500' : 'bg-blue-600 animate-pulse'
-                  }`}
-                />
-                <span>{formatMonthLabel(currentMonthKey)}</span>
-                <ChevronDown
-                  size={13}
-                  className={`transition-transform duration-200 ${
-                    monthPickerOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, 1))}
-                className="flex h-7 w-7 items-center justify-center rounded-full text-blue-700 transition hover:bg-blue-100/80 active:scale-90 dark:text-blue-300 dark:hover:bg-blue-900/50"
-                title="Next Month"
-                aria-label="Next Month"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-
-            <AnimatePresence>
-              {monthPickerOpen && (
-                <motion.div
-                  initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                  transition={{ duration: 0.16 }}
-                  className="absolute right-0 top-full mt-2 w-[min(90vw,18rem)] z-40 rounded-2xl border border-white/80 bg-white/95 p-3 backdrop-blur-2xl shadow-2xl dark:border-slate-700 dark:bg-slate-900/95"
-                >
-                  <div className="mb-2.5 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
-                    <button
-                      type="button"
-                      onClick={() => setPickerYear((y) => y - 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
-                      aria-label="Previous Year"
-                    >
-                      <ChevronLeft size={14} />
-                    </button>
-                    <span className="text-xs font-extrabold text-slate-900 dark:text-white">
-                      {pickerYear}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPickerYear((y) => y + 1)}
-                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200"
-                      aria-label="Next Year"
-                    >
-                      <ChevronRight size={14} />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-1.5">
-                    {SHORT_MONTH_NAMES.map((mName, idx) => {
-                      const mNum = String(idx + 1).padStart(2, '0');
-                      const targetKey = `${pickerYear}-${mNum}`;
-                      const isSelected = targetKey === currentMonthKey;
-                      const isCurrentReal = targetKey === actualCurrentMonthKey;
-                      return (
-                        <button
-                          key={targetKey}
-                          type="button"
-                          onClick={() => {
-                            onChangeDashboardMonth?.(targetKey);
-                            setMonthPickerOpen(false);
-                          }}
-                          className={`relative rounded-xl py-2 text-xs font-bold transition active:scale-95 ${
-                            isSelected
-                              ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm'
-                              : 'bg-slate-100/80 text-slate-700 hover:bg-blue-50 hover:text-blue-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-blue-950/60'
-                          }`}
-                        >
-                          {mName}
-                          {isCurrentReal && !isSelected && (
-                            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {isHistoricalMonth && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        onChangeDashboardMonth?.(actualCurrentMonthKey);
-                        setMonthPickerOpen(false);
-                      }}
-                      className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-1.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                    >
-                      <RotateCcw size={12} />
-                      Reset to {formatMonthLabel(actualCurrentMonthKey)}
-                    </button>
-                  )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/70 bg-white/70 px-3 py-1 text-xs font-extrabold text-blue-700 backdrop-blur-md dark:border-blue-800/60 dark:bg-slate-900/60 dark:text-blue-300">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                isHistoricalMonth ? 'bg-amber-500' : 'bg-blue-600 animate-pulse'
+              }`}
+            />
+            {formatMonthLabel(currentMonthKey)}
+          </span>
         </div>
 
         {isTransitioning ? (
@@ -811,41 +862,57 @@ export function DashboardView({
                   whileHover={{ y: -4, scale: 1.02 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left text-white backdrop-blur-2xl shadow-lg transition-all hover:shadow-2xl ${card.surface}`}
+                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-2xl shadow-[0_8px_28px_rgba(15,35,95,0.08)] transition-all hover:shadow-xl ${card.surface}`}
                 >
                   {/* Top Specular Glass Rim & Hover Sheen */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/75 to-transparent" />
-                  <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/30" />
+                  <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/35 to-transparent transition-transform duration-700 group-hover:translate-x-full dark:via-white/15" />
 
-                  {/* Breathing Aurora Orbs per Card */}
+                  {/* Live Moving Floating Aurora Orbs Inside Each Card */}
                   <motion.div
-                    animate={{ scale: [1, 1.2, 1], opacity: [0.5, 0.85, 0.5] }}
-                    transition={{ duration: 4.5 + idx * 0.35, repeat: Infinity, ease: 'easeInOut' }}
+                    animate={{
+                      x: [0, 12, -8, 0],
+                      y: [0, -10, 8, 0],
+                      scale: [1, 1.24, 0.94, 1],
+                      opacity: [0.45, 0.8, 0.45],
+                    }}
+                    transition={{ duration: 5 + idx * 0.4, repeat: Infinity, ease: 'easeInOut' }}
                     className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl ${card.glow}`}
                   />
-                  <div
-                    className={`pointer-events-none absolute -left-6 -bottom-6 h-20 w-20 rounded-full blur-2xl opacity-55 transition-opacity group-hover:opacity-90 ${card.glowTwo}`}
+                  <motion.div
+                    animate={{
+                      x: [0, -10, 8, 0],
+                      y: [0, 8, -8, 0],
+                      scale: [1, 0.92, 1.18, 1],
+                      opacity: [0.35, 0.7, 0.35],
+                    }}
+                    transition={{ duration: 6 + idx * 0.45, repeat: Infinity, ease: 'easeInOut' }}
+                    className={`pointer-events-none absolute -left-6 -bottom-6 h-22 w-22 rounded-full blur-2xl ${card.glowTwo}`}
                   />
 
                   {/* Animated Card-Wise Sparkline Wave */}
-                  <CardSparkWave path={card.wavePath} id={`mc-${idx}`} />
+                  <CardSparkWave path={card.wavePath} id={`mc-${idx}`} color={card.waveColor} />
 
                   <div className="relative z-10 flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-white/90 backdrop-blur-xs">
-                        <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider backdrop-blur-xs ${card.tagCls}`}
+                      >
+                        <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${card.dotCls}`} />
                         {card.badgeTag}
                       </span>
-                      <div className="mt-1.5 text-[11px] sm:text-xs font-bold leading-snug text-white/90">
+                      <div className="mt-1.5 text-[11px] sm:text-xs font-bold leading-snug text-slate-700 dark:text-slate-200">
                         {card.label}
                       </div>
                     </div>
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-white/25 bg-white/20 text-white backdrop-blur-md shadow-sm transition-transform group-hover:scale-110 group-hover:rotate-3">
+                    <div
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-md transition-transform group-hover:scale-110 group-hover:rotate-3`}
+                    >
                       <Icon size={15} />
                     </div>
                   </div>
 
-                  <div className="relative z-10 mt-3 truncate text-lg sm:text-xl font-extrabold tracking-tight text-white drop-shadow-xs">
+                  <div className="relative z-10 mt-3 truncate text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <AnimatedCounter
                       value={card.value}
                       isCurrency={card.isCurrency}
