@@ -602,35 +602,35 @@ export function DashboardView({
                 </div>
               </div>
 
-              <div className="flex flex-row flex-wrap items-center justify-between gap-2 w-full lg:w-auto lg:justify-end">
-                {/* Left Side: Compact Month Switcher Inside Hero Card */}
-                <div className="relative flex items-center gap-1.5" ref={monthPickerRef}>
-                  <div className="inline-flex items-center rounded-full border border-white/25 bg-white/15 p-0.5 backdrop-blur-md shadow-inner">
+              <div className="flex flex-row items-center justify-between gap-1.5 w-full lg:w-auto lg:justify-end">
+                {/* Left Side: Extra-Compact Month Switcher Inside Hero Card */}
+                <div className="relative flex min-w-0 items-center gap-1" ref={monthPickerRef}>
+                  <div className="inline-flex items-center rounded-full border border-white/25 bg-white/15 p-0.5 shadow-inner">
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, -1))}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
                       title="Previous Month"
                       aria-label="Previous Month"
                     >
-                      <ChevronLeft size={14} />
+                      <ChevronLeft size={13} />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => setMonthPickerOpen((o) => !o)}
-                      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] sm:text-xs font-extrabold text-white transition hover:bg-white/25 active:scale-95"
+                      className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[10.5px] sm:text-xs font-extrabold text-white transition hover:bg-white/25 active:scale-95"
                       title="Click to select any previous or upcoming month"
                     >
                       <span
-                        className={`h-1.5 w-1.5 rounded-full ${
-                          isHistoricalMonth ? 'bg-amber-300' : 'bg-emerald-300 animate-pulse'
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                          isHistoricalMonth ? 'bg-amber-300' : 'bg-emerald-300'
                         }`}
                       />
                       <span className="whitespace-nowrap">{formatMonthLabel(currentMonthKey)}</span>
                       <ChevronDown
-                        size={12}
-                        className={`transition-transform duration-200 ${
+                        size={11}
+                        className={`shrink-0 transition-transform duration-200 ${
                           monthPickerOpen ? 'rotate-180' : ''
                         }`}
                       />
@@ -639,11 +639,11 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(shiftMonth(currentMonthKey, 1))}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
+                      className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full text-white transition hover:bg-white/20 active:scale-90"
                       title="Next Month"
                       aria-label="Next Month"
                     >
-                      <ChevronRight size={14} />
+                      <ChevronRight size={13} />
                     </button>
                   </div>
 
@@ -651,11 +651,11 @@ export function DashboardView({
                     <button
                       type="button"
                       onClick={() => onChangeDashboardMonth?.(actualCurrentMonthKey)}
-                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/25 px-2 py-1 text-[10.5px] font-extrabold text-white backdrop-blur-md transition hover:bg-emerald-400/40 active:scale-95"
+                      className="inline-flex items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-400/25 px-2 py-1 text-[10px] font-extrabold text-white transition hover:bg-emerald-400/40 active:scale-95"
                       title="Jump back to Current Month"
                     >
                       <RotateCcw size={10} />
-                      <span className="hidden xs:inline">Now</span>
+                      <span className="hidden sm:inline">Now</span>
                     </button>
                   )}
 
@@ -737,17 +737,17 @@ export function DashboardView({
                   </AnimatePresence>
                 </div>
 
-                {/* Right Side: Compact Mark Attendance Button */}
+                {/* Right Side: Extra-Compact Mark Attendance Button */}
                 {!isCompanyInactive ? (
                   <button
                     type="button"
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-white/60 bg-white/95 px-3.5 py-1.5 text-[11.5px] sm:text-xs font-extrabold text-blue-700 backdrop-blur-md shadow-md shadow-blue-950/20 hover:bg-white active:scale-95 transition"
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-white/60 bg-white/95 px-2.5 py-1.5 sm:px-3.5 text-[10.5px] sm:text-xs font-extrabold text-blue-700 shadow-md shadow-blue-950/20 hover:bg-white active:scale-95 transition"
                   >
-                    <Fingerprint size={14} />
-                    <span>Mark Attendance</span>
+                    <Fingerprint size={13} />
+                    <span className="whitespace-nowrap">Mark Attendance</span>
                   </button>
                 ) : (
                   <button
@@ -756,13 +756,13 @@ export function DashboardView({
                       activeCompanies[0] &&
                       onSelectCompany?.(activeCompanies[0].companyId)
                     }
-                    className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-amber-400 px-3.5 py-1.5 text-[11.5px] sm:text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
+                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full bg-amber-400 px-2.5 py-1.5 sm:px-3.5 text-[10.5px] sm:text-xs font-extrabold text-slate-950 shadow-md hover:bg-amber-300"
                   >
-                    <AlertTriangle size={14} />
-                    <span>
+                    <AlertTriangle size={13} />
+                    <span className="whitespace-nowrap">
                       {activeCompanies[0]
                         ? `Switch to ${activeCompanies[0].name}`
-                        : 'Inactive Company'}
+                        : 'Inactive'}
                     </span>
                   </button>
                 )}
@@ -774,7 +774,7 @@ export function DashboardView({
 
       {/* 2. Current Month Dashboard */}
       <section className="space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400">
               <Calendar size={16} />
@@ -785,14 +785,6 @@ export function DashboardView({
                 : 'Current Month Dashboard'}
             </h2>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200/70 bg-white/70 px-3 py-1 text-xs font-extrabold text-blue-700 backdrop-blur-md dark:border-blue-800/60 dark:bg-slate-900/60 dark:text-blue-300">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isHistoricalMonth ? 'bg-amber-500' : 'bg-blue-600 animate-pulse'
-              }`}
-            />
-            {formatMonthLabel(currentMonthKey)}
-          </span>
         </div>
 
         {isTransitioning ? (
@@ -816,19 +808,19 @@ export function DashboardView({
                   key={`${currentCompany.companyId}-${currentMonthKey}-${card.label}`}
                   type="button"
                   onClick={card.onClick}
-                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-1 active:scale-[0.98] ${card.surface}`}
+                  className={`group relative flex h-full min-h-[108px] sm:min-h-[118px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3 sm:p-3.5 text-left transition-all duration-200 hover:-translate-y-1 active:scale-[0.98] ${card.surface}`}
                 >
                   <CardSparkWave path={card.wavePath} id={`mc-${idx}`} color={card.waveColor} />
 
-                  <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div className="relative z-10 flex items-start justify-between gap-1.5">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${card.tagCls}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${card.tagCls}`}
                       >
                         <span className={`h-1.5 w-1.5 rounded-full ${card.dotCls}`} />
                         {card.badgeTag}
                       </span>
-                      <div className="mt-1.5 text-[11px] sm:text-xs font-bold leading-snug text-slate-700 dark:text-slate-200">
+                      <div className="mt-1.5 truncate text-[11px] sm:text-xs font-bold leading-snug text-slate-700 dark:text-slate-200">
                         {card.label}
                       </div>
                     </div>
