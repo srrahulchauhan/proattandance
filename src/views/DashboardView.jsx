@@ -177,32 +177,6 @@ function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
   );
 }
 
-function CardSparkWave({ path, id, color = '#2563EB' }) {
-  return (
-    <svg
-      viewBox="0 0 100 32"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-11 w-full opacity-45 dark:opacity-40"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={`wave-fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-          <stop offset="100%" stopColor={color} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <path d={`${path} L100 32 L0 32 Z`} fill={`url(#wave-fill-${id})`} />
-      <path
-        d={path}
-        fill="none"
-        stroke={color}
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 export function DashboardView({
   companies,
   currentCompany,
@@ -340,168 +314,78 @@ export function DashboardView({
   const monthCards = [
     {
       label: 'Total Active Employees',
-      badgeTag: 'Active Staff',
       value: currentMonthStats.totalActiveEmployees,
       icon: Users,
-      accent: 'from-blue-500 to-indigo-600',
-      tagCls: 'bg-blue-500/15 text-blue-700 border-blue-300/60 dark:bg-blue-500/20 dark:text-blue-200 dark:border-blue-400/30',
-      dotCls: 'bg-blue-600 dark:bg-blue-300',
-      surface:
-        'border-blue-300/65 bg-gradient-to-br from-blue-500/24 via-white/40 to-indigo-500/24 shadow-[0_14px_34px_-10px_rgba(37,99,235,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(37,99,235,0.46)] dark:border-blue-400/35 dark:from-blue-500/28 dark:via-slate-900/45 dark:to-indigo-500/28',
-      glow: 'bg-blue-400/45 dark:bg-blue-500/40',
-      glowTwo: 'bg-cyan-300/40 dark:bg-cyan-500/30',
-      waveColor: '#2563EB',
-      wavePath: 'M0 24 Q18 12 36 16 T70 8 T100 4',
+      accent: 'from-blue-500 to-blue-700',
       onClick: () => onNavigate('employees'),
     },
     {
       label: 'Current Month Salary',
-      badgeTag: 'Base Payroll',
       value: currentMonthStats.currentMonthSalary,
       isCurrency: true,
       icon: IndianRupee,
-      accent: 'from-indigo-500 to-violet-600',
-      tagCls: 'bg-indigo-500/15 text-indigo-700 border-indigo-300/60 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-400/30',
-      dotCls: 'bg-indigo-600 dark:bg-indigo-300',
-      surface:
-        'border-indigo-300/65 bg-gradient-to-br from-indigo-500/24 via-white/40 to-violet-500/24 shadow-[0_14px_34px_-10px_rgba(79,70,229,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(79,70,229,0.46)] dark:border-indigo-400/35 dark:from-indigo-500/28 dark:via-slate-900/45 dark:to-violet-500/28',
-      glow: 'bg-indigo-400/45 dark:bg-indigo-500/40',
-      glowTwo: 'bg-violet-300/40 dark:bg-violet-500/30',
-      waveColor: '#4F46E5',
-      wavePath: 'M0 22 C20 22 30 8 52 10 C74 12 84 4 100 5',
+      accent: 'from-blue-600 to-indigo-700',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Total Present Days',
-      badgeTag: 'Attended',
       value: currentMonthStats.totalPresentDays,
       icon: UserCheck,
-      accent: 'from-emerald-500 to-teal-600',
-      tagCls: 'bg-emerald-500/15 text-emerald-700 border-emerald-300/60 dark:bg-emerald-500/20 dark:text-emerald-200 dark:border-emerald-400/30',
-      dotCls: 'bg-emerald-600 dark:bg-emerald-300',
-      surface:
-        'border-emerald-300/65 bg-gradient-to-br from-emerald-500/24 via-white/40 to-teal-500/24 shadow-[0_14px_34px_-10px_rgba(16,185,129,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(16,185,129,0.46)] dark:border-emerald-400/35 dark:from-emerald-500/28 dark:via-slate-900/45 dark:to-teal-500/28',
-      glow: 'bg-emerald-400/45 dark:bg-emerald-500/40',
-      glowTwo: 'bg-teal-300/40 dark:bg-teal-500/30',
-      waveColor: '#059669',
-      wavePath: 'M0 24 Q22 18 40 12 T75 8 T100 3',
+      accent: 'from-emerald-500 to-emerald-600',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Total Absent Days',
-      badgeTag: 'Missed',
       value: currentMonthStats.totalAbsentDays,
       icon: UserX,
-      accent: 'from-rose-500 to-red-600',
-      tagCls: 'bg-rose-500/15 text-rose-700 border-rose-300/60 dark:bg-rose-500/20 dark:text-rose-200 dark:border-rose-400/30',
-      dotCls: 'bg-rose-600 dark:bg-rose-300',
-      surface:
-        'border-rose-300/65 bg-gradient-to-br from-rose-500/24 via-white/40 to-red-500/24 shadow-[0_14px_34px_-10px_rgba(244,63,94,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(244,63,94,0.46)] dark:border-rose-400/35 dark:from-rose-500/28 dark:via-slate-900/45 dark:to-red-500/28',
-      glow: 'bg-rose-400/45 dark:bg-rose-500/40',
-      glowTwo: 'bg-pink-300/40 dark:bg-pink-500/30',
-      waveColor: '#E11D48',
-      wavePath: 'M0 8 Q24 14 48 20 T82 18 T100 24',
+      accent: 'from-red-500 to-rose-600',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Half Days',
-      badgeTag: '0.5 Day',
       value: currentMonthStats.halfDayAttendance,
       icon: Clock,
-      accent: 'from-amber-500 to-orange-600',
-      tagCls: 'bg-amber-500/15 text-amber-800 border-amber-300/60 dark:bg-amber-500/20 dark:text-amber-200 dark:border-amber-400/30',
-      dotCls: 'bg-amber-600 dark:bg-amber-300',
-      surface:
-        'border-amber-300/65 bg-gradient-to-br from-amber-500/24 via-white/40 to-orange-500/24 shadow-[0_14px_34px_-10px_rgba(245,158,11,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(245,158,11,0.46)] dark:border-amber-400/35 dark:from-amber-500/28 dark:via-slate-900/45 dark:to-orange-500/28',
-      glow: 'bg-amber-400/45 dark:bg-amber-500/40',
-      glowTwo: 'bg-orange-300/40 dark:bg-orange-500/30',
-      waveColor: '#D97706',
-      wavePath: 'M0 20 Q20 8 40 18 T76 12 T100 15',
+      accent: 'from-amber-500 to-orange-500',
       onClick: () => onNavigate('attendance'),
     },
     {
       label: 'Total Working Days',
-      badgeTag: 'Schedule',
       value: currentMonthStats.totalWorkingDays,
       suffix: ' d',
       icon: CalendarDays,
       accent: 'from-slate-600 to-slate-800',
-      tagCls: 'bg-slate-500/15 text-slate-700 border-slate-300/60 dark:bg-slate-500/20 dark:text-slate-200 dark:border-slate-400/30',
-      dotCls: 'bg-slate-600 dark:bg-slate-300',
-      surface:
-        'border-slate-300/70 bg-gradient-to-br from-slate-500/22 via-white/40 to-blue-500/20 shadow-[0_14px_34px_-10px_rgba(71,85,105,0.28)] hover:shadow-[0_20px_42px_-8px_rgba(71,85,105,0.40)] dark:border-slate-400/35 dark:from-slate-600/28 dark:via-slate-900/45 dark:to-blue-700/24',
-      glow: 'bg-slate-400/40 dark:bg-slate-400/30',
-      glowTwo: 'bg-blue-300/35 dark:bg-blue-500/25',
-      waveColor: '#475569',
-      wavePath: 'M0 16 L24 16 L36 10 L58 18 L78 10 L100 10',
       onClick: () => onNavigate('companies'),
     },
     {
       label: 'Earned Salary',
-      badgeTag: 'Generated',
       value: currentMonthStats.totalSalaryEarned,
       isCurrency: true,
       icon: TrendingUp,
-      accent: 'from-cyan-500 to-blue-600',
-      tagCls: 'bg-cyan-500/15 text-cyan-800 border-cyan-300/60 dark:bg-cyan-500/20 dark:text-cyan-200 dark:border-cyan-400/30',
-      dotCls: 'bg-cyan-600 dark:bg-cyan-300',
-      surface:
-        'border-cyan-300/65 bg-gradient-to-br from-cyan-500/24 via-white/40 to-blue-500/24 shadow-[0_14px_34px_-10px_rgba(6,182,212,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(6,182,212,0.46)] dark:border-cyan-400/35 dark:from-cyan-500/28 dark:via-slate-900/45 dark:to-blue-500/28',
-      glow: 'bg-cyan-400/45 dark:bg-cyan-500/40',
-      glowTwo: 'bg-blue-400/35 dark:bg-blue-500/30',
-      waveColor: '#0284C7',
-      wavePath: 'M0 26 Q25 22 46 14 T80 8 T100 3',
+      accent: 'from-blue-500 to-cyan-600',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Pending Salary',
-      badgeTag: 'Payable',
       value: currentMonthStats.pendingSalary,
       isCurrency: true,
       icon: Wallet,
-      accent: 'from-orange-500 to-rose-600',
-      tagCls: 'bg-orange-500/15 text-orange-800 border-orange-300/60 dark:bg-orange-500/20 dark:text-orange-200 dark:border-orange-400/30',
-      dotCls: 'bg-orange-600 dark:bg-orange-300',
-      surface:
-        'border-orange-300/65 bg-gradient-to-br from-orange-500/24 via-white/40 to-rose-500/24 shadow-[0_14px_34px_-10px_rgba(249,115,22,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(249,115,22,0.46)] dark:border-orange-400/35 dark:from-orange-500/28 dark:via-slate-900/45 dark:to-rose-500/28',
-      glow: 'bg-orange-400/45 dark:bg-orange-500/40',
-      glowTwo: 'bg-rose-400/35 dark:bg-rose-500/30',
-      waveColor: '#EA580C',
-      wavePath: 'M0 12 Q24 22 48 14 T80 18 T100 8',
+      accent: 'from-orange-500 to-red-500',
       onClick: () => onNavigate('salary'),
     },
     {
       label: 'Salary Received',
-      badgeTag: 'Paid Out',
       value: currentMonthStats.totalSalaryPaid,
       isCurrency: true,
       icon: CheckCircle2,
-      accent: 'from-teal-500 to-emerald-600',
-      tagCls: 'bg-teal-500/15 text-teal-800 border-teal-300/60 dark:bg-teal-500/20 dark:text-teal-200 dark:border-teal-400/30',
-      dotCls: 'bg-teal-600 dark:bg-teal-300',
-      surface:
-        'border-teal-300/65 bg-gradient-to-br from-teal-500/24 via-white/40 to-emerald-500/24 shadow-[0_14px_34px_-10px_rgba(20,184,166,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(20,184,166,0.46)] dark:border-teal-400/35 dark:from-teal-500/28 dark:via-slate-900/45 dark:to-emerald-500/28',
-      glow: 'bg-teal-400/45 dark:bg-teal-500/40',
-      glowTwo: 'bg-emerald-300/40 dark:bg-emerald-500/30',
-      waveColor: '#0D9488',
-      wavePath: 'M0 24 Q20 14 44 16 T78 6 T100 4',
+      accent: 'from-emerald-600 to-teal-600',
       onClick: () => onNavigate('transactions'),
     },
     {
       label: 'Remaining Salary',
-      badgeTag: 'Balance',
       value: currentMonthStats.remainingSalary,
       isCurrency: true,
       icon: IndianRupee,
-      accent: 'from-violet-500 to-fuchsia-600',
-      tagCls: 'bg-violet-500/15 text-violet-800 border-violet-300/60 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-400/30',
-      dotCls: 'bg-violet-600 dark:bg-violet-300',
-      surface:
-        'border-violet-300/65 bg-gradient-to-br from-violet-500/24 via-white/40 to-fuchsia-500/24 shadow-[0_14px_34px_-10px_rgba(139,92,246,0.34)] hover:shadow-[0_20px_42px_-8px_rgba(139,92,246,0.46)] dark:border-violet-400/35 dark:from-violet-500/28 dark:via-slate-900/45 dark:to-fuchsia-500/28',
-      glow: 'bg-violet-400/45 dark:bg-violet-500/40',
-      glowTwo: 'bg-fuchsia-400/35 dark:bg-fuchsia-500/30',
-      waveColor: '#7C3AED',
-      wavePath: 'M0 10 Q25 18 52 12 T82 20 T100 13',
+      accent: 'from-violet-500 to-purple-600',
       onClick: () => onNavigate('salary'),
     },
   ];
@@ -558,11 +442,8 @@ export function DashboardView({
         <AnimatePresence mode="wait">
           <div
             key={currentCompany.companyId}
-            className="relative z-20 overflow-visible rounded-3xl border border-blue-400/30 bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 p-4 sm:p-6 text-white shadow-[0_16px_38px_-10px_rgba(37,99,235,0.42)]"
+            className="relative z-20 overflow-visible rounded-3xl bg-gradient-to-br from-blue-600 via-blue-700 to-indigo-800 p-4 sm:p-6 text-white shadow-lg"
           >
-            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
-            </div>
 
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
               <div className="flex items-start gap-3.5 min-w-0">
@@ -801,43 +682,33 @@ export function DashboardView({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
-            {monthCards.map((card, idx) => {
+            {monthCards.map((card) => {
               const Icon = card.icon;
               return (
                 <button
                   key={`${currentCompany.companyId}-${currentMonthKey}-${card.label}`}
                   type="button"
                   onClick={card.onClick}
-                  className={`group relative flex h-full min-h-[108px] sm:min-h-[118px] min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3 sm:p-3.5 text-left transition-all duration-200 hover:-translate-y-1 active:scale-[0.98] ${card.surface}`}
+                  className="group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <CardSparkWave path={card.wavePath} id={`mc-${idx}`} color={card.waveColor} />
-
-                  <div className="relative z-10 flex items-start justify-between gap-1.5">
-                    <div className="min-w-0">
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider ${card.tagCls}`}
-                      >
-                        <span className={`h-1.5 w-1.5 rounded-full ${card.dotCls}`} />
-                        {card.badgeTag}
-                      </span>
-                      <div className="mt-1.5 truncate text-[11px] sm:text-xs font-bold leading-snug text-slate-700 dark:text-slate-200">
-                        {card.label}
-                      </div>
-                    </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="truncate text-[11px] sm:text-xs font-bold leading-snug text-slate-500 dark:text-slate-400">
+                      {card.label}
+                    </span>
                     <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform duration-200 group-hover:scale-105`}
+                      className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-xs`}
                     >
-                      <Icon size={15} />
+                      <Icon size={14} />
                     </div>
                   </div>
-
-                  <div className="relative z-10 mt-3 truncate text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  <div className="mt-2.5 truncate text-base sm:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                     <AnimatedCounter
                       value={card.value}
                       isCurrency={card.isCurrency}
                       suffix={card.suffix || ''}
                     />
                   </div>
+                  <div className={`mt-2 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75`} />
                 </button>
               );
             })}
@@ -1225,9 +1096,7 @@ export function DashboardView({
                           fill="url(#dashEarnedGrad)"
                           dot={{ r: 2.5, fill: '#2563EB' }}
                           activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
-                          isAnimationActive
-                          animationDuration={950}
-                          animationEasing="ease-out"
+                          isAnimationActive={false}
                         />
                       )}
                       {(salaryChartMode === 'all' || salaryChartMode === 'earnedPaid') && (
@@ -1240,9 +1109,7 @@ export function DashboardView({
                           fill="url(#dashPaidGrad)"
                           dot={{ r: 2.5, fill: '#10B981' }}
                           activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
-                          isAnimationActive
-                          animationDuration={1050}
-                          animationEasing="ease-out"
+                          isAnimationActive={false}
                         />
                       )}
                       {(salaryChartMode === 'all' || salaryChartMode === 'pending') && (
@@ -1255,9 +1122,7 @@ export function DashboardView({
                           fill="url(#dashPendingGrad)"
                           dot={{ r: 2.5, fill: '#F97316' }}
                           activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
-                          isAnimationActive
-                          animationDuration={1150}
-                          animationEasing="ease-out"
+                          isAnimationActive={false}
                         />
                       )}
                     </AreaChart>
@@ -1330,24 +1195,21 @@ export function DashboardView({
                           name="Present"
                           fill="url(#attPresentBar)"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={900}
+                          isAnimationActive={false}
                         />
                         <Bar
                           dataKey="halfDay"
                           name="Half Day"
                           fill="url(#attHalfBar)"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={1000}
+                          isAnimationActive={false}
                         />
                         <Bar
                           dataKey="absent"
                           name="Absent"
                           fill="url(#attAbsentBar)"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={1100}
+                          isAnimationActive={false}
                         />
                       </BarChart>
                     ) : (
@@ -1375,8 +1237,7 @@ export function DashboardView({
                           fill="url(#attRateGrad)"
                           dot={{ r: 3, fill: '#8B5CF6' }}
                           activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
-                          isAnimationActive
-                          animationDuration={950}
+                          isAnimationActive={false}
                         />
                       </AreaChart>
                     )}
@@ -1419,8 +1280,7 @@ export function DashboardView({
                             innerRadius={52}
                             outerRadius={78}
                             paddingAngle={4}
-                            isAnimationActive
-                            animationDuration={900}
+                            isAnimationActive={false}
                           >
                             {attendanceMixData.map((entry) => (
                               <Cell key={entry.name} fill={entry.color} stroke="none" />
@@ -1499,24 +1359,21 @@ export function DashboardView({
                           name="Earned"
                           fill="#2563EB"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={900}
+                          isAnimationActive={false}
                         />
                         <Bar
                           dataKey="paid"
                           name="Paid"
                           fill="#10B981"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={1000}
+                          isAnimationActive={false}
                         />
                         <Bar
                           dataKey="pending"
                           name="Pending"
                           fill="#F97316"
                           radius={[5, 5, 0, 0]}
-                          isAnimationActive
-                          animationDuration={1100}
+                          isAnimationActive={false}
                         />
                       </BarChart>
                     </ResponsiveContainer>

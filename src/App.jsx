@@ -663,7 +663,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-[100dvh] bg-[#F4F7FC] bg-[radial-gradient(at_0%_0%,rgba(59,130,246,0.12),transparent_45%),radial-gradient(at_100%_0%,rgba(99,102,241,0.1),transparent_45%)] dark:bg-slate-950 dark:bg-[radial-gradient(at_0%_0%,rgba(37,99,235,0.18),transparent_45%)] flex overflow-x-clip transition-colors">
+    <div className="min-h-[100dvh] bg-[#F4F7FC] dark:bg-slate-950 flex overflow-x-clip transition-colors">
       <div className="flex w-full min-w-0">
         <Sidebar
           currentView={currentView}
