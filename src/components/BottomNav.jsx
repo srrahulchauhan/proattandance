@@ -22,7 +22,7 @@ export function BottomNav({ currentView, onNavigate }) {
   return (
     <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 transform-gpu flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
       <nav
-        className="pointer-events-auto grid w-full max-w-lg grid-cols-6 items-center rounded-[26px] border border-slate-200/80 bg-white/90 p-1.5 backdrop-blur-xl shadow-[0_14px_38px_rgba(15,35,95,0.16)] dark:border-slate-700/80 dark:bg-slate-900/90"
+        className="pointer-events-auto grid w-full max-w-lg grid-cols-6 items-center rounded-[26px] border border-slate-200/80 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(15,35,95,0.14)] dark:border-slate-700/80 dark:bg-slate-900/95"
         aria-label="App Bottom Navigation"
       >
         {MOBILE_NAV.map((item) => {

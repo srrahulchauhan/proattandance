@@ -60,80 +60,13 @@
   }
 }
 
-.glass-surface {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-@keyframes auroraDriftOne {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  33% {
-    transform: translate3d(6vw, 4vh, 0) scale(1.1);
-  }
-  66% {
-    transform: translate3d(-4vw, 7vh, 0) scale(0.95);
-  }
-}
-
-@keyframes auroraDriftTwo {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  40% {
-    transform: translate3d(-7vw, -5vh, 0) scale(1.12);
-  }
-  75% {
-    transform: translate3d(4vw, -3vh, 0) scale(0.92);
-  }
-}
-
-@keyframes auroraDriftThree {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(5vw, -6vh, 0) scale(1.08);
-  }
-}
-
-.aurora-orb-1 {
-  animation: auroraDriftOne 18s ease-in-out infinite;
-  will-change: transform;
-}
-
-.aurora-orb-2 {
-  animation: auroraDriftTwo 22s ease-in-out infinite;
-  will-change: transform;
-}
-
-.aurora-orb-3 {
-  animation: auroraDriftThree 26s ease-in-out infinite;
-  will-change: transform;
-}
-
 .bg-ambient-grid {
-  background-image: radial-gradient(rgba(37, 99, 235, 0.12) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(37, 99, 235, 0.08) 1px, transparent 1px);
   background-size: 26px 26px;
 }
 
 html.dark .bg-ambient-grid {
-  background-image: radial-gradient(rgba(96, 165, 250, 0.14) 1px, transparent 1px);
-}
-
-@keyframes trendingGradientFlow {
-  0%, 100% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-}
-
-.animate-trending-bg {
-  background-size: 200% 200%;
-  animation: trendingGradientFlow 7s ease-in-out infinite;
+  background-image: radial-gradient(rgba(96, 165, 250, 0.1) 1px, transparent 1px);
 }
 
 @keyframes sheetSlideUp {

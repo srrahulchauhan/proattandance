@@ -663,16 +663,8 @@ export function App() {
   };
 
   return (
-    <div className="relative min-h-[100dvh] bg-gradient-to-br from-[#EAF1FF] via-[#F4F7FD] to-[#EBF3FF] dark:from-[#060A16] dark:via-[#0B1224] dark:to-[#0A0F21] flex overflow-x-clip transition-colors">
-      {/* Live Animated Ambient Aurora Background */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <div className="bg-ambient-grid absolute inset-0 opacity-65 dark:opacity-45" />
-        <div className="aurora-orb-1 absolute -top-24 -left-24 h-[360px] w-[360px] sm:h-[520px] sm:w-[520px] rounded-full bg-gradient-to-br from-blue-400/50 via-cyan-300/35 to-indigo-400/30 blur-3xl dark:from-blue-600/35 dark:via-cyan-500/25 dark:to-indigo-600/25" />
-        <div className="aurora-orb-2 absolute top-1/4 -right-24 h-[340px] w-[340px] sm:h-[500px] sm:w-[500px] rounded-full bg-gradient-to-tr from-indigo-400/45 via-violet-400/35 to-sky-300/25 blur-3xl dark:from-indigo-600/30 dark:via-purple-600/25 dark:to-blue-500/20" />
-        <div className="aurora-orb-3 absolute -bottom-24 left-1/4 h-[320px] w-[320px] sm:h-[460px] sm:w-[460px] rounded-full bg-gradient-to-tr from-emerald-400/40 via-teal-300/30 to-blue-400/25 blur-3xl dark:from-emerald-500/25 dark:via-teal-500/20 dark:to-blue-600/25" />
-      </div>
-
-      <div className="relative z-10 flex w-full min-w-0">
+    <div className="min-h-[100dvh] bg-[#F4F7FC] bg-[radial-gradient(at_0%_0%,rgba(59,130,246,0.12),transparent_45%),radial-gradient(at_100%_0%,rgba(99,102,241,0.1),transparent_45%)] dark:bg-slate-950 dark:bg-[radial-gradient(at_0%_0%,rgba(37,99,235,0.18),transparent_45%)] flex overflow-x-clip transition-colors">
+      <div className="flex w-full min-w-0">
         <Sidebar
           currentView={currentView}
           currentCompany={currentCompany}

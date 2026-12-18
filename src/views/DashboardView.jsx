@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useInView } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
   Building2,
@@ -137,30 +137,7 @@ function HeroProfileSpotlight({ company, employees, onNavigate }) {
 }
 
 function ScrollAnimatedChartCard({ children, className = '' }) {
-  const ref = useRef(null);
-  const isInView = useInView(ref, { once: false, amount: 0.2 });
-  const [replayKey, setReplayKey] = useState(0);
-  const wasInViewRef = useRef(false);
-
-  useEffect(() => {
-    if (isInView && !wasInViewRef.current) {
-      setReplayKey((k) => k + 1);
-    }
-    wasInViewRef.current = isInView;
-  }, [isInView]);
-
-  return (
-    <motion.div
-      ref={ref}
-      initial={{ opacity: 0, y: 20, scale: 0.98 }}
-      whileInView={{ opacity: 1, y: 0, scale: 1 }}
-      viewport={{ once: false, amount: 0.15 }}
-      transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
-      className={className}
-    >
-      {children(replayKey, isInView)}
-    </motion.div>
-  );
+  return <div className={className}>{children(0, true)}</div>;
 }
 
 function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
@@ -205,26 +182,22 @@ function CardSparkWave({ path, id, color = '#2563EB' }) {
     <svg
       viewBox="0 0 100 32"
       preserveAspectRatio="none"
-      className="pointer-events-none absolute inset-x-0 bottom-0 h-11 w-full opacity-50 dark:opacity-45"
+      className="pointer-events-none absolute inset-x-0 bottom-0 h-11 w-full opacity-45 dark:opacity-40"
       aria-hidden="true"
     >
       <defs>
         <linearGradient id={`wave-fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={color} stopOpacity="0.32" />
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
           <stop offset="100%" stopColor={color} stopOpacity="0.02" />
         </linearGradient>
       </defs>
       <path d={`${path} L100 32 L0 32 Z`} fill={`url(#wave-fill-${id})`} />
-      <motion.path
+      <path
         d={path}
         fill="none"
         stroke={color}
         strokeWidth="2"
         strokeLinecap="round"
-        initial={{ pathLength: 0.15, opacity: 0.45 }}
-        whileInView={{ pathLength: 1, opacity: 0.9 }}
-        viewport={{ once: false, amount: 'some' }}
-        transition={{ duration: 1.1, ease: [0.16, 1, 0.3, 1] }}
       />
     </svg>
   );
@@ -583,26 +556,12 @@ export function DashboardView({
       {/* 1. Live Company Profile Hero */}
       <div>
         <AnimatePresence mode="wait">
-          <motion.div
+          <div
             key={currentCompany.companyId}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22 }}
-            className="relative z-20 overflow-visible rounded-3xl border border-white/45 bg-gradient-to-br from-blue-600/80 via-indigo-600/75 to-violet-700/80 p-4 sm:p-6 text-white backdrop-blur-2xl shadow-[0_20px_50px_rgba(37,99,235,0.22)] dark:border-blue-400/25 dark:from-blue-600/45 dark:via-indigo-700/45 dark:to-purple-800/45"
+            className="relative z-20 overflow-visible rounded-3xl border border-blue-400/30 bg-gradient-to-br from-blue-600 via-indigo-600 to-violet-700 p-4 sm:p-6 text-white shadow-[0_16px_38px_-10px_rgba(37,99,235,0.42)]"
           >
             <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl">
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/60 to-transparent" />
-              <motion.div
-                animate={{ x: [0, 26, -12, 0], y: [0, -16, 12, 0], scale: [1, 1.15, 0.94, 1] }}
-                transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-                className="pointer-events-none absolute -right-14 -top-14 h-56 w-56 rounded-full bg-cyan-300/25 blur-2xl"
-              />
-              <motion.div
-                animate={{ x: [0, -20, 14, 0], y: [0, 14, -10, 0], scale: [1, 0.92, 1.12, 1] }}
-                transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-                className="pointer-events-none absolute -left-10 -bottom-16 h-48 w-48 rounded-full bg-emerald-300/20 blur-2xl"
-              />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/50 to-transparent" />
             </div>
 
             <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -809,7 +768,7 @@ export function DashboardView({
                 )}
               </div>
             </div>
-          </motion.div>
+          </div>
         </AnimatePresence>
       </div>
 
@@ -853,62 +812,20 @@ export function DashboardView({
             {monthCards.map((card, idx) => {
               const Icon = card.icon;
               return (
-                <motion.button
+                <button
                   key={`${currentCompany.companyId}-${currentMonthKey}-${card.label}`}
                   type="button"
-                  initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                  whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                  viewport={{ once: false, amount: 'some' }}
-                  transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
-                  whileHover={{ y: -4, scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
                   onClick={card.onClick}
-                  className={`animate-trending-bg group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left backdrop-blur-2xl transition-all duration-300 ${card.surface}`}
+                  className={`group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 hover:-translate-y-1 active:scale-[0.98] ${card.surface}`}
                 >
-                  {/* Top Specular Glass Rim & Continuous Shimmer Beam */}
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/95 to-transparent dark:via-white/30" />
-                  <motion.div
-                    animate={{ x: ['-130%', '220%'] }}
-                    transition={{
-                      duration: 3.6,
-                      repeat: Infinity,
-                      repeatDelay: 4 + idx * 0.45,
-                      ease: 'easeInOut',
-                    }}
-                    className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent dark:via-white/10"
-                  />
-
-                  {/* Live Moving Floating Aurora Orbs Inside Each Card */}
-                  <motion.div
-                    animate={{
-                      x: [0, 12, -8, 0],
-                      y: [0, -10, 8, 0],
-                      scale: [1, 1.24, 0.94, 1],
-                      opacity: [0.45, 0.8, 0.45],
-                    }}
-                    transition={{ duration: 5 + idx * 0.4, repeat: Infinity, ease: 'easeInOut' }}
-                    className={`pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full blur-2xl ${card.glow}`}
-                  />
-                  <motion.div
-                    animate={{
-                      x: [0, -10, 8, 0],
-                      y: [0, 8, -8, 0],
-                      scale: [1, 0.92, 1.18, 1],
-                      opacity: [0.35, 0.7, 0.35],
-                    }}
-                    transition={{ duration: 6 + idx * 0.45, repeat: Infinity, ease: 'easeInOut' }}
-                    className={`pointer-events-none absolute -left-6 -bottom-6 h-22 w-22 rounded-full blur-2xl ${card.glowTwo}`}
-                  />
-
-                  {/* Animated Card-Wise Sparkline Wave */}
                   <CardSparkWave path={card.wavePath} id={`mc-${idx}`} color={card.waveColor} />
 
                   <div className="relative z-10 flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider backdrop-blur-xs ${card.tagCls}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider ${card.tagCls}`}
                       >
-                        <span className={`h-1.5 w-1.5 rounded-full animate-pulse ${card.dotCls}`} />
+                        <span className={`h-1.5 w-1.5 rounded-full ${card.dotCls}`} />
                         {card.badgeTag}
                       </span>
                       <div className="mt-1.5 text-[11px] sm:text-xs font-bold leading-snug text-slate-700 dark:text-slate-200">
@@ -916,7 +833,7 @@ export function DashboardView({
                       </div>
                     </div>
                     <div
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-md transition-transform group-hover:scale-110 group-hover:rotate-3`}
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform duration-200 group-hover:scale-105`}
                     >
                       <Icon size={15} />
                     </div>
@@ -929,21 +846,15 @@ export function DashboardView({
                       suffix={card.suffix || ''}
                     />
                   </div>
-                </motion.button>
+                </button>
               );
             })}
           </div>
         )}
 
-        {/* Smooth Animated Progress Bars (Attendance % & Monthly Salary Earned) */}
+        {/* Progress Bars (Attendance % & Monthly Salary Earned) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 'some' }}
-            transition={{ duration: 0.35 }}
-            className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50"
-          >
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             <div className="mb-2 flex items-center justify-between text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                 <Percent size={14} className="text-emerald-600" />
@@ -954,23 +865,14 @@ export function DashboardView({
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800/70">
-              <motion.div
-                initial={{ width: 0 }}
-                whileInView={{ width: `${currentMonthStats.attendancePercentage}%` }}
-                viewport={{ once: false, amount: 'some' }}
-                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600"
+              <div
+                style={{ width: `${currentMonthStats.attendancePercentage}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 transition-[width] duration-500 ease-out"
               />
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: false, amount: 'some' }}
-            transition={{ duration: 0.35, delay: 0.05 }}
-            className="rounded-2xl border border-white/80 bg-white/60 p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50"
-          >
+          <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1 text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
                 <Wallet size={14} className="text-blue-600" />
@@ -982,20 +884,17 @@ export function DashboardView({
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-              <motion.div
-                initial={{ width: 0 }}
-                whileInView={{ width: `${earnedRatioPct}%` }}
-                viewport={{ once: false, amount: 'some' }}
-                transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
-                className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600"
+              <div
+                style={{ width: `${earnedRatioPct}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-blue-500 via-indigo-500 to-blue-600 transition-[width] duration-500 ease-out"
               />
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 
       {/* Active Company Employees: Current Month & Current Year Live Data */}
-      <section className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+      <section className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
@@ -1022,16 +921,11 @@ export function DashboardView({
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-            {employeePeriodRows.map(({ employee: emp, month, year }, idx) => (
-              <motion.div
+            {employeePeriodRows.map(({ employee: emp, month, year }) => (
+              <div
                 key={`${currentCompany.companyId}-emp-${emp.id}`}
-                initial={{ opacity: 0, y: 16, scale: 0.97 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: false, amount: 'some' }}
-                transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -3 }}
                 onClick={() => onNavigate('profile', emp.id)}
-                className="cursor-pointer rounded-2xl border border-white/75 bg-white/55 p-4 backdrop-blur-lg transition-all hover:border-blue-300/80 hover:bg-white/80 hover:shadow-md dark:border-slate-700/60 dark:bg-slate-800/45 dark:hover:bg-slate-800/70"
+                className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800"
               >
                 <div className="flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3 dark:border-slate-700">
                   <div className="flex min-w-0 items-center gap-3">
@@ -1103,14 +997,14 @@ export function DashboardView({
                     </div>
                   </div>
                 </div>
-              </motion.div>
+              </div>
             ))}
           </div>
         )}
       </section>
 
       {/* Live Quick Mark Attendance Section */}
-      <section className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+      <section className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
@@ -1239,44 +1133,38 @@ export function DashboardView({
         </div>
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-          {yearCards.map((card, idx) => {
+          {yearCards.map((card) => {
             const Icon = card.icon;
             return (
-              <motion.div
+              <div
                 key={`${currentCompany.companyId}-yr-${card.label}`}
-                initial={{ opacity: 0, y: 18, scale: 0.96 }}
-                whileInView={{ opacity: 1, y: 0, scale: 1 }}
-                viewport={{ once: false, amount: 'some' }}
-                transition={{ duration: 0.35, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1] }}
-                whileHover={{ y: -4, scale: 1.015 }}
-                className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-white/80 bg-white/60 p-3.5 sm:p-4 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,35,95,0.06)] transition-all hover:border-indigo-300/80 hover:bg-white/80 hover:shadow-lg dark:border-slate-700/60 dark:bg-slate-900/50 dark:hover:border-indigo-500/40 dark:hover:bg-slate-900/70"
+                className="group relative flex min-w-0 flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white/95 p-3.5 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/95"
               >
-                <div className={`pointer-events-none absolute -right-5 -top-5 h-20 w-20 rounded-full blur-2xl transition-opacity opacity-70 group-hover:opacity-100 ${card.glow}`} />
-                <div className="relative z-10 flex items-start justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <span className="text-[11px] sm:text-[11.5px] font-bold text-slate-600 dark:text-slate-300">
                     {card.label}
                   </span>
                   <div
-                    className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm transition-transform group-hover:scale-110`}
+                    className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-sm`}
                   >
                     <Icon size={14} />
                   </div>
                 </div>
-                <div className="relative z-10 mt-2.5 truncate text-base sm:text-2xl font-extrabold text-slate-900 dark:text-white">
+                <div className="mt-2.5 truncate text-base sm:text-2xl font-extrabold text-slate-900 dark:text-white">
                   <AnimatedCounter
                     value={card.value}
                     isCurrency={card.isCurrency}
                   />
                 </div>
-                <div className={`relative z-10 mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
-              </motion.div>
+                <div className={`mt-2.5 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75 transition-all group-hover:w-14 group-hover:opacity-100`} />
+              </div>
             );
           })}
         </div>
 
-        {/* Live Interactive Analytics Charts (Replay animation on scroll + live data sync) */}
+        {/* Analytics Charts */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             {(replayKey) => (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1387,7 +1275,7 @@ export function DashboardView({
             )}
           </ScrollAnimatedChartCard>
 
-          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             {(replayKey) => (
               <>
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -1509,7 +1397,7 @@ export function DashboardView({
 
         {/* Live Month Mix & Employee Earnings Visuals */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             {(replayKey) => (
               <>
                 <div className="mb-3 flex items-center justify-between">
@@ -1583,7 +1471,7 @@ export function DashboardView({
             )}
           </ScrollAnimatedChartCard>
 
-          <ScrollAnimatedChartCard className="rounded-3xl border border-white/80 bg-white/60 p-4 sm:p-5 backdrop-blur-xl shadow-[0_8px_32px_rgba(15,35,95,0.05)] dark:border-slate-700/60 dark:bg-slate-900/50">
+          <ScrollAnimatedChartCard className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
             {(replayKey) => (
               <>
                 <div className="mb-3 flex items-center justify-between">
