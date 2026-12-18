@@ -39,7 +39,6 @@ import { AnimatedCounter } from '../components/AnimatedCounter';
 import { Avatar } from '../components/Avatar';
 import { CompanyLogo } from '../components/CompanySwitcher';
 import {
-  calculateDurationFromDates,
   formatDisplayDate,
   formatMonthLabel,
 } from '../utils/dateUtils';
@@ -305,13 +304,6 @@ export function DashboardView({
     );
   }
 
-  const duration = calculateDurationFromDates(
-    currentCompany.joiningDate,
-    currentCompany.status === 'Inactive'
-      ? currentCompany.leavingDate || todayDate
-      : todayDate
-  );
-
   const monthCards = [
     {
       label: 'Total Active Employees',
@@ -523,13 +515,6 @@ export function DashboardView({
                   <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs font-semibold text-blue-50">
                     <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
                       Joined: <strong className="text-white">{formatDisplayDate(currentCompany.joiningDate)}</strong>
-                    </span>
-                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
-                      Monthly:{' '}
-                      <strong className="text-white">{formatCurrency(currentCompany.monthlySalary)}</strong>
-                    </span>
-                    <span className="rounded-xl border border-white/15 bg-white/10 px-2.5 py-1 backdrop-blur-xs">
-                      Duration: <strong className="text-white">{duration.formatted}</strong>
                     </span>
                   </div>
                 </div>
