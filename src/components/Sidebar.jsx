@@ -37,7 +37,9 @@ export function Sidebar({
         <div className="flex items-center gap-3 border-b border-slate-100 px-2 pb-4 mb-4 dark:border-slate-800">
           <div className="relative flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/30 ring-2 ring-blue-100 dark:ring-blue-900/50">
             <CalendarCheck size={20} strokeWidth={2.4} />
-            <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+            <span className="absolute -right-0.5 -top-0.5 flex h-2.5 w-2.5 items-center justify-center rounded-full border border-white bg-emerald-400">
+              <span className="live-dot text-emerald-300" style={{ width: '0.45rem', height: '0.45rem' }} />
+            </span>
           </div>
           <div>
             <div className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
@@ -94,7 +96,7 @@ export function Sidebar({
           <span className="truncate text-[10.5px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
             {currentCompany?.name || 'Workspace'} Earned
           </span>
-          <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+          <span className="live-dot text-emerald-500" style={{ width: '0.5rem', height: '0.5rem' }} />
         </div>
         <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
           {formatCurrency(stats?.totalSalaryEarned || 0)}

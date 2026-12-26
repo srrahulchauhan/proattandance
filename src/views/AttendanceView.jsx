@@ -5,8 +5,18 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
+  ExternalLink,
+  FileSpreadsheet,
+  History,
+  Loader2,
+  LogIn,
+  LogOut,
+  MapPin,
   Plus,
+  Search,
+  ShieldCheck,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -20,11 +30,19 @@ import {
 } from 'recharts';
 import { Avatar } from '../components/Avatar';
 import {
+  MONTH_NAMES,
   formatDisplayDate,
   formatMonthLabel,
   getMonthCalendarGrid,
   shiftMonth,
 } from '../utils/dateUtils';
+import { exportAttendanceHistoryExcel } from '../utils/exportReports';
+import {
+  buildGoogleMapsUrl,
+  formatCoords,
+  getRecordLocationInfo,
+  hasValidCoordinates,
+} from '../utils/locationUtils';
 import {
   CORE_ATTENDANCE_STATUSES,
   STATUS_META,
@@ -35,8 +53,10 @@ import {
 } from '../utils/salaryCalculations';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const YEARS = ['2024', '2025', '2026', '2027'];
 
 export function AttendanceView({
+  companies = [],
   currentCompany,
   employees,
   attendanceRecords,
@@ -47,16 +67,29 @@ export function AttendanceView({
   onChangeMonth,
   todayDate,
   policy,
+  gpsBusyKey,
   onQuickMark,
+  onCheckIn,
+  onCheckOut,
   onBulkMark,
   onOpenMarkModal,
   onDeleteAttendance,
+  onNotify,
 }) {
   const [subTab, setSubTab] = useState('calendar');
   const [selectedDate, setSelectedDate] = useState(todayDate);
   const [bulkDate, setBulkDate] = useState(todayDate);
   const [bulkStatuses, setBulkStatuses] = useState({});
   const [deleteTargetId, setDeleteTargetId] = useState(null);
+
+  // History & GPS Filter State
+  const [historyFilterMode, setHistoryFilterMode] = useState('monthly'); // 'daily' | 'monthly' | 'yearly' | 'all'
+  const [historyDate, setHistoryDate] = useState(todayDate);
+  const [historyMonth, setHistoryMonth] = useState(monthKey.slice(5, 7));
+  const [historyYear, setHistoryYear] = useState(monthKey.slice(0, 4));
+  const [historyEmpFilter, setHistoryEmpFilter] = useState('All');
+  const [historyStatusFilter, setHistoryStatusFilter] = useState('All');
+  const [historyQuery, setHistoryQuery] = useState('');
 
   const companyEmployees = useMemo(
     () => employees.filter((e) => e.companyId === currentCompany?.companyId),
@@ -65,6 +98,10 @@ export function AttendanceView({
   const activeEmployees = useMemo(
     () => companyEmployees.filter((e) => e.status === 'Active'),
     [companyEmployees]
+  );
+  const empMap = useMemo(
+    () => new Map(employees.map((e) => [e.id, e])),
+    [employees]
   );
 
   const selectedEmployee =
@@ -142,6 +179,110 @@ export function AttendanceView({
     });
   }, [companyEmployees, attendanceRecords, currentCompany, selectedDate, policy]);
 
+  // All company records for History & Complete Excel export
+  const companyAllRecords = useMemo(() => {
+    return attendanceRecords
+      .filter((r) => r.companyId === currentCompany?.companyId)
+      .slice()
+      .sort((a, b) => {
+        const cmp = (b.date || '').localeCompare(a.date || '');
+        if (cmp !== 0) return cmp;
+        return (b.updatedAt || b.markedAt || '').localeCompare(a.updatedAt || a.markedAt || '');
+      });
+  }, [attendanceRecords, currentCompany]);
+
+  const filteredHistory = useMemo(() => {
+    const q = historyQuery.trim().toLowerCase();
+    return companyAllRecords.filter((rec) => {
+      if (historyFilterMode === 'daily' && rec.date !== historyDate) return false;
+      if (
+        historyFilterMode === 'monthly' &&
+        !(rec.date || '').startsWith(`${historyYear}-${historyMonth}`)
+      ) {
+        return false;
+      }
+      if (
+        historyFilterMode === 'yearly' &&
+        !(rec.date || '').startsWith(`${historyYear}-`)
+      ) {
+        return false;
+      }
+      if (historyEmpFilter !== 'All' && rec.employeeId !== historyEmpFilter) return false;
+      if (historyStatusFilter !== 'All') {
+        if (historyStatusFilter === 'Leave') {
+          if (!String(rec.status || '').includes('Leave')) return false;
+        } else if (rec.status !== historyStatusFilter) {
+          return false;
+        }
+      }
+      if (q) {
+        const emp = empMap.get(rec.employeeId);
+        const loc = getRecordLocationInfo(rec);
+        return (
+          (emp?.name || '').toLowerCase().includes(q) ||
+          (rec.employeeId || '').toLowerCase().includes(q) ||
+          (rec.status || '').toLowerCase().includes(q) ||
+          (loc?.address || '').toLowerCase().includes(q) ||
+          (rec.notes || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [
+    companyAllRecords,
+    historyFilterMode,
+    historyDate,
+    historyYear,
+    historyMonth,
+    historyEmpFilter,
+    historyStatusFilter,
+    historyQuery,
+    empMap,
+  ]);
+
+  const historyStats = useMemo(() => {
+    let present = 0;
+    let halfDay = 0;
+    let absent = 0;
+    let leave = 0;
+    let gpsVerified = 0;
+    let countable = 0;
+    let units = 0;
+
+    for (const r of filteredHistory) {
+      if (getRecordLocationInfo(r)) gpsVerified += 1;
+      if (r.status === 'Present') {
+        present += 1;
+        countable += 1;
+        units += 1;
+      } else if (r.status === 'Half Day') {
+        halfDay += 1;
+        countable += 1;
+        units += 0.5;
+      } else if (r.status === 'Absent') {
+        absent += 1;
+        countable += 1;
+      } else if (String(r.status || '').includes('Leave')) {
+        leave += 1;
+        countable += 1;
+        if (r.status === 'Paid Leave' || (r.status === 'Leave' && policy?.leavePaid)) {
+          units += 1;
+        }
+      }
+    }
+
+    const pct = countable > 0 ? Math.round((units / countable) * 100) : 0;
+    return {
+      total: filteredHistory.length,
+      present,
+      halfDay,
+      absent,
+      leave,
+      gpsVerified,
+      pct,
+    };
+  }, [filteredHistory, policy]);
+
   const handleBulkSave = () => {
     if (isCompanyInactive) return;
     const entries = activeEmployees.map((emp) => {
@@ -161,6 +302,36 @@ export function AttendanceView({
     onBulkMark(entries);
   };
 
+  const handleExportCompleteExcel = () => {
+    const file = exportAttendanceHistoryExcel({
+      records: companyAllRecords,
+      companies,
+      employees,
+      companyName: currentCompany?.name || 'attendance_pro',
+      periodLabel: 'complete_history',
+    });
+    onNotify?.(`Exported complete attendance history (${companyAllRecords.length} records) to ${file}`);
+  };
+
+  const handleExportFilteredExcel = () => {
+    const periodLabel =
+      historyFilterMode === 'daily'
+        ? historyDate
+        : historyFilterMode === 'monthly'
+        ? `${historyYear}_${historyMonth}`
+        : historyFilterMode === 'yearly'
+        ? historyYear
+        : 'complete_history';
+    const file = exportAttendanceHistoryExcel({
+      records: filteredHistory,
+      companies,
+      employees,
+      companyName: currentCompany?.name || 'attendance_pro',
+      periodLabel,
+    });
+    onNotify?.(`Exported ${filteredHistory.length} filtered attendance records to ${file}`);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -176,25 +347,30 @@ export function AttendanceView({
           </p>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {[
             { id: 'calendar', label: 'Calendar & Roster' },
+            { id: 'history', label: 'History & GPS', icon: History },
             { id: 'bulk', label: 'Bulk Mark' },
             { id: 'analytics', label: 'Employee Chart' },
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setSubTab(t.id)}
-              className={`rounded-xl px-3.5 py-2 text-xs font-bold transition ${
-                subTab === t.id
-                  ? 'bg-blue-600 text-white shadow-sm'
-                  : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
+          ].map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSubTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                  subTab === t.id
+                    ? 'bg-blue-600 text-white shadow-sm'
+                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                }`}
+              >
+                {Icon && <Icon size={13} />}
+                {t.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -292,7 +468,7 @@ export function AttendanceView({
 
             <div className="lg:col-span-5 space-y-4">
               <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold uppercase text-blue-600">
                       {formatDisplayDate(selectedDate)}
@@ -322,6 +498,7 @@ export function AttendanceView({
                       </div>
                     );
                   }
+                  const loc = getRecordLocationInfo(rec);
                   return (
                     <div className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/70">
                       <div className="flex justify-between text-xs">
@@ -330,16 +507,46 @@ export function AttendanceView({
                           {rec.status}
                         </span>
                       </div>
+                      {(rec.checkIn || rec.checkOut) && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-500">Check In / Out</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-200">
+                            {rec.checkIn || '—'} / {rec.checkOut || '—'}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex justify-between text-xs">
                         <span className="text-slate-500">Earned</span>
                         <span className="font-extrabold text-emerald-600">
                           {formatCurrency(rec.earnedAmount)}
                         </span>
                       </div>
+                      {loc && (
+                        <div className="rounded-xl border border-blue-100 bg-white p-2.5 text-[11px] space-y-1 dark:border-blue-900/50 dark:bg-slate-900">
+                          <div className="flex items-center justify-between gap-2 font-bold text-slate-800 dark:text-slate-200">
+                            <span className="flex items-center gap-1 font-mono">
+                              <MapPin size={12} className="text-blue-600" />
+                              {formatCoords(loc.latitude, loc.longitude)}
+                            </span>
+                            <a
+                              href={loc.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10.5px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                            >
+                              Maps
+                              <ExternalLink size={10} />
+                            </a>
+                          </div>
+                          {loc.address && (
+                            <p className="text-slate-600 dark:text-slate-300">{loc.address}</p>
+                          )}
+                        </div>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTargetId(rec.id)}
-                        className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600"
+                        className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600 dark:bg-slate-900"
                       >
                         <Trash2 size={13} />
                         Delete Record
@@ -379,72 +586,609 @@ export function AttendanceView({
 
           {/* Date-wise Roster */}
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-            <h3 className="mb-3 text-base font-extrabold text-slate-900 dark:text-white">
-              Date-wise Attendance Roster — {formatDisplayDate(selectedDate)}
-            </h3>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                Date-wise Attendance Roster — {formatDisplayDate(selectedDate)}
+              </h3>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                <span className="live-dot text-blue-500" style={{ width: '0.42rem', height: '0.42rem' }} />
+                <ShieldCheck size={11} />
+                One-time GPS on mark
+              </span>
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {dailyRoster.map(({ employee, record }) => (
-                <div
-                  key={employee.id}
-                  className="flex flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/60"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <Avatar employee={employee} size={38} online={employee.status === 'Active'} />
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
-                          {employee.name}
-                        </div>
-                        <div className="text-[11px] font-medium text-slate-500">
-                          {record ? `${record.status} • ${formatCurrency(record.earnedAmount)}` : 'Unmarked'}
+              {dailyRoster.map(({ employee, record }) => {
+                const loc = getRecordLocationInfo(record);
+                const recKey = `${currentCompany?.companyId}_${employee.id}_${selectedDate}`;
+                const isCheckingIn = gpsBusyKey === `${recKey}_check-in`;
+                const isCheckingOut = gpsBusyKey === `${recKey}_check-out`;
+                const isBusyAny = Boolean(gpsBusyKey);
+                return (
+                  <div
+                    key={employee.id}
+                    className="flex flex-col gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/60"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <Avatar employee={employee} size={38} online={employee.status === 'Active'} />
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                            {employee.name}
+                          </div>
+                          <div className="text-[11px] font-medium text-slate-500">
+                            {record ? `${record.status} • ${formatCurrency(record.earnedAmount)}` : 'Unmarked'}
+                          </div>
                         </div>
                       </div>
+                      <div className="flex items-center gap-1">
+                        {!isCompanyInactive && employee.status === 'Active' && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenMarkModal(employee.id, selectedDate)}
+                            className="rounded-lg border border-slate-200 bg-white p-1.5 text-blue-600 dark:border-slate-700 dark:bg-slate-800"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                        )}
+                        {record && (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTargetId(record.id)}
+                            className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 dark:bg-slate-800"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1">
-                      {!isCompanyInactive && employee.status === 'Active' && (
-                        <button
-                          type="button"
-                          onClick={() => onOpenMarkModal(employee.id, selectedDate)}
-                          className="rounded-lg border border-slate-200 bg-white p-1.5 text-blue-600 dark:border-slate-700 dark:bg-slate-800"
-                        >
-                          <Edit3 size={13} />
-                        </button>
-                      )}
-                      {record && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTargetId(record.id)}
-                          className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 dark:bg-slate-800"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
 
-                  {!isCompanyInactive && employee.status === 'Active' && (
-                    <div className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700">
-                      {CORE_ATTENDANCE_STATUSES.map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => onQuickMark(employee.id, selectedDate, st)}
-                          className={`rounded-lg border py-1 text-[10.5px] font-extrabold transition ${
-                            record?.status === st
-                              ? 'border-blue-600 bg-blue-600 text-white'
-                              : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                          }`}
-                        >
-                          {st === 'Half Day' ? 'Half' : st}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
+                    {(record?.checkIn || record?.checkOut || loc) && (
+                      <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
+                        <span className="truncate">
+                          {record?.checkIn ? `In: ${record.checkIn}` : ''}
+                          {record?.checkIn && record?.checkOut ? ' • ' : ''}
+                          {record?.checkOut ? `Out: ${record.checkOut}` : ''}
+                        </span>
+                        {loc?.mapsUrl && (
+                          <a
+                            href={loc.mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                          >
+                            <MapPin size={10} />
+                            Maps
+                            <ExternalLink size={9} />
+                          </a>
+                        )}
+                      </div>
+                    )}
+
+                    {!isCompanyInactive && employee.status === 'Active' && (
+                      <>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          <button
+                            type="button"
+                            disabled={isBusyAny}
+                            onClick={() => onCheckIn?.(employee.id, selectedDate)}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[10.5px] font-extrabold text-emerald-700 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          >
+                            {isCheckingIn ? <Loader2 size={11} className="animate-spin" /> : <LogIn size={11} />}
+                            {isCheckingIn ? 'Locating...' : 'Check In'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusyAny}
+                            onClick={() => onCheckOut?.(employee.id, selectedDate)}
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 py-1.5 text-[10.5px] font-extrabold text-blue-700 disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+                          >
+                            {isCheckingOut ? <Loader2 size={11} className="animate-spin" /> : <LogOut size={11} />}
+                            {isCheckingOut ? 'Locating...' : 'Check Out'}
+                          </button>
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700">
+                          {CORE_ATTENDANCE_STATUSES.map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              disabled={isBusyAny}
+                              onClick={() => onQuickMark(employee.id, selectedDate, st)}
+                              className={`rounded-lg border py-1 text-[10.5px] font-extrabold transition disabled:opacity-60 ${
+                                record?.status === st
+                                  ? 'border-blue-600 bg-blue-600 text-white'
+                                  : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                              }`}
+                            >
+                              {st === 'Half Day' ? 'Half' : st}
+                            </button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </>
+      )}
+
+      {subTab === 'history' && (
+        <div className="space-y-4">
+          {/* History Filter & Export Toolbar */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Attendance History &amp; GPS Logs
+                </h2>
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Latitude, longitude, address, check-in/out times &amp; Google Maps links
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportFilteredExcel}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 active:scale-95 transition dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                >
+                  <FileSpreadsheet size={14} />
+                  Export Filtered ({filteredHistory.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportCompleteExcel}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm hover:opacity-95 active:scale-95 transition"
+                >
+                  <FileSpreadsheet size={14} />
+                  Export Complete Excel ({companyAllRecords.length})
+                </button>
+              </div>
+            </div>
+
+            {/* Daily / Monthly / Yearly / All Mode Switcher */}
+            <div className="grid grid-cols-4 gap-1.5 rounded-2xl bg-slate-100 p-1 dark:bg-slate-800">
+              {[
+                { id: 'daily', label: 'Daily' },
+                { id: 'monthly', label: 'Monthly' },
+                { id: 'yearly', label: 'Yearly' },
+                { id: 'all', label: 'All Time' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setHistoryFilterMode(m.id)}
+                  className={`rounded-xl py-2 text-xs font-bold transition ${
+                    historyFilterMode === m.id
+                      ? 'bg-white text-blue-700 shadow-xs dark:bg-slate-700 dark:text-white'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Filter Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {historyFilterMode === 'daily' && (
+                <input
+                  type="date"
+                  value={historyDate}
+                  onChange={(e) => setHistoryDate(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                />
+              )}
+
+              {historyFilterMode === 'monthly' && (
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    value={historyMonth}
+                    onChange={(e) => setHistoryMonth(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {MONTH_NAMES.map((mName, idx) => {
+                      const val = String(idx + 1).padStart(2, '0');
+                      return (
+                        <option key={val} value={val}>
+                          {mName}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <select
+                    value={historyYear}
+                    onChange={(e) => setHistoryYear(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  >
+                    {YEARS.map((y) => (
+                      <option key={y} value={y}>
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {historyFilterMode === 'yearly' && (
+                <select
+                  value={historyYear}
+                  onChange={(e) => setHistoryYear(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                >
+                  {YEARS.map((y) => (
+                    <option key={y} value={y}>
+                      Year {y}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <select
+                value={historyEmpFilter}
+                onChange={(e) => setHistoryEmpFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="All">All Employees ({companyEmployees.length})</option>
+                {companyEmployees.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.name} ({emp.id})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={historyStatusFilter}
+                onChange={(e) => setHistoryStatusFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                <option value="All">All Statuses</option>
+                <option value="Present">Present</option>
+                <option value="Absent">Absent</option>
+                <option value="Half Day">Half Day</option>
+                <option value="Leave">Leave</option>
+              </select>
+
+              <div
+                className={`flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2 dark:border-slate-700 dark:bg-slate-800 ${
+                  historyFilterMode === 'all' ? 'lg:col-span-2' : ''
+                }`}
+              >
+                <Search size={14} className="shrink-0 text-slate-400" />
+                <input
+                  type="text"
+                  value={historyQuery}
+                  onChange={(e) => setHistoryQuery(e.target.value)}
+                  placeholder="Search name, address, notes..."
+                  className="w-full bg-transparent text-xs font-medium dark:text-white focus:outline-none"
+                />
+                {historyQuery && (
+                  <button type="button" onClick={() => setHistoryQuery('')}>
+                    <X size={13} className="text-slate-400" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Filtered Summary Strip */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+              <div className="animate-fade-up rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/70">
+                <div className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {historyStats.total}
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Records</div>
+              </div>
+              <div className="animate-fade-up rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40" style={{ animationDelay: '40ms' }}>
+                <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {historyStats.present}
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Present</div>
+              </div>
+              <div className="animate-fade-up rounded-2xl bg-red-50 p-3 dark:bg-red-950/40" style={{ animationDelay: '80ms' }}>
+                <div className="text-lg font-extrabold text-red-700 dark:text-red-300">
+                  {historyStats.absent}
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Absent</div>
+              </div>
+              <div className="animate-fade-up rounded-2xl bg-indigo-50 p-3 dark:bg-indigo-950/40" style={{ animationDelay: '120ms' }}>
+                <div className="text-lg font-extrabold text-indigo-700 dark:text-indigo-300">
+                  {historyStats.pct}%
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Attendance</div>
+              </div>
+              <div className="animate-fade-up col-span-2 sm:col-span-1 rounded-2xl bg-blue-50 p-3 dark:bg-blue-950/40" style={{ animationDelay: '160ms' }}>
+                <div className="flex items-center justify-center gap-1.5 text-lg font-extrabold text-blue-700 dark:text-blue-300">
+                  <span className="live-dot text-blue-500" style={{ width: '0.45rem', height: '0.45rem' }} />
+                  {historyStats.gpsVerified}
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">GPS Logged</div>
+              </div>
+            </div>
+          </div>
+
+          {/* History Records List / Table */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {filteredHistory.length === 0 ? (
+              <div className="py-10 text-center text-xs font-semibold text-slate-400">
+                No attendance records match the selected filters.
+              </div>
+            ) : (
+              <>
+                {/* Mobile Card List (< md) */}
+                <div className="space-y-2.5 md:hidden">
+                  {filteredHistory.map((rec) => {
+                    const emp = empMap.get(rec.employeeId);
+                    const meta = STATUS_META[rec.status] || STATUS_META.Present;
+                    const loc = getRecordLocationInfo(rec);
+                    const inLoc = hasValidCoordinates(rec.checkInLocation)
+                      ? rec.checkInLocation
+                      : null;
+                    const outLoc = hasValidCoordinates(rec.checkOutLocation)
+                      ? rec.checkOutLocation
+                      : null;
+                    return (
+                      <div
+                        key={rec.id}
+                        className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                              {emp?.name || rec.employeeId}
+                            </div>
+                            <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                              {formatDisplayDate(rec.date)}
+                              {rec.markedTime ? ` • ${rec.markedTime}` : ''}
+                            </div>
+                          </div>
+                          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold ${meta.badge}`}>
+                            {rec.status}
+                          </span>
+                        </div>
+
+                        {(rec.checkIn || rec.checkOut) && (
+                          <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                            {rec.checkIn && (
+                              <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
+                                In: <strong>{rec.checkIn}</strong>
+                                {inLoc && (
+                                  <a
+                                    href={inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-1.5 inline-flex items-center gap-0.5 text-emerald-600"
+                                  >
+                                    <MapPin size={10} />
+                                    Map
+                                  </a>
+                                )}
+                              </span>
+                            )}
+                            {rec.checkOut && (
+                              <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
+                                Out: <strong>{rec.checkOut}</strong>
+                                {outLoc && (
+                                  <a
+                                    href={outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-1.5 inline-flex items-center gap-0.5 text-blue-600"
+                                  >
+                                    <MapPin size={10} />
+                                    Map
+                                  </a>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {loc ? (
+                          <div className="rounded-xl border border-blue-100 bg-white p-2.5 text-[11px] space-y-1 dark:border-blue-900/40 dark:bg-slate-900">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                                {formatCoords(loc.latitude, loc.longitude)}
+                              </span>
+                              {loc.accuracy != null && (
+                                <span className="text-[10px] font-bold text-emerald-600">
+                                  ±{loc.accuracy}m
+                                </span>
+                              )}
+                            </div>
+                            {loc.address && (
+                              <p className="text-slate-600 dark:text-slate-300 leading-snug">
+                                {loc.address}
+                              </p>
+                            )}
+                            <a
+                              href={loc.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                            >
+                              <MapPin size={11} />
+                              Open in Google Maps
+                              <ExternalLink size={10} />
+                            </a>
+                          </div>
+                        ) : (
+                          <div className="text-[11px] font-medium text-slate-400">
+                            No GPS coordinates recorded for this entry
+                          </div>
+                        )}
+
+                        <div className="flex items-center justify-between gap-2 pt-1">
+                          <span className="truncate text-[11px] text-slate-500">
+                            {rec.notes || ''}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {!isCompanyInactive && (
+                              <button
+                                type="button"
+                                onClick={() => onOpenMarkModal(rec.employeeId, rec.date)}
+                                className="rounded-lg border border-slate-200 bg-white p-1.5 text-blue-600 dark:border-slate-700 dark:bg-slate-900"
+                              >
+                                <Edit3 size={13} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTargetId(rec.id)}
+                              className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 dark:bg-slate-900"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop Table (>= md) */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full min-w-[860px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
+                        <th className="py-2.5 pr-3">Date &amp; Time</th>
+                        <th className="py-2.5 px-3">Employee</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3">Check In / Out</th>
+                        <th className="py-2.5 px-3">GPS Coordinates &amp; Address</th>
+                        <th className="py-2.5 px-3">Google Maps</th>
+                        <th className="py-2.5 pl-3 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredHistory.map((rec) => {
+                        const emp = empMap.get(rec.employeeId);
+                        const meta = STATUS_META[rec.status] || STATUS_META.Present;
+                        const loc = getRecordLocationInfo(rec);
+                        const inLoc = hasValidCoordinates(rec.checkInLocation)
+                          ? rec.checkInLocation
+                          : null;
+                        const outLoc = hasValidCoordinates(rec.checkOutLocation)
+                          ? rec.checkOutLocation
+                          : null;
+                        return (
+                          <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 align-top">
+                            <td className="py-3 pr-3 whitespace-nowrap">
+                              <div className="font-bold text-slate-900 dark:text-white">
+                                {formatDisplayDate(rec.date)}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {rec.markedTime || rec.checkIn || rec.checkOut || '—'}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <div className="font-bold text-slate-900 dark:text-white">
+                                {emp?.name || rec.employeeId}
+                              </div>
+                              <div className="text-[11px] text-slate-500">{rec.employeeId}</div>
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${meta.badge}`}>
+                                {rec.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap space-y-0.5">
+                              <div className="text-slate-700 dark:text-slate-300">
+                                In: <strong>{rec.checkIn || '—'}</strong>
+                                {inLoc && (
+                                  <a
+                                    href={inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-1.5 text-[10.5px] font-bold text-emerald-600 hover:underline"
+                                  >
+                                    (Map)
+                                  </a>
+                                )}
+                              </div>
+                              <div className="text-slate-700 dark:text-slate-300">
+                                Out: <strong>{rec.checkOut || '—'}</strong>
+                                {outLoc && (
+                                  <a
+                                    href={outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude)}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ml-1.5 text-[10.5px] font-bold text-blue-600 hover:underline"
+                                  >
+                                    (Map)
+                                  </a>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 max-w-xs">
+                              {loc ? (
+                                <div className="space-y-0.5">
+                                  <div className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                                    {formatCoords(loc.latitude, loc.longitude)}
+                                    {loc.accuracy != null && (
+                                      <span className="ml-1.5 font-sans text-[10px] font-semibold text-emerald-600">
+                                        ±{loc.accuracy}m
+                                      </span>
+                                    )}
+                                  </div>
+                                  {loc.address && (
+                                    <div className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
+                                      {loc.address}
+                                    </div>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">No GPS</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-3 whitespace-nowrap">
+                              {loc?.mapsUrl ? (
+                                <a
+                                  href={loc.mapsUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                                >
+                                  <MapPin size={12} />
+                                  Open Map
+                                  <ExternalLink size={10} />
+                                </a>
+                              ) : (
+                                <span className="text-slate-400">—</span>
+                              )}
+                            </td>
+                            <td className="py-3 pl-3 text-right whitespace-nowrap">
+                              <div className="inline-flex gap-1.5">
+                                {!isCompanyInactive && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onOpenMarkModal(rec.employeeId, rec.date)}
+                                    className="rounded-lg border border-slate-200 p-1.5 text-blue-600 hover:bg-blue-50 dark:border-slate-700"
+                                    title="Edit record"
+                                  >
+                                    <Edit3 size={13} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteTargetId(rec.id)}
+                                  className="rounded-lg border border-red-200 p-1.5 text-red-600 hover:bg-red-50"
+                                  title="Delete record"
+                                >
+                                  <Trash2 size={13} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
       )}
 
       {subTab === 'bulk' && (

@@ -10,12 +10,18 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
   Fingerprint,
   IndianRupee,
+  Loader2,
+  LogIn,
+  LogOut,
+  MapPin,
   Percent,
   PieChart as PieChartIcon,
   Plus,
   RotateCcw,
+  ShieldCheck,
   TrendingUp,
   UserCheck,
   UserPlus,
@@ -47,6 +53,7 @@ import {
   formatMonthLabel,
   shiftMonth,
 } from '../utils/dateUtils';
+import { getRecordLocationInfo } from '../utils/locationUtils';
 import {
   STATUS_META,
   calculateAttendanceRecord,
@@ -106,7 +113,9 @@ function HeroProfileSpotlight({ company, employees, onNavigate }) {
             <Avatar employee={spotlight} size={52} />
           )}
         </div>
-        <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full border-2 border-blue-700 bg-emerald-400" />
+        <span className="absolute -bottom-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-blue-700 bg-emerald-400">
+          <span className="live-dot text-emerald-200" style={{ width: '0.45rem', height: '0.45rem' }} />
+        </span>
       </div>
       <span className="mt-1 max-w-[68px] truncate rounded-full bg-white/20 px-2 py-0.5 text-[9.5px] font-extrabold text-white">
         {spotlight.name.split(' ')[0]}
@@ -172,6 +181,10 @@ export function DashboardView({
   onSelectCompany,
   onChangeDashboardMonth,
   onQuickMark,
+  onCheckIn,
+  onCheckOut,
+  gpsBusyKey,
+  captureGpsOnMark = true,
   onOpenMarkModal,
   onOpenAddEmployee,
   onOpenAddCompany,
@@ -482,9 +495,10 @@ export function DashboardView({
                       title="Click to select any previous or upcoming month"
                     >
                       <span
-                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                          isHistoricalMonth ? 'bg-amber-300' : 'bg-emerald-300'
+                        className={`live-dot ${
+                          isHistoricalMonth ? 'text-amber-300' : 'text-emerald-300'
                         }`}
+                        style={{ width: '0.42rem', height: '0.42rem' }}
                       />
                       <span className="whitespace-nowrap">{formatMonthLabel(currentMonthKey)}</span>
                       <ChevronDown
@@ -566,7 +580,7 @@ export function DashboardView({
                               >
                                 {mName}
                                 {isCurrentReal && !isSelected && (
-                                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                  <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-500 live-blink" />
                                 )}
                               </button>
                             );
@@ -597,9 +611,9 @@ export function DashboardView({
                     onClick={() =>
                       onOpenMarkModal(companyEmployees[0]?.id, todayDate)
                     }
-                    className="inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-white/60 bg-white/95 px-2.5 py-1.5 sm:px-3.5 text-[10.5px] sm:text-xs font-extrabold text-blue-700 shadow-md shadow-blue-950/20 hover:bg-white active:scale-95 transition"
+                    className="btn-live-sheen inline-flex shrink-0 items-center justify-center gap-1 rounded-full border border-white/60 bg-white/95 px-2.5 py-1.5 sm:px-3.5 text-[10.5px] sm:text-xs font-extrabold text-blue-700 shadow-md shadow-blue-950/20 hover:bg-white active:scale-95 transition"
                   >
-                    <Fingerprint size={13} />
+                    <Fingerprint size={13} className="live-blink text-blue-600" />
                     <span className="whitespace-nowrap">Mark Attendance</span>
                   </button>
                 ) : (
@@ -653,21 +667,22 @@ export function DashboardView({
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
-            {monthCards.map((card) => {
+            {monthCards.map((card, idx) => {
               const Icon = card.icon;
               return (
                 <button
                   key={`${currentCompany.companyId}-${currentMonthKey}-${card.label}`}
                   type="button"
                   onClick={card.onClick}
-                  className="group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900"
+                  style={{ animationDelay: `${Math.min(idx, 9) * 35}ms` }}
+                  className="animate-fade-up group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md active:scale-[0.97] dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="truncate text-[11px] sm:text-xs font-bold leading-snug text-slate-500 dark:text-slate-400">
+                    <span className="line-clamp-2 text-[11px] sm:text-xs font-bold leading-snug text-slate-500 dark:text-slate-400">
                       {card.label}
                     </span>
                     <div
-                      className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-xs`}
+                      className={`flex h-7 w-7 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-xs transition-transform duration-200 group-hover:scale-110`}
                     >
                       <Icon size={14} />
                     </div>
@@ -679,7 +694,7 @@ export function DashboardView({
                       suffix={card.suffix || ''}
                     />
                   </div>
-                  <div className={`mt-2 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent} opacity-75`} />
+                  <div className={`live-bar-pulse mt-2 h-1 w-8 rounded-full bg-gradient-to-r ${card.accent}`} />
                 </button>
               );
             })}
@@ -844,17 +859,36 @@ export function DashboardView({
             <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
               Quick Mark Attendance — {formatDisplayDate(todayDate)}
             </h3>
-            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-              Active employees in {currentCompany.name}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span>Active employees in {currentCompany.name}</span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                <span
+                  className={`live-dot ${captureGpsOnMark ? 'text-emerald-500' : 'text-slate-400'}`}
+                  style={{ width: '0.42rem', height: '0.42rem' }}
+                />
+                <ShieldCheck size={11} />
+                {captureGpsOnMark
+                  ? 'One-time GPS on mark • No background tracking'
+                  : 'GPS auto-capture off'}
+              </span>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onNavigate('employees')}
-            className="text-xs font-bold text-blue-600 hover:underline"
-          >
-            Manage Employees →
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate('attendance')}
+              className="text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              GPS History →
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('employees')}
+              className="text-xs font-bold text-blue-600 hover:underline"
+            >
+              Manage Employees →
+            </button>
+          </div>
         </div>
 
         {isCompanyInactive ? (
@@ -882,11 +916,17 @@ export function DashboardView({
               const raw = quickMarkMap.get(emp.id);
               const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
               const meta = calc ? STATUS_META[calc.status] || STATUS_META.Present : null;
+              const loc = getRecordLocationInfo(raw);
+              const recKey = `${currentCompany.companyId}_${emp.id}_${todayDate}`;
+              const isCheckingIn = gpsBusyKey === `${recKey}_check-in`;
+              const isCheckingOut = gpsBusyKey === `${recKey}_check-out`;
+              const isMarking = gpsBusyKey === `${recKey}_mark`;
+              const isBusyAny = Boolean(gpsBusyKey);
               return (
                 <div
                   key={emp.id}
                   onClick={() => onNavigate('profile', emp.id)}
-                  className="flex cursor-pointer flex-col gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-shadow hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800"
+                  className="flex cursor-pointer flex-col gap-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 transition-shadow hover:border-blue-300 hover:bg-white hover:shadow-md dark:border-slate-800 dark:bg-slate-800/60 dark:hover:bg-slate-800"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
@@ -918,6 +958,69 @@ export function DashboardView({
                     )}
                   </div>
 
+                  {/* Check-In / Check-Out & GPS Summary */}
+                  {(raw?.checkIn || raw?.checkOut || loc) && (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <span className="truncate">
+                        {raw?.checkIn ? `In: ${raw.checkIn}` : ''}
+                        {raw?.checkIn && raw?.checkOut ? ' • ' : ''}
+                        {raw?.checkOut ? `Out: ${raw.checkOut}` : ''}
+                        {!raw?.checkIn && !raw?.checkOut && raw?.markedTime
+                          ? `Marked: ${raw.markedTime}`
+                          : ''}
+                      </span>
+                      {loc?.mapsUrl && (
+                        <a
+                          href={loc.mapsUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={loc.address || 'Open GPS location in Google Maps'}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                        >
+                          <MapPin size={10} />
+                          Maps
+                          <ExternalLink size={9} />
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  {/* One-click Check In / Check Out (captures GPS once on click) */}
+                  <div
+                    className="grid grid-cols-2 gap-1.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      disabled={isBusyAny}
+                      onClick={() => onCheckIn?.(emp.id, todayDate)}
+                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 active:scale-95 transition disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                    >
+                      {isCheckingIn ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <LogIn size={12} />
+                      )}
+                      {isCheckingIn ? 'Locating...' : 'Check In'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusyAny}
+                      onClick={() => onCheckOut?.(emp.id, todayDate)}
+                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 active:scale-95 transition disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+                    >
+                      {isCheckingOut ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : (
+                        <LogOut size={12} />
+                      )}
+                      {isCheckingOut ? 'Locating...' : 'Check Out'}
+                    </button>
+                  </div>
+
                   <div
                     className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2.5 dark:border-slate-700"
                     onClick={(e) => e.stopPropagation()}
@@ -931,15 +1034,16 @@ export function DashboardView({
                       <button
                         key={b.code}
                         type="button"
+                        disabled={isBusyAny}
                         onClick={() => onQuickMark(emp.id, todayDate, b.st)}
-                        className={`min-h-[38px] rounded-xl border py-2 text-xs font-extrabold transition active:scale-95 ${
+                        className={`min-h-[36px] rounded-xl border py-1.5 text-xs font-extrabold transition active:scale-95 disabled:opacity-60 ${
                           calc?.status === b.st
                             ? `${b.cls} shadow-xs`
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                         }`}
                         title={b.st}
                       >
-                        {b.code}
+                        {isMarking && calc?.status === b.st ? '...' : b.code}
                       </button>
                     ))}
                   </div>
@@ -962,6 +1066,7 @@ export function DashboardView({
             </h2>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <span className="live-dot text-indigo-500" style={{ width: '0.45rem', height: '0.45rem' }} />
             Year {currentYear} • Attendance {currentYearStats.attendancePercentage}%
           </span>
         </div>

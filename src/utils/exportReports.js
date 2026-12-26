@@ -11,6 +11,11 @@ import {
   calculateEmployeeMonthlySummary,
   formatCurrency,
 } from './salaryCalculations';
+import {
+  buildGoogleMapsUrl,
+  getRecordLocationInfo,
+  hasValidCoordinates,
+} from './locationUtils';
 
 function formatPDFCurrency(amount) {
   return formatCurrency(amount, 'Rs. ');
@@ -141,18 +146,61 @@ export function buildAllWorkbookSheets({
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const sheet4 = [
-    ['Attendance ID', 'Date', 'Company', 'Employee ID', 'Employee Name', 'Status', 'Check In', 'Check Out', 'Notes'],
-    ...scopedAttendance.map((r) => [
-      r.attendanceId || r.id,
-      formatDDMMYYYY(r.date),
-      companyMap.get(r.companyId) || '',
-      r.employeeId,
-      empMap.get(r.employeeId)?.name || r.employeeId,
-      r.status,
-      r.checkIn || '',
-      r.checkOut || '',
-      r.notes || '',
-    ]),
+    [
+      'Attendance ID',
+      'Date',
+      'Marked Time',
+      'Company',
+      'Employee ID',
+      'Employee Name',
+      'Status',
+      'Check In',
+      'Check Out',
+      'Latitude',
+      'Longitude',
+      'Accuracy (m)',
+      'Address',
+      'Google Maps Link',
+      'Check-In Location',
+      'Check-Out Location',
+      'Notes',
+    ],
+    ...scopedAttendance.map((r) => {
+      const loc = getRecordLocationInfo(r);
+      const lat = loc?.latitude ?? '';
+      const lng = loc?.longitude ?? '';
+      const mapsUrl = loc?.mapsUrl || buildGoogleMapsUrl(lat, lng);
+      const checkInLoc = r.checkInLocation?.address
+        ? `${r.checkInLocation.address} (${r.checkInLocation.latitude}, ${r.checkInLocation.longitude})`
+        : hasValidCoordinates(r.checkInLocation)
+        ? `${r.checkInLocation.latitude}, ${r.checkInLocation.longitude}`
+        : '';
+      const checkOutLoc = r.checkOutLocation?.address
+        ? `${r.checkOutLocation.address} (${r.checkOutLocation.latitude}, ${r.checkOutLocation.longitude})`
+        : hasValidCoordinates(r.checkOutLocation)
+        ? `${r.checkOutLocation.latitude}, ${r.checkOutLocation.longitude}`
+        : '';
+
+      return [
+        r.attendanceId || r.id,
+        formatDDMMYYYY(r.date),
+        r.markedTime || r.checkIn || r.checkOut || '',
+        companyMap.get(r.companyId) || '',
+        r.employeeId,
+        empMap.get(r.employeeId)?.name || r.employeeId,
+        r.status,
+        r.checkIn || '',
+        r.checkOut || '',
+        lat,
+        lng,
+        loc?.accuracy ?? '',
+        loc?.address || '',
+        mapsUrl || '',
+        checkInLoc,
+        checkOutLoc,
+        r.notes || '',
+      ];
+    }),
   ];
 
   // 5. Salary Calculation
@@ -316,7 +364,7 @@ export function buildAllWorkbookSheets({
     { name: 'Dashboard Summary', data: sheet1, currencyCols: [1] },
     { name: 'Company Details', data: sheet2, currencyCols: [10, 11] },
     { name: 'Employee Details', data: sheet3, currencyCols: [9, 10] },
-    { name: 'Attendance Records', data: sheet4, currencyCols: [] },
+    { name: 'Attendance Records', data: sheet4, currencyCols: [], linkCols: [13] },
     { name: 'Salary Calculation', data: sheet5, currencyCols: [3, 9, 10, 11] },
     { name: 'Salary Payments', data: sheet6, currencyCols: [6] },
     { name: 'Pending Payments', data: sheet7, currencyCols: [2, 3, 4] },
@@ -355,12 +403,19 @@ export function exportCompleteExcelWorkbook(params) {
         ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }),
       };
 
-      // Apply INR currency formatting to numeric currency columns
+      // Apply INR currency formatting to numeric currency columns & hyperlinks for Maps URLs
       for (let r = 1; r <= range.e.r; r += 1) {
         for (const c of s.currencyCols || []) {
           const ref = XLSX.utils.encode_cell({ r, c });
           if (ws[ref] && (typeof ws[ref].v === 'number' || ws[ref].f)) {
             ws[ref].z = '"₹"#,##0';
+          }
+        }
+        for (const c of s.linkCols || []) {
+          const ref = XLSX.utils.encode_cell({ r, c });
+          const val = ws[ref]?.v;
+          if (typeof val === 'string' && /^https?:\/\//.test(val)) {
+            ws[ref].l = { Target: val, Tooltip: 'Open location in Google Maps' };
           }
         }
       }
@@ -374,6 +429,126 @@ export function exportCompleteExcelWorkbook(params) {
     .toLowerCase();
   const filename = `${fileCompany}_complete_report_${params.dateFilter.year}_${params.dateFilter.month}.xlsx`;
   XLSX.writeFile(workbook, filename);
+  return filename;
+}
+
+export function exportAttendanceHistoryExcel({
+  records,
+  companies = [],
+  employees = [],
+  companyName = 'All_Companies',
+  periodLabel = 'complete_history',
+}) {
+  const companyMap = new Map(companies.map((c) => [c.companyId, c.name]));
+  const empMap = new Map(employees.map((e) => [e.id, e]));
+
+  const sorted = (records || [])
+    .slice()
+    .sort((a, b) => {
+      const dateCmp = (b.date || '').localeCompare(a.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (b.updatedAt || b.markedAt || '').localeCompare(a.updatedAt || a.markedAt || '');
+    });
+
+  const headers = [
+    'Date',
+    'Marked Time',
+    'Employee ID',
+    'Employee Name',
+    'Company',
+    'Status',
+    'Check In',
+    'Check Out',
+    'Latitude',
+    'Longitude',
+    'Accuracy (m)',
+    'Address',
+    'Google Maps Link',
+    'Check-In Latitude',
+    'Check-In Longitude',
+    'Check-In Address',
+    'Check-In Maps Link',
+    'Check-Out Latitude',
+    'Check-Out Longitude',
+    'Check-Out Address',
+    'Check-Out Maps Link',
+    'Notes',
+  ];
+
+  const rows = sorted.map((r) => {
+    const loc = getRecordLocationInfo(r);
+    const inLoc = hasValidCoordinates(r.checkInLocation) ? r.checkInLocation : null;
+    const outLoc = hasValidCoordinates(r.checkOutLocation) ? r.checkOutLocation : null;
+    const mainMapsUrl = loc?.mapsUrl || '';
+    const inMapsUrl = inLoc ? inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude) : '';
+    const outMapsUrl = outLoc ? outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude) : '';
+
+    return [
+      formatDDMMYYYY(r.date),
+      r.markedTime || r.checkIn || r.checkOut || '',
+      r.employeeId,
+      empMap.get(r.employeeId)?.name || r.employeeId,
+      companyMap.get(r.companyId) || '',
+      r.status,
+      r.checkIn || '',
+      r.checkOut || '',
+      loc?.latitude ?? '',
+      loc?.longitude ?? '',
+      loc?.accuracy ?? '',
+      loc?.address || '',
+      mainMapsUrl,
+      inLoc?.latitude ?? '',
+      inLoc?.longitude ?? '',
+      inLoc?.address || '',
+      inMapsUrl,
+      outLoc?.latitude ?? '',
+      outLoc?.longitude ?? '',
+      outLoc?.address || '',
+      outMapsUrl,
+      r.notes || '',
+    ];
+  });
+
+  const aoa = [headers, ...rows];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!cols'] = headers.map((header, idx) => {
+    let maxLen = Math.max(12, header.length + 3);
+    for (const row of rows) {
+      const str = String(row[idx] ?? '');
+      if (str.length + 3 > maxLen) maxLen = Math.min(44, str.length + 3);
+    }
+    return { wch: maxLen };
+  });
+  ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+
+  if (rows.length > 0) {
+    const range = XLSX.utils.decode_range(ws['!ref']);
+    ws['!autofilter'] = {
+      ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }),
+    };
+    const linkColIndices = [12, 16, 20];
+    for (let r = 1; r <= range.e.r; r += 1) {
+      for (const c of linkColIndices) {
+        const ref = XLSX.utils.encode_cell({ r, c });
+        const val = ws[ref]?.v;
+        if (typeof val === 'string' && /^https?:\/\//.test(val)) {
+          ws[ref].l = { Target: val, Tooltip: 'Open in Google Maps' };
+        }
+      }
+    }
+  }
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Attendance History');
+
+  const safeCompany = String(companyName || 'attendance')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .toLowerCase();
+  const safePeriod = String(periodLabel || 'history')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .toLowerCase();
+  const filename = `${safeCompany}_attendance_${safePeriod}.xlsx`;
+  XLSX.writeFile(wb, filename);
   return filename;
 }
 

@@ -7,9 +7,11 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
+  ExternalLink,
   History,
   IndianRupee,
   Mail,
+  MapPin,
   Phone,
   PlusCircle,
   Trash2,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { MONTH_NAMES, formatDisplayDate, formatMonthLabel } from '../utils/dateUtils';
+import { getRecordLocationInfo } from '../utils/locationUtils';
 import {
   STATUS_META,
   calculateEmployeeMonthlySummary,
@@ -369,11 +372,12 @@ export function EmployeeSalaryProfileView({
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left text-xs sm:text-sm">
+              <table className="w-full min-w-[700px] text-left text-xs sm:text-sm">
                 <thead>
                   <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
                     <th className="py-2.5 pr-3">Date</th>
                     <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Time &amp; GPS</th>
                     <th className="py-2.5 px-3">Units</th>
                     <th className="py-2.5 px-3">Daily Rate</th>
                     <th className="py-2.5 px-3">Earned</th>
@@ -383,16 +387,37 @@ export function EmployeeSalaryProfileView({
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {rows.map((row) => {
-                    const meta = STATUS_META[row.status];
+                    const meta = STATUS_META[row.status] || STATUS_META.Present;
+                    const loc = getRecordLocationInfo(row);
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 pr-3 font-bold text-slate-800 dark:text-white">
+                        <td className="py-3 pr-3 font-bold text-slate-800 dark:text-white whitespace-nowrap">
                           {formatDisplayDate(row.date)}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}>
                             {row.status}
                           </span>
+                        </td>
+                        <td className="py-3 px-3 text-xs">
+                          <div className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                            {row.checkIn || row.checkOut
+                              ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
+                              : row.markedTime || '—'}
+                          </div>
+                          {loc?.mapsUrl && (
+                            <a
+                              href={loc.mapsUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={loc.address || 'Open in Google Maps'}
+                              className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-extrabold text-blue-600 hover:underline dark:text-blue-400"
+                            >
+                              <MapPin size={10} />
+                              Open Map
+                              <ExternalLink size={9} />
+                            </a>
+                          )}
                         </td>
                         <td className="py-3 px-3 font-semibold">{row.dayUnits}x</td>
                         <td className="py-3 px-3 font-semibold">{formatCurrency(row.appliedRate)}</td>
@@ -400,7 +425,7 @@ export function EmployeeSalaryProfileView({
                           {formatCurrency(row.earnedAmount)}
                         </td>
                         <td className="py-3 px-3 font-bold text-xs">{row.paymentStatus}</td>
-                        <td className="py-3 pl-3 text-right">
+                        <td className="py-3 pl-3 text-right whitespace-nowrap">
                           <div className="inline-flex gap-1.5">
                             <button
                               type="button"

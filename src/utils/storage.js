@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   googleClientId: '',
   googleAccessToken: '',
   notificationsEnabled: true,
+  captureGpsOnMark: true,
 };
 
 export function buildEmptySaaSState() {

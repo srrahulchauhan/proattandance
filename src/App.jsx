@@ -1,10 +1,16 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, X } from 'lucide-react';
 import { BottomNav } from './components/BottomNav';
 import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
 import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
+import {
+  captureOneTimeLocation,
+  extractLocationSnapshot,
+  formatTime12h,
+  hasValidCoordinates,
+} from './utils/locationUtils';
 import {
   calculateAttendanceRecord,
   calculateCompanyDashboardStats,
@@ -156,14 +162,17 @@ export function App() {
     remainingPayable: 0,
   });
 
+  // GPS capture indicator (one-time per mark action)
+  const [gpsBusyKey, setGpsBusyKey] = useState(null);
+
   // Toast
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
 
-  const showToast = (msg) => {
-    setToast(msg);
+  const showToast = (msg, tone = 'success') => {
+    setToast({ msg, tone });
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(null), 3400);
+    toastTimer.current = window.setTimeout(() => setToast(null), tone === 'warning' ? 4800 : 3600);
   };
 
   // Synchronous + effect-backed LocalStorage persistence
@@ -512,84 +521,222 @@ export function App() {
     showToast(`Deleted employee ${employeeId}`);
   };
 
-  // Attendance Actions (Guarded for Active Company & Active Employee)
-  const handleSaveAttendance = (payload) => {
-    const comp = appState.companies.find((c) => c.companyId === payload.companyId);
-    const emp = appState.employees.find((e) => e.id === payload.employeeId);
+  // Attendance Actions (Guarded for Active Company & Active Employee, preserves existing GPS/check-in/out records)
+  const handleSaveAttendance = (payload, options = {}) => {
+    const stateNow = appStateRef.current;
+    const comp = stateNow.companies.find((c) => c.companyId === payload.companyId);
+    const emp = stateNow.employees.find((e) => e.id === payload.employeeId);
     const companyId = emp?.companyId || payload.companyId;
     const key = `${companyId}_${payload.employeeId}_${payload.date}`;
-    const existed = appState.attendanceRecords.some((r) => r.id === key);
+    const existing = stateNow.attendanceRecords.find((r) => r.id === key);
+    const existed = Boolean(existing);
 
     if (comp?.status === 'Inactive') {
-      showToast('Cannot mark attendance on an Inactive company');
+      showToast('Cannot mark attendance on an Inactive company', 'warning');
       return;
     }
     if (emp?.status === 'Inactive' && !existed) {
-      showToast('Cannot mark new attendance for an Inactive employee');
+      showToast('Cannot mark new attendance for an Inactive employee', 'warning');
       return;
     }
 
-    const nowIso = new Date().toISOString();
-    const normalizedPayload = { ...payload, companyId };
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const incomingHasCoords = hasValidCoordinates(payload);
+    const mergedRecord = {
+      ...(existing || {}),
+      ...payload,
+      companyId,
+      id: key,
+      attendanceId: key,
+      markedTime: payload.markedTime || existing?.markedTime || payload.checkIn || payload.checkOut || formatTime12h(now),
+      markedAt: payload.markedAt || existing?.markedAt || nowIso,
+      latitude: incomingHasCoords ? payload.latitude : existing?.latitude ?? null,
+      longitude: incomingHasCoords ? payload.longitude : existing?.longitude ?? null,
+      accuracy: incomingHasCoords ? payload.accuracy : existing?.accuracy ?? null,
+      address: incomingHasCoords ? payload.address : existing?.address || '',
+      mapsUrl: incomingHasCoords ? payload.mapsUrl : existing?.mapsUrl || '',
+      locationCapturedAt: incomingHasCoords
+        ? payload.locationCapturedAt || nowIso
+        : existing?.locationCapturedAt || null,
+      locationStatus: payload.locationStatus || (incomingHasCoords ? 'captured' : existing?.locationStatus || ''),
+      checkInLocation: payload.checkInLocation || existing?.checkInLocation || null,
+      checkOutLocation: payload.checkOutLocation || existing?.checkOutLocation || null,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    };
+
     const calc = emp
-      ? calculateAttendanceRecord(normalizedPayload, emp, appState.policy)
+      ? calculateAttendanceRecord(mergedRecord, emp, stateNow.policy)
       : { earnedAmount: 0 };
 
     commitAppState((prev) => {
-      const existing = prev.attendanceRecords.find((r) => r.id === key);
+      const prevExisting = prev.attendanceRecords.find((r) => r.id === key);
+      const nextRec = {
+        ...mergedRecord,
+        createdAt: prevExisting?.createdAt || mergedRecord.createdAt,
+      };
       return {
         ...prev,
         currentCompanyId: companyId,
         attendanceRecords: deduplicateAttendance([
           ...prev.attendanceRecords,
-          {
-            ...normalizedPayload,
-            id: key,
-            attendanceId: key,
-            createdAt: existing?.createdAt || nowIso,
-            updatedAt: nowIso,
-          },
+          nextRec,
         ]),
       };
     });
 
-    setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
-    showToast(
-      existed
-        ? `Updated ${emp?.name || payload.employeeId} (${payload.status})`
-        : `Marked ${payload.status} for ${emp?.name || payload.employeeId} • +${formatCurrency(
-            calc.earnedAmount
-          )}`
+    if (!options.keepModalOpen) {
+      setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
+    }
+    if (!options.silent) {
+      const locNote =
+        payload.locationStatus === 'captured' && payload.address
+          ? ` • GPS: ${payload.address.split(',').slice(0, 2).join(',')}`
+          : payload.locationError
+          ? ` • ${payload.locationError}`
+          : '';
+      showToast(
+        (options.customToast ||
+          (existed
+            ? `Updated ${emp?.name || payload.employeeId} (${payload.status})`
+            : `Marked ${payload.status} for ${emp?.name || payload.employeeId} • +${formatCurrency(
+                calc.earnedAmount
+              )}`)) + locNote,
+        payload.locationError ? 'warning' : 'success'
+      );
+    }
+  };
+
+  // One-click Mark / Check-In / Check-Out with single-shot GPS capture (no continuous tracking)
+  const handleQuickMarkWithGPS = async (empId, dt, status, action = 'mark') => {
+    const stateNow = appStateRef.current;
+    const comp = stateNow.companies.find((c) => c.companyId === currentCompany?.companyId);
+    const emp = stateNow.employees.find((e) => e.id === empId);
+    if (!comp || !emp) return;
+    if (comp.status === 'Inactive') {
+      showToast('Cannot mark attendance on an Inactive company', 'warning');
+      return;
+    }
+    const key = `${comp.companyId}_${empId}_${dt}`;
+    const existing = stateNow.attendanceRecords.find((r) => r.id === key);
+    if (emp.status === 'Inactive' && !existing) {
+      showToast('Cannot mark new attendance for an Inactive employee', 'warning');
+      return;
+    }
+    if (gpsBusyKey) return;
+
+    const shouldCaptureGps = stateNow.settings?.captureGpsOnMark !== false;
+    setGpsBusyKey(`${key}_${action}`);
+    let loc = null;
+    try {
+      if (shouldCaptureGps) {
+        loc = await captureOneTimeLocation();
+      }
+    } finally {
+      setGpsBusyKey(null);
+    }
+
+    const now = new Date();
+    const timeNow = loc?.time || formatTime12h(now);
+    const nowIso = loc?.capturedAt || now.toISOString();
+    const snapshot = loc?.ok ? extractLocationSnapshot(loc) : null;
+
+    let nextStatus = status || existing?.status || 'Present';
+    let nextCheckIn = existing?.checkIn || '';
+    let nextCheckOut = existing?.checkOut || '';
+    let nextCheckInLoc = existing?.checkInLocation || null;
+    let nextCheckOutLoc = existing?.checkOutLocation || null;
+    let toastLabel = '';
+
+    if (action === 'check-in') {
+      nextStatus = 'Present';
+      nextCheckIn = timeNow;
+      if (snapshot) nextCheckInLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
+      toastLabel = `Checked in ${emp.name} at ${timeNow}`;
+    } else if (action === 'check-out') {
+      nextStatus =
+        existing?.status === 'Half Day' || existing?.status === 'Present'
+          ? existing.status
+          : 'Present';
+      nextCheckIn = existing?.checkIn || timeNow;
+      nextCheckOut = timeNow;
+      if (snapshot) nextCheckOutLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
+      toastLabel = `Checked out ${emp.name} at ${timeNow}`;
+    } else {
+      if (nextStatus === 'Present' || nextStatus === 'Half Day') {
+        nextCheckIn = existing?.checkIn || timeNow;
+        nextCheckOut = existing?.checkOut || '';
+        if (snapshot && !nextCheckInLoc) {
+          nextCheckInLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
+        }
+      } else {
+        nextCheckIn = '';
+        nextCheckOut = '';
+      }
+      toastLabel = `Marked ${nextStatus} for ${emp.name} at ${timeNow}`;
+    }
+
+    handleSaveAttendance(
+      {
+        companyId: comp.companyId,
+        employeeId: empId,
+        date: dt,
+        status: nextStatus,
+        checkIn: nextCheckIn,
+        checkOut: nextCheckOut,
+        markedTime: timeNow,
+        markedAt: nowIso,
+        latitude: snapshot?.latitude ?? existing?.latitude ?? null,
+        longitude: snapshot?.longitude ?? existing?.longitude ?? null,
+        accuracy: snapshot?.accuracy ?? existing?.accuracy ?? null,
+        address: snapshot?.address ?? existing?.address ?? '',
+        mapsUrl: snapshot?.mapsUrl ?? existing?.mapsUrl ?? '',
+        locationCapturedAt: snapshot?.capturedAt ?? existing?.locationCapturedAt ?? null,
+        locationStatus: loc ? loc.status : shouldCaptureGps ? '' : 'skipped',
+        locationError: loc && !loc.ok ? loc.error : '',
+        checkInLocation: nextCheckInLoc,
+        checkOutLocation: nextCheckOutLoc,
+        notes: existing?.notes || '',
+      },
+      { customToast: toastLabel }
     );
   };
 
   const handleBulkMark = (entries) => {
     if (currentCompany?.status === 'Inactive') {
-      showToast('Bulk attendance disabled on Inactive company');
+      showToast('Bulk attendance disabled on Inactive company', 'warning');
       return;
     }
-    const nowIso = new Date().toISOString();
-    commitAppState((prev) => ({
-      ...prev,
-      attendanceRecords: deduplicateAttendance([
-        ...prev.attendanceRecords,
-        ...entries.map((entry) => ({
-          ...entry,
-          id: `${entry.companyId}_${entry.employeeId}_${entry.date}`,
-          attendanceId: `${entry.companyId}_${entry.employeeId}_${entry.date}`,
-          checkIn:
-            entry.status === 'Present' || entry.status === 'Half Day' ? '09:15 AM' : '',
-          checkOut:
-            entry.status === 'Present'
-              ? '06:00 PM'
-              : entry.status === 'Half Day'
-              ? '01:30 PM'
-              : '',
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        })),
-      ]),
-    }));
+    const now = new Date();
+    const nowIso = now.toISOString();
+    const timeNow = formatTime12h(now);
+    commitAppState((prev) => {
+      const existingMap = new Map(prev.attendanceRecords.map((r) => [r.id, r]));
+      return {
+        ...prev,
+        attendanceRecords: deduplicateAttendance([
+          ...prev.attendanceRecords,
+          ...entries.map((entry) => {
+            const key = `${entry.companyId}_${entry.employeeId}_${entry.date}`;
+            const existing = existingMap.get(key);
+            const isWorking = entry.status === 'Present' || entry.status === 'Half Day';
+            return {
+              ...(existing || {}),
+              ...entry,
+              id: key,
+              attendanceId: key,
+              checkIn: isWorking ? existing?.checkIn || timeNow : '',
+              checkOut: isWorking ? existing?.checkOut || '' : '',
+              markedTime: existing?.markedTime || timeNow,
+              markedAt: existing?.markedAt || nowIso,
+              createdAt: existing?.createdAt || nowIso,
+              updatedAt: nowIso,
+            };
+          }),
+        ]),
+      };
+    });
     showToast(`Saved bulk attendance for ${entries.length} employees`);
   };
 
@@ -733,10 +880,20 @@ export function App() {
         />
 
         {toast && (
-          <div className="fixed bottom-24 left-4 right-4 lg:bottom-auto lg:top-20 lg:left-auto lg:right-6 lg:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl dark:bg-blue-600">
-            <span className="flex items-center gap-2">
-              <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-              <span>{toast}</span>
+          <div
+            className={`fixed bottom-24 left-4 right-4 lg:bottom-auto lg:top-20 lg:left-auto lg:right-6 lg:max-w-md z-50 flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold text-white shadow-xl ${
+              toast.tone === 'warning'
+                ? 'bg-amber-700 dark:bg-amber-600'
+                : 'bg-slate-900 dark:bg-blue-600'
+            }`}
+          >
+            <span className="flex items-start gap-2">
+              {toast.tone === 'warning' ? (
+                <AlertCircle size={16} className="mt-0.5 text-amber-200 shrink-0" />
+              ) : (
+                <CheckCircle2 size={16} className="mt-0.5 text-emerald-400 shrink-0" />
+              )}
+              <span>{typeof toast === 'string' ? toast : toast.msg}</span>
             </span>
             <button type="button" onClick={() => setToast(null)}>
               <X size={15} />
@@ -764,20 +921,16 @@ export function App() {
                   onSelectCompany={handleSelectCompany}
                   onChangeDashboardMonth={handleChangeDashboardMonth}
                   onQuickMark={(empId, dt, st) =>
-                    handleSaveAttendance({
-                      companyId: currentCompany.companyId,
-                      employeeId: empId,
-                      date: dt,
-                      status: st,
-                      checkIn: st === 'Present' || st === 'Half Day' ? '09:15 AM' : '',
-                      checkOut:
-                        st === 'Present'
-                          ? '06:00 PM'
-                          : st === 'Half Day'
-                          ? '01:30 PM'
-                          : '',
-                    })
+                    handleQuickMarkWithGPS(empId, dt, st, 'mark')
                   }
+                  onCheckIn={(empId, dt) =>
+                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-in')
+                  }
+                  onCheckOut={(empId, dt) =>
+                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-out')
+                  }
+                  gpsBusyKey={gpsBusyKey}
+                  captureGpsOnMark={appState.settings?.captureGpsOnMark !== false}
                   onOpenMarkModal={openMarkModalSafe}
                   onOpenAddEmployee={() =>
                     setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
@@ -869,6 +1022,7 @@ export function App() {
 
               {currentView === 'attendance' && (
                 <AttendanceView
+                  companies={appState.companies}
                   currentCompany={currentCompany}
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
@@ -879,24 +1033,20 @@ export function App() {
                   onChangeMonth={setAttendanceMonthKey}
                   todayDate={todayDate}
                   policy={appState.policy}
+                  gpsBusyKey={gpsBusyKey}
                   onQuickMark={(empId, dt, st) =>
-                    handleSaveAttendance({
-                      companyId: currentCompany.companyId,
-                      employeeId: empId,
-                      date: dt,
-                      status: st,
-                      checkIn: st === 'Present' || st === 'Half Day' ? '09:15 AM' : '',
-                      checkOut:
-                        st === 'Present'
-                          ? '06:00 PM'
-                          : st === 'Half Day'
-                          ? '01:30 PM'
-                          : '',
-                    })
+                    handleQuickMarkWithGPS(empId, dt, st, 'mark')
+                  }
+                  onCheckIn={(empId, dt) =>
+                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-in')
+                  }
+                  onCheckOut={(empId, dt) =>
+                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-out')
                   }
                   onBulkMark={handleBulkMark}
                   onOpenMarkModal={openMarkModalSafe}
                   onDeleteAttendance={handleDeleteAttendance}
+                  onNotify={showToast}
                 />
               )}
 

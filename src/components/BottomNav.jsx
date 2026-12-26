@@ -20,9 +20,9 @@ const MOBILE_NAV = [
 
 export function BottomNav({ currentView, onNavigate }) {
   return (
-    <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 transform-gpu flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
+    <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 transform-gpu flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
       <nav
-        className="pointer-events-auto grid w-full max-w-lg grid-cols-6 items-center rounded-[26px] border border-slate-200/80 bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(15,35,95,0.14)] dark:border-slate-700/80 dark:bg-slate-900/95"
+        className="pointer-events-auto grid w-full max-w-md grid-cols-6 items-center gap-0.5 rounded-[28px] border border-white/80 bg-white/92 p-1.5 shadow-[0_14px_38px_rgba(15,35,95,0.18),0_2px_6px_rgba(15,35,95,0.06)] ring-1 ring-slate-200/70 dark:border-slate-700/70 dark:bg-slate-900/92 dark:ring-slate-800/80"
         aria-label="App Bottom Navigation"
       >
         {MOBILE_NAV.map((item) => {
@@ -36,28 +36,38 @@ export function BottomNav({ currentView, onNavigate }) {
               key={item.id}
               type="button"
               onClick={() => onNavigate(item.id)}
-              className="group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1.5 transition-transform duration-150 active:scale-90"
+              aria-current={active ? 'page' : undefined}
+              className="group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1 transition-transform duration-150 active:scale-90 focus:outline-none"
             >
-              <div className="relative flex h-8 w-11 items-center justify-center rounded-2xl">
-                {active && (
+              {/* iPhone-style rounded squircle icon tile */}
+              <div className="relative flex h-9 w-10 items-center justify-center rounded-[13px]">
+                {active ? (
                   <motion.span
                     layoutId="mobileNavActivePill"
-                    transition={{ type: 'spring', stiffness: 420, damping: 28 }}
-                    className="absolute inset-0 rounded-2xl bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 shadow-md shadow-blue-600/35"
+                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
+                    className="absolute inset-0 rounded-[13px] bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 shadow-[0_6px_16px_rgba(37,99,235,0.42)] ring-1 ring-white/30"
                   />
+                ) : (
+                  <span className="absolute inset-0 rounded-[13px] bg-slate-100/80 transition-colors group-hover:bg-blue-50 dark:bg-slate-800/80 dark:group-hover:bg-slate-700/70" />
                 )}
                 <Icon
                   size={18}
-                  strokeWidth={active ? 2.4 : 1.9}
+                  strokeWidth={active ? 2.35 : 1.9}
                   className={`relative z-10 transition-colors duration-150 ${
                     active
                       ? 'text-white'
-                      : 'text-slate-500 group-hover:text-slate-700 dark:text-slate-400'
+                      : 'text-slate-600 group-hover:text-blue-600 dark:text-slate-300'
                   }`}
                 />
+                {active && (
+                  <span
+                    className="live-dot absolute -right-0.5 -top-0.5 z-20 text-emerald-300"
+                    style={{ width: '0.4rem', height: '0.4rem' }}
+                  />
+                )}
               </div>
               <span
-                className={`max-w-full truncate text-[10px] leading-none transition-colors ${
+                className={`max-w-full truncate text-[9.5px] tracking-tight leading-none transition-colors ${
                   active
                     ? 'font-extrabold text-blue-700 dark:text-blue-400'
                     : 'font-semibold text-slate-500 dark:text-slate-400'

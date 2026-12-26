@@ -58,8 +58,9 @@ export function SaaSHeader({
 
           <span
             title="All changes auto-save to LocalStorage"
-            className="hidden sm:inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
           >
+            <span className="live-dot text-emerald-500" style={{ width: '0.45rem', height: '0.45rem' }} />
             <CheckCircle2 size={12} />
             <span>Auto-saved</span>
           </span>

@@ -93,6 +93,25 @@ export function SettingsView({
               />
             </label>
           ))}
+
+          <label className="flex cursor-pointer items-center justify-between rounded-2xl border border-blue-200/80 bg-blue-50/50 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/30">
+            <div className="pr-3">
+              <div className="text-sm font-bold text-slate-900 dark:text-white">
+                Auto-Capture GPS When Marking
+              </div>
+              <div className="text-xs text-slate-600 dark:text-slate-300">
+                Requests location permission once per mark, check-in, or check-out. Never tracks continuously.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={settings?.captureGpsOnMark !== false}
+              onChange={(e) =>
+                onUpdateSettings({ captureGpsOnMark: e.target.checked })
+              }
+              className="h-5 w-5 shrink-0 accent-blue-600"
+            />
+          </label>
         </div>
 
         {/* Google Sheets OAuth & Storage */}
