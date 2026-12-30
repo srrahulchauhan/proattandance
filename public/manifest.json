@@ -1,7 +1,7 @@
 {
   "name": "Attendance Pro — Attendance & Daily Salary",
   "short_name": "Attendance Pro",
-  "description": "Mobile-responsive Attendance Pro with one-time GPS tracking, Google Maps history, and Excel export.",
+  "description": "Mobile-responsive Attendance Pro with individual shift management, payroll, and Excel export.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

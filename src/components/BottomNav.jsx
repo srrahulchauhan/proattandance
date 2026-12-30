@@ -20,9 +20,9 @@ const MOBILE_NAV = [
 
 export function BottomNav({ currentView, onNavigate }) {
   return (
-    <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 transform-gpu flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
+    <div className="pointer-events-none fixed bottom-0 left-0 right-0 z-30 flex justify-center px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] lg:hidden">
       <nav
-        className="pointer-events-auto grid w-full max-w-md grid-cols-6 items-center gap-0.5 rounded-[28px] border border-white/80 bg-white/92 p-1.5 shadow-[0_14px_38px_rgba(15,35,95,0.18),0_2px_6px_rgba(15,35,95,0.06)] ring-1 ring-slate-200/70 dark:border-slate-700/70 dark:bg-slate-900/92 dark:ring-slate-800/80"
+        className="pointer-events-auto grid w-full max-w-lg grid-cols-6 items-center gap-0.5 rounded-3xl border border-slate-200/80 bg-white/95 px-1 py-1.5 shadow-[0_8px_28px_rgba(15,23,42,0.12)] backdrop-blur-md dark:border-slate-700/80 dark:bg-slate-900/95"
         aria-label="App Bottom Navigation"
       >
         {MOBILE_NAV.map((item) => {
@@ -37,40 +37,31 @@ export function BottomNav({ currentView, onNavigate }) {
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={active ? 'page' : undefined}
-              className="group relative flex flex-col items-center justify-center gap-1 rounded-2xl py-1 transition-transform duration-150 active:scale-90 focus:outline-none"
+              className="group relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1 transition-transform duration-150 active:scale-95 focus:outline-none"
             >
-              {/* iPhone-style rounded squircle icon tile */}
-              <div className="relative flex h-9 w-10 items-center justify-center rounded-[13px]">
-                {active ? (
+              <div className="relative flex h-8 w-9 items-center justify-center rounded-xl">
+                {active && (
                   <motion.span
                     layoutId="mobileNavActivePill"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                    className="absolute inset-0 rounded-[13px] bg-gradient-to-br from-blue-500 via-blue-600 to-indigo-600 shadow-[0_6px_16px_rgba(37,99,235,0.42)] ring-1 ring-white/30"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-xl bg-blue-600 shadow-sm shadow-blue-600/30"
                   />
-                ) : (
-                  <span className="absolute inset-0 rounded-[13px] bg-slate-100/80 transition-colors group-hover:bg-blue-50 dark:bg-slate-800/80 dark:group-hover:bg-slate-700/70" />
                 )}
                 <Icon
                   size={18}
-                  strokeWidth={active ? 2.35 : 1.9}
+                  strokeWidth={active ? 2.25 : 1.9}
                   className={`relative z-10 transition-colors duration-150 ${
                     active
                       ? 'text-white'
-                      : 'text-slate-600 group-hover:text-blue-600 dark:text-slate-300'
+                      : 'text-slate-500 group-hover:text-blue-600 dark:text-slate-400'
                   }`}
                 />
-                {active && (
-                  <span
-                    className="live-dot absolute -right-0.5 -top-0.5 z-20 text-emerald-300"
-                    style={{ width: '0.4rem', height: '0.4rem' }}
-                  />
-                )}
               </div>
               <span
-                className={`max-w-full truncate text-[9.5px] tracking-tight leading-none transition-colors ${
+                className={`max-w-full truncate text-[10.5px] leading-none tracking-tight transition-colors ${
                   active
-                    ? 'font-extrabold text-blue-700 dark:text-blue-400'
-                    : 'font-semibold text-slate-500 dark:text-slate-400'
+                    ? 'font-bold text-blue-700 dark:text-blue-400'
+                    : 'font-medium text-slate-500 dark:text-slate-400'
                 }`}
               >
                 {item.label}

@@ -12,11 +12,6 @@ import {
   formatCurrency,
 } from './salaryCalculations';
 import {
-  buildGoogleMapsUrl,
-  getRecordLocationInfo,
-  hasValidCoordinates,
-} from './locationUtils';
-import {
   evaluateAttendanceAgainstShift,
   formatDurationHM,
   formatShiftTimingLabel,
@@ -188,21 +183,12 @@ export function buildAllWorkbookSheets({
       'Working Hours',
       'Overtime',
       'Short Hours',
-      'Latitude',
-      'Longitude',
-      'Accuracy (m)',
-      'Address',
-      'Google Maps Link',
       'Notes',
     ],
     ...scopedAttendance.map((r) => {
       const emp = empMap.get(r.employeeId);
       const effShift = r.shiftSnapshot || getEffectiveShiftForEmployee(emp, r.date, shifts, activeShiftId);
       const ev = evaluateAttendanceAgainstShift(r, effShift);
-      const loc = getRecordLocationInfo(r);
-      const lat = loc?.latitude ?? '';
-      const lng = loc?.longitude ?? '';
-      const mapsUrl = loc?.mapsUrl || buildGoogleMapsUrl(lat, lng);
 
       return [
         r.attendanceId || r.id,
@@ -220,11 +206,6 @@ export function buildAllWorkbookSheets({
         ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
         ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',
         ev.shortMinutes > 0 ? formatDurationHM(ev.shortMinutes) : '',
-        lat,
-        lng,
-        loc?.accuracy ?? '',
-        loc?.address || '',
-        mapsUrl || '',
         r.notes || '',
       ];
     }),
@@ -466,7 +447,7 @@ export function buildAllWorkbookSheets({
     { name: 'Dashboard Summary', data: sheet1, currencyCols: [1] },
     { name: 'Company Details', data: sheet2, currencyCols: [10, 11] },
     { name: 'Employee Details', data: sheet3, currencyCols: [12, 13] },
-    { name: 'Attendance Records', data: sheet4, currencyCols: [], linkCols: [19] },
+    { name: 'Attendance Records', data: sheet4, currencyCols: [] },
     { name: 'Salary Calculation', data: sheet5, currencyCols: [3, 9, 10, 11] },
     { name: 'Salary Payments', data: sheet6, currencyCols: [6] },
     { name: 'Pending Payments', data: sheet7, currencyCols: [2, 3, 4] },
@@ -507,19 +488,12 @@ export function exportCompleteExcelWorkbook(params) {
         ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }),
       };
 
-      // Apply INR currency formatting to numeric currency columns & hyperlinks for Maps URLs
+      // Apply INR currency formatting to numeric currency columns
       for (let r = 1; r <= range.e.r; r += 1) {
         for (const c of s.currencyCols || []) {
           const ref = XLSX.utils.encode_cell({ r, c });
           if (ws[ref] && (typeof ws[ref].v === 'number' || ws[ref].f)) {
             ws[ref].z = '"₹"#,##0';
-          }
-        }
-        for (const c of s.linkCols || []) {
-          const ref = XLSX.utils.encode_cell({ r, c });
-          const val = ws[ref]?.v;
-          if (typeof val === 'string' && /^https?:\/\//.test(val)) {
-            ws[ref].l = { Target: val, Tooltip: 'Open location in Google Maps' };
           }
         }
       }
@@ -571,19 +545,6 @@ export function exportAttendanceHistoryExcel({
     'Working Hours',
     'Overtime',
     'Short Hours',
-    'Latitude',
-    'Longitude',
-    'Accuracy (m)',
-    'Address',
-    'Google Maps Link',
-    'Check-In Latitude',
-    'Check-In Longitude',
-    'Check-In Address',
-    'Check-In Maps Link',
-    'Check-Out Latitude',
-    'Check-Out Longitude',
-    'Check-Out Address',
-    'Check-Out Maps Link',
     'Notes',
   ];
 
@@ -592,12 +553,6 @@ export function exportAttendanceHistoryExcel({
     const effShift =
       r.shiftSnapshot || getEffectiveShiftForEmployee(emp, r.date, shifts, activeShiftId);
     const ev = evaluateAttendanceAgainstShift(r, effShift);
-    const loc = getRecordLocationInfo(r);
-    const inLoc = hasValidCoordinates(r.checkInLocation) ? r.checkInLocation : null;
-    const outLoc = hasValidCoordinates(r.checkOutLocation) ? r.checkOutLocation : null;
-    const mainMapsUrl = loc?.mapsUrl || '';
-    const inMapsUrl = inLoc ? inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude) : '';
-    const outMapsUrl = outLoc ? outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude) : '';
 
     return [
       formatDDMMYYYY(r.date),
@@ -614,19 +569,6 @@ export function exportAttendanceHistoryExcel({
       ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
       ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',
       ev.shortMinutes > 0 ? formatDurationHM(ev.shortMinutes) : '',
-      loc?.latitude ?? '',
-      loc?.longitude ?? '',
-      loc?.accuracy ?? '',
-      loc?.address || '',
-      mainMapsUrl,
-      inLoc?.latitude ?? '',
-      inLoc?.longitude ?? '',
-      inLoc?.address || '',
-      inMapsUrl,
-      outLoc?.latitude ?? '',
-      outLoc?.longitude ?? '',
-      outLoc?.address || '',
-      outMapsUrl,
       r.notes || '',
     ];
   });
@@ -648,16 +590,6 @@ export function exportAttendanceHistoryExcel({
     ws['!autofilter'] = {
       ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }),
     };
-    const linkColIndices = [18, 22, 26];
-    for (let r = 1; r <= range.e.r; r += 1) {
-      for (const c of linkColIndices) {
-        const ref = XLSX.utils.encode_cell({ r, c });
-        const val = ws[ref]?.v;
-        if (typeof val === 'string' && /^https?:\/\//.test(val)) {
-          ws[ref].l = { Target: val, Tooltip: 'Open in Google Maps' };
-        }
-      }
-    }
   }
 
   const wb = XLSX.utils.book_new();

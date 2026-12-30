@@ -19,8 +19,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { formatDisplayDate } from '../utils/dateUtils';
-import { formatTime12h } from '../utils/locationUtils';
+import { formatDisplayDate, formatTime12h } from '../utils/dateUtils';
 import {
   SHIFT_TYPE_META,
   formatDurationHM,
@@ -224,12 +223,10 @@ export function ShiftsView({
         </div>
       )}
 
-      {/* Immutability Guarantee Strip */}
-      <div className="flex items-start gap-2.5 rounded-2xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs font-semibold text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
-        <ShieldCheck size={17} className="mt-0.5 shrink-0 text-blue-600 dark:text-blue-400" />
-        <span>
-          <strong>History Protected:</strong> Every attendance record saves its own shift snapshot. Changing or modifying the active shift applies only to future attendance and never alters previous records.
-        </span>
+      {/* Short History Note */}
+      <div className="flex items-center gap-2 rounded-2xl border border-blue-200/70 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+        <ShieldCheck size={15} className="shrink-0 text-blue-600 dark:text-blue-400" />
+        <span>Shift changes apply only to future attendance — past records stay locked.</span>
       </div>
 
       {subTab === 'shifts' ? (
@@ -244,7 +241,7 @@ export function ShiftsView({
             return (
               <div
                 key={shift.shiftId}
-                className={`group flex flex-col justify-between rounded-3xl border bg-white p-5 shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md dark:bg-slate-900 ${
+                className={`group flex flex-col justify-between rounded-3xl border bg-white p-5 shadow-xs transition-all duration-150 hover:shadow-md dark:bg-slate-900 ${
                   isCurrent
                     ? 'border-blue-500/80 ring-2 ring-blue-500/15'
                     : 'border-slate-200/80 dark:border-slate-800'
@@ -266,12 +263,12 @@ export function ShiftsView({
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${meta.badge}`}
+                            className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${meta.badge}`}
                           >
                             {shift.type}
                           </span>
                           {breakdown.isOvernight && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10.5px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
                               <Moon size={10} />
                               Overnight
                             </span>
@@ -281,7 +278,7 @@ export function ShiftsView({
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-bold ${
                         isCurrent
                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
                           : isInactive
@@ -289,7 +286,7 @@ export function ShiftsView({
                           : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
                       }`}
                     >
-                      {isCurrent ? 'In Use' : shift.status}
+                      {isCurrent ? 'Default' : shift.status}
                     </span>
                   </div>
 
@@ -301,30 +298,30 @@ export function ShiftsView({
                       <span>
                         {breakdown.end12h}
                         {breakdown.isOvernight ? (
-                          <span className="ml-1 text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                          <span className="ml-1 text-[10.5px] font-bold text-indigo-600 dark:text-indigo-400">
                             (+1d)
                           </span>
                         ) : null}
                       </span>
                     </div>
-                    <div className="mt-2 grid grid-cols-3 gap-1.5 text-center text-[11px]">
-                      <div className="rounded-xl bg-white py-1.5 px-1 dark:bg-slate-900">
+                    <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-center text-xs">
+                      <div className="rounded-xl bg-white py-2 px-1 dark:bg-slate-900">
                         <div className="font-extrabold text-slate-900 dark:text-white">
                           {formatDurationHM(breakdown.expectedWorkMinutes)}
                         </div>
-                        <div className="text-[9.5px] font-semibold text-slate-400">Target</div>
+                        <div className="text-[10.5px] font-medium text-slate-400">Target</div>
                       </div>
-                      <div className="rounded-xl bg-white py-1.5 px-1 dark:bg-slate-900">
+                      <div className="rounded-xl bg-white py-2 px-1 dark:bg-slate-900">
                         <div className="font-extrabold text-slate-900 dark:text-white">
                           {breakdown.breakMinutes}m
                         </div>
-                        <div className="text-[9.5px] font-semibold text-slate-400">Break</div>
+                        <div className="text-[10.5px] font-medium text-slate-400">Break</div>
                       </div>
-                      <div className="rounded-xl bg-white py-1.5 px-1 dark:bg-slate-900">
+                      <div className="rounded-xl bg-white py-2 px-1 dark:bg-slate-900">
                         <div className="font-extrabold text-slate-900 dark:text-white">
                           {shift.gracePeriod ?? 15}m
                         </div>
-                        <div className="text-[9.5px] font-semibold text-slate-400">Grace</div>
+                        <div className="text-[10.5px] font-medium text-slate-400">Grace</div>
                       </div>
                     </div>
                   </div>

@@ -21,7 +21,6 @@ export const DEFAULT_SETTINGS = {
   googleClientId: '',
   googleAccessToken: '',
   notificationsEnabled: true,
-  captureGpsOnMark: true,
 };
 
 export function buildEmptySaaSState() {
@@ -899,19 +898,40 @@ export function loadSaaSState() {
         shiftHistory: Array.isArray(emp.shiftHistory) ? emp.shiftHistory : [],
       }));
 
+      const attendanceRecords = (
+        Array.isArray(parsed.attendanceRecords) ? parsed.attendanceRecords : []
+      ).map((rec) => {
+        if (!rec || typeof rec !== 'object') return rec;
+        const {
+          latitude: _lat,
+          longitude: _lng,
+          accuracy: _acc,
+          address: _addr,
+          mapsUrl: _maps,
+          locationCapturedAt: _locAt,
+          locationStatus: _locSt,
+          locationError: _locErr,
+          checkInLocation: _inLoc,
+          checkOutLocation: _outLoc,
+          ...cleanRec
+        } = rec;
+        return cleanRec;
+      });
+
+      const { captureGpsOnMark: _dropGps, ...cleanParsedSettings } =
+        parsed.settings || {};
+
       return {
         companies: Array.isArray(parsed.companies) ? parsed.companies : [],
         currentCompanyId,
         employees,
-        attendanceRecords: Array.isArray(parsed.attendanceRecords)
-          ? parsed.attendanceRecords
-          : [],
+        attendanceRecords,
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
         shifts,
         activeShiftId,
         shiftHistory: Array.isArray(parsed.shiftHistory) ? parsed.shiftHistory : [],
         policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) },
-        settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
+        settings: { ...DEFAULT_SETTINGS, ...cleanParsedSettings },
         counters: {
           company: Number(parsed.counters?.company || 1),
           employee: Number(parsed.counters?.employee || 1),

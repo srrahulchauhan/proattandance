@@ -57,32 +57,25 @@ export function CompanySwitcher({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex h-9 sm:h-10 max-w-[185px] sm:max-w-[250px] items-center gap-1.5 sm:gap-2 rounded-xl border border-slate-200/90 bg-white px-2 py-1 sm:px-2.5 shadow-2xs transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-500 active:scale-[0.98]"
+        className="flex h-10 max-w-[200px] sm:max-w-[250px] items-center gap-2 rounded-xl border border-slate-200 bg-white px-2.5 shadow-2xs transition hover:border-blue-300 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-500 active:scale-[0.98]"
       >
-        <CompanyLogo company={currentCompany} size={24} />
-        <div className="min-w-0 text-left">
-          <div className="hidden sm:block text-[9px] font-bold uppercase leading-none tracking-wider text-slate-400 dark:text-slate-400">
-            Current Company
-          </div>
-          <div className="flex items-center gap-1 sm:mt-0.5">
-            <span className="max-w-[82px] sm:max-w-[132px] truncate text-xs font-extrabold leading-tight text-slate-900 dark:text-white">
-              {currentCompany?.name || 'Select Company'}
-            </span>
-            {currentCompany && (
-              <span
-                className={`shrink-0 rounded-full px-1.5 py-0.5 text-[8.5px] sm:text-[9px] font-extrabold leading-none ${
-                  currentCompany.status === 'Active'
-                    ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
-                }`}
-              >
-                {currentCompany.status}
-              </span>
-            )}
-          </div>
+        <CompanyLogo company={currentCompany} size={26} />
+        <div className="min-w-0 flex items-center gap-1.5 text-left">
+          <span className="max-w-[110px] sm:max-w-[155px] truncate text-xs sm:text-sm font-bold leading-tight text-slate-900 dark:text-white">
+            {currentCompany?.name || 'Select Company'}
+          </span>
+          {currentCompany && (
+            <span
+              className={`h-2 w-2 shrink-0 rounded-full ${
+                currentCompany.status === 'Active' ? 'bg-emerald-500' : 'bg-slate-400'
+              }`}
+              title={currentCompany.status}
+              aria-label={currentCompany.status}
+            />
+          )}
         </div>
         <ChevronDown
-          size={14}
+          size={15}
           className={`shrink-0 text-slate-400 transition-transform duration-200 ${
             open ? 'rotate-180' : ''
           }`}

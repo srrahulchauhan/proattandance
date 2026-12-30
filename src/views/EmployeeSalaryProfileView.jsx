@@ -9,13 +9,11 @@ import {
   CheckCircle2,
   Clock,
   Edit3,
-  ExternalLink,
   FileSpreadsheet,
   Flame,
   History,
   IndianRupee,
   Mail,
-  MapPin,
   Moon,
   Phone,
   PlusCircle,
@@ -27,7 +25,6 @@ import {
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
 import { MONTH_NAMES, formatDisplayDate, formatMonthLabel } from '../utils/dateUtils';
-import { getRecordLocationInfo } from '../utils/locationUtils';
 import {
   STATUS_META,
   calculateEmployeeMonthlySummary,
@@ -182,11 +179,11 @@ export function EmployeeSalaryProfileView({
         </div>
 
         {/* Employee + Month + Year Filters */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex items-center gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex items-center gap-2">
           <select
             value={employee.id}
             onChange={(e) => onSelectEmployeeId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="col-span-2 sm:col-span-1 min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {companyEmployees.map((emp) => (
               <option key={emp.id} value={emp.id}>
@@ -198,7 +195,7 @@ export function EmployeeSalaryProfileView({
           <select
             value={selMonth}
             onChange={(e) => onChangeMonth(`${selYear}-${e.target.value}`)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {MONTH_NAMES.map((mName, idx) => {
               const m = String(idx + 1).padStart(2, '0');
@@ -213,7 +210,7 @@ export function EmployeeSalaryProfileView({
           <select
             value={selYear}
             onChange={(e) => onChangeMonth(`${e.target.value}-${selMonth}`)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            className="min-h-[40px] rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
           >
             {['2024', '2025', '2026', '2027'].map((y) => (
               <option key={y} value={y}>
@@ -464,29 +461,29 @@ export function EmployeeSalaryProfileView({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
                   onClick={() => onOpenEmployeeShiftModal?.(employee, 'edit')}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm active:scale-95 transition"
+                  className="col-span-2 sm:col-span-1 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-[0.98] transition"
                 >
-                  <Edit3 size={13} />
+                  <Edit3 size={14} />
                   Modify Timing
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenEmployeeShiftModal?.(employee, 'assign')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
                 >
-                  <SlidersHorizontal size={13} />
+                  <SlidersHorizontal size={14} />
                   Assign Shift
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenEmployeeShiftModal?.(employee, 'custom')}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
                 >
-                  <PlusCircle size={13} />
+                  <PlusCircle size={14} />
                   New Custom
                 </button>
                 {assignedShift && (
@@ -498,22 +495,22 @@ export function EmployeeSalaryProfileView({
                         assignedShift.status === 'Active' ? 'Inactive' : 'Active'
                       )
                     }
-                    className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-bold transition ${
+                    className={`inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition ${
                       assignedShift.status === 'Active'
                         ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
                         : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
                     }`}
                   >
-                    <Power size={13} />
+                    <Power size={14} />
                     {assignedShift.status === 'Active' ? 'Deactivate' : 'Activate'}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => onExportEmployeeShiftExcel?.(employee)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
                 >
-                  <FileSpreadsheet size={13} />
+                  <FileSpreadsheet size={14} />
                   Excel
                 </button>
               </div>
@@ -656,7 +653,7 @@ export function EmployeeSalaryProfileView({
                     <th className="py-2.5 pr-3">Date</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 px-3">Saved Shift</th>
-                    <th className="py-2.5 px-3">Time &amp; GPS</th>
+                    <th className="py-2.5 px-3">Check In / Out</th>
                     <th className="py-2.5 px-3">Hours / OT</th>
                     <th className="py-2.5 px-3">Earned</th>
                     <th className="py-2.5 px-3">Payment</th>
@@ -666,7 +663,6 @@ export function EmployeeSalaryProfileView({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {rows.map((row) => {
                     const meta = STATUS_META[row.status] || STATUS_META.Present;
-                    const loc = getRecordLocationInfo(row);
                     const pMeta = row.punctualityStatus
                       ? PUNCTUALITY_META[row.punctualityStatus] || PUNCTUALITY_META['On Time']
                       : null;
@@ -711,19 +707,6 @@ export function EmployeeSalaryProfileView({
                               ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
                               : row.markedTime || '—'}
                           </div>
-                          {loc?.mapsUrl && (
-                            <a
-                              href={loc.mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={loc.address || 'Open in Google Maps'}
-                              className="mt-0.5 inline-flex items-center gap-1 text-[10.5px] font-extrabold text-blue-600 hover:underline dark:text-blue-400"
-                            >
-                              <MapPin size={10} />
-                              Open Map
-                              <ExternalLink size={9} />
-                            </a>
-                          )}
                         </td>
                         <td className="py-3 px-3 text-xs whitespace-nowrap">
                           <div className="font-bold text-slate-800 dark:text-slate-200">
@@ -774,72 +757,115 @@ export function EmployeeSalaryProfileView({
         {activeTab === 'shiftHistory' && (
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                Permanent shift change log for <strong>{employee.name}</strong> — previous attendance records are never altered.
+              <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                Shift changes for <strong className="text-slate-800 dark:text-slate-200">{employee.name}</strong>
               </div>
               <button
                 type="button"
                 onClick={() => onExportEmployeeShiftExcel?.(employee)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white"
+                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white active:scale-95 transition"
               >
-                <FileSpreadsheet size={13} />
+                <FileSpreadsheet size={14} />
                 Export Excel
               </button>
             </div>
 
             {sortedShiftHistory.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs font-semibold text-slate-400 dark:border-slate-700">
-                No shift changes recorded for {employee.name} yet.
+                No shift changes recorded yet.
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[620px] text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                      <th className="py-2.5 pr-3">Date</th>
-                      <th className="py-2.5 px-3">Previous Shift</th>
-                      <th className="py-2.5 px-3">New Shift</th>
-                      <th className="py-2.5 px-3">Effective Period</th>
-                      <th className="py-2.5 pl-3">Notes</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {sortedShiftHistory.map((h) => (
-                      <tr key={h.historyId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+              <>
+                {/* Mobile Card List */}
+                <div className="space-y-2.5 md:hidden">
+                  {sortedShiftHistory.map((h) => (
+                    <div
+                      key={h.historyId}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[11px]">
+                        <span className="font-bold text-slate-900 dark:text-white">
                           {formatDisplayDate(h.changeDate || h.effectiveFrom)}
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="font-bold text-slate-700 dark:text-slate-300">
-                            {h.previousShiftName || '—'}
-                          </div>
-                          <div className="text-[10.5px] text-slate-400">
-                            {h.previousShiftTiming || ''}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3">
-                          <div className="inline-flex items-center gap-1.5 font-extrabold text-blue-700 dark:text-blue-400">
-                            <ArrowRight size={12} className="text-slate-400" />
-                            {h.newShiftName}
-                          </div>
-                          <div className="text-[10.5px] text-slate-500">
-                            {h.newShiftTiming || ''}
-                          </div>
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap">
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                            {formatDisplayDate(h.effectiveFrom || h.changeDate)}
-                            {h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'}
-                          </span>
-                        </td>
-                        <td className="py-3 pl-3 text-slate-600 dark:text-slate-300">
-                          {h.notes || '—'}
-                        </td>
+                        </span>
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                          {formatDisplayDate(h.effectiveFrom || h.changeDate)}
+                          {h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="rounded-lg bg-white px-2 py-1 font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
+                          {h.previousShiftName || '—'}
+                        </span>
+                        <ArrowRight size={13} className="text-slate-400 shrink-0" />
+                        <span className="rounded-lg bg-blue-50 px-2 py-1 font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                          {h.newShiftName}
+                        </span>
+                      </div>
+                      {(h.previousShiftTiming || h.newShiftTiming) && (
+                        <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
+                          {h.previousShiftTiming ? `${h.previousShiftTiming} → ` : ''}
+                          {h.newShiftTiming || ''}
+                        </div>
+                      )}
+                      {h.notes && (
+                        <div className="text-[11px] text-slate-600 dark:text-slate-300">
+                          {h.notes}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full min-w-[620px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
+                        <th className="py-2.5 pr-3">Date</th>
+                        <th className="py-2.5 px-3">Previous Shift</th>
+                        <th className="py-2.5 px-3">New Shift</th>
+                        <th className="py-2.5 px-3">Effective Period</th>
+                        <th className="py-2.5 pl-3">Notes</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {sortedShiftHistory.map((h) => (
+                        <tr key={h.historyId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
+                            {formatDisplayDate(h.changeDate || h.effectiveFrom)}
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="font-bold text-slate-700 dark:text-slate-300">
+                              {h.previousShiftName || '—'}
+                            </div>
+                            <div className="text-[10.5px] text-slate-400">
+                              {h.previousShiftTiming || ''}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3">
+                            <div className="inline-flex items-center gap-1.5 font-extrabold text-blue-700 dark:text-blue-400">
+                              <ArrowRight size={12} className="text-slate-400" />
+                              {h.newShiftName}
+                            </div>
+                            <div className="text-[10.5px] text-slate-500">
+                              {h.newShiftTiming || ''}
+                            </div>
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap">
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              {formatDisplayDate(h.effectiveFrom || h.changeDate)}
+                              {h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'}
+                            </span>
+                          </td>
+                          <td className="py-3 pl-3 text-slate-600 dark:text-slate-300">
+                            {h.notes || '—'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         )}

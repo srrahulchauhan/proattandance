@@ -98,6 +98,18 @@ export function getWeekdayName(isoDate) {
   return dt.toLocaleDateString('en-US', { weekday: 'long' });
 }
 
+export function formatTime12h(date = new Date()) {
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return '';
+  return d
+    .toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
+    .toUpperCase();
+}
+
 export function getMonthCalendarGrid(monthKey) {
   const [y, m] = monthKey.split('-').map(Number);
   const firstDayOfMonth = new Date(y, m - 1, 1);

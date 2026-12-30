@@ -4,17 +4,11 @@ import { BottomNav } from './components/BottomNav';
 import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
-import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
+import { formatTime12h, getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
   exportEmployeeShiftReportExcel,
   exportShiftHistoryExcel,
 } from './utils/exportReports';
-import {
-  captureOneTimeLocation,
-  extractLocationSnapshot,
-  formatTime12h,
-  hasValidCoordinates,
-} from './utils/locationUtils';
 import {
   calculateAttendanceRecord,
   calculateCompanyDashboardStats,
@@ -198,9 +192,6 @@ export function App() {
     employee: null,
     mode: 'edit',
   });
-
-  // GPS capture indicator (one-time per mark action)
-  const [gpsBusyKey, setGpsBusyKey] = useState(null);
 
   // Toast
   const [toast, setToast] = useState(null);
@@ -491,48 +482,98 @@ export function App() {
   };
 
   // Employee CRUD
-  const handleSaveEmployee = (formData) => {
+  const handleSaveEmployee = (rawFormData) => {
+    const { previousId, ...formData } = rawFormData;
+    const isEdit = employeeModal.mode === 'edit' && Boolean(employeeModal.employee);
+    const oldId = isEdit ? previousId || employeeModal.employee.id : null;
+    const newId = String(formData.id || '').trim();
+    const idChanged = isEdit && oldId !== newId;
+
+    const duplicate = appStateRef.current.employees.some(
+      (emp) =>
+        emp.id !== oldId &&
+        String(emp.id || '').trim().toLowerCase() === newId.toLowerCase()
+    );
+    if (!newId || duplicate) {
+      showToast(`Employee ID "${newId}" is invalid or already in use`, 'warning');
+      return;
+    }
+
     commitAppState((prev) => {
-      if (employeeModal.mode === 'edit' && employeeModal.employee) {
+      if (isEdit) {
+        const nextEmployees = prev.employees.map((emp) => {
+          if (emp.id !== oldId) return emp;
+          const baseHistory = Array.isArray(emp.rateHistory)
+            ? [...emp.rateHistory]
+            : [{ effectiveDate: emp.joiningDate || todayDate, rate: emp.dailyRate }];
+
+          let nextHistory = baseHistory;
+          if (Number(formData.dailyRate) !== Number(emp.dailyRate)) {
+            if (formData.rateApplyScope === 'all') {
+              nextHistory = [
+                {
+                  effectiveDate: formData.joiningDate || todayDate,
+                  rate: Number(formData.dailyRate),
+                },
+              ];
+            } else {
+              const effDate = formData.rateEffectiveDate || todayDate;
+              nextHistory = [
+                ...baseHistory.filter((h) => h.effectiveDate !== effDate),
+                { effectiveDate: effDate, rate: Number(formData.dailyRate) },
+              ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
+            }
+          }
+
+          const nextShiftHistory = idChanged
+            ? (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+                ...h,
+                employeeId: newId,
+              }))
+            : emp.shiftHistory;
+
+          return {
+            ...emp,
+            ...formData,
+            id: newId,
+            employeeId: newId,
+            shiftHistory: nextShiftHistory,
+            rateHistory: nextHistory,
+          };
+        });
+
+        const nextAttendance = idChanged
+          ? prev.attendanceRecords.map((r) => {
+              if (r.employeeId !== oldId) return r;
+              const compKey = r.companyId || formData.companyId || 'COMP001';
+              const nextKey = `${compKey}_${newId}_${r.date}`;
+              return {
+                ...r,
+                id: nextKey,
+                attendanceId: nextKey,
+                employeeId: newId,
+              };
+            })
+          : prev.attendanceRecords;
+
+        const nextTransactions = idChanged
+          ? prev.transactions.map((t) =>
+              t.employeeId === oldId ? { ...t, employeeId: newId } : t
+            )
+          : prev.transactions;
+
         return {
           ...prev,
-          employees: prev.employees.map((emp) => {
-            if (emp.id !== formData.id) return emp;
-            const baseHistory = Array.isArray(emp.rateHistory)
-              ? [...emp.rateHistory]
-              : [{ effectiveDate: emp.joiningDate || todayDate, rate: emp.dailyRate }];
-
-            let nextHistory = baseHistory;
-            if (Number(formData.dailyRate) !== Number(emp.dailyRate)) {
-              if (formData.rateApplyScope === 'all') {
-                nextHistory = [
-                  {
-                    effectiveDate: formData.joiningDate || todayDate,
-                    rate: Number(formData.dailyRate),
-                  },
-                ];
-              } else {
-                const effDate = formData.rateEffectiveDate || todayDate;
-                nextHistory = [
-                  ...baseHistory.filter((h) => h.effectiveDate !== effDate),
-                  { effectiveDate: effDate, rate: Number(formData.dailyRate) },
-                ].sort((a, b) => a.effectiveDate.localeCompare(b.effectiveDate));
-              }
-            }
-
-            return {
-              ...emp,
-              ...formData,
-              employeeId: formData.id,
-              rateHistory: nextHistory,
-            };
-          }),
+          employees: nextEmployees,
+          attendanceRecords: nextAttendance,
+          transactions: nextTransactions,
         };
       }
 
       const newEmp = {
         ...formData,
-        employeeId: formData.id,
+        id: newId,
+        employeeId: newId,
         assignedShift: activeShift
           ? buildEmployeeShiftAssignment(activeShift, {
               effectiveFrom: formData.joiningDate || todayDate,
@@ -557,12 +598,14 @@ export function App() {
         counters: { ...prev.counters, employee: prev.counters.employee + 1 },
       };
     });
-    setSelectedEmployeeId(formData.id);
+    setSelectedEmployeeId(newId);
     setEmployeeModal({ isOpen: false, mode: 'add', employee: null });
     showToast(
-      employeeModal.mode === 'edit'
-        ? `Updated ${formData.name}`
-        : `Created employee ${formData.name} (${formData.id})`
+      isEdit
+        ? idChanged
+          ? `Updated ${formData.name} (ID: ${oldId} → ${newId})`
+          : `Updated ${formData.name}`
+        : `Created employee ${formData.name} (${newId})`
     );
   };
 
@@ -854,7 +897,7 @@ export function App() {
     showToast(`Exported employee-wise shift & attendance report to ${file}`);
   };
 
-  // Attendance Actions (Guarded for Active Company & Active Employee, preserves existing GPS/shift snapshot)
+  // Attendance Actions (Guarded for Active Company & Active Employee, preserves existing shift snapshot)
   const handleSaveAttendance = (payload, options = {}) => {
     const stateNow = appStateRef.current;
     const comp = stateNow.companies.find((c) => c.companyId === payload.companyId);
@@ -875,7 +918,6 @@ export function App() {
 
     const now = new Date();
     const nowIso = now.toISOString();
-    const incomingHasCoords = hasValidCoordinates(payload);
 
     // Crucial immutability rule: keep existing shiftSnapshot if already saved; otherwise
     // resolve THAT employee's latest effective shift for payload.date!
@@ -896,17 +938,6 @@ export function App() {
       shiftSnapshot: lockedShiftSnapshot,
       markedTime: payload.markedTime || existing?.markedTime || payload.checkIn || payload.checkOut || formatTime12h(now),
       markedAt: payload.markedAt || existing?.markedAt || nowIso,
-      latitude: incomingHasCoords ? payload.latitude : existing?.latitude ?? null,
-      longitude: incomingHasCoords ? payload.longitude : existing?.longitude ?? null,
-      accuracy: incomingHasCoords ? payload.accuracy : existing?.accuracy ?? null,
-      address: incomingHasCoords ? payload.address : existing?.address || '',
-      mapsUrl: incomingHasCoords ? payload.mapsUrl : existing?.mapsUrl || '',
-      locationCapturedAt: incomingHasCoords
-        ? payload.locationCapturedAt || nowIso
-        : existing?.locationCapturedAt || null,
-      locationStatus: payload.locationStatus || (incomingHasCoords ? 'captured' : existing?.locationStatus || ''),
-      checkInLocation: payload.checkInLocation || existing?.checkInLocation || null,
-      checkOutLocation: payload.checkOutLocation || existing?.checkOutLocation || null,
       createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
     };
@@ -947,26 +978,20 @@ export function App() {
       setAttendanceModal({ isOpen: false, employeeId: '', date: '' });
     }
     if (!options.silent) {
-      const locNote =
-        payload.locationStatus === 'captured' && payload.address
-          ? ` • GPS: ${payload.address.split(',').slice(0, 2).join(',')}`
-          : payload.locationError
-          ? ` • ${payload.locationError}`
-          : '';
       showToast(
-        (options.customToast ||
+        options.customToast ||
           (existed
             ? `Updated ${emp?.name || payload.employeeId} (${payload.status})`
             : `Marked ${payload.status} for ${emp?.name || payload.employeeId} • +${formatCurrency(
                 calc.earnedAmount
-              )}`)) + locNote,
-        payload.locationError ? 'warning' : 'success'
+              )}`),
+        'success'
       );
     }
   };
 
-  // One-click Mark / Check-In / Check-Out with single-shot GPS capture (no continuous tracking)
-  const handleQuickMarkWithGPS = async (empId, dt, status, action = 'mark') => {
+  // One-click Mark / Check-In / Check-Out
+  const handleQuickMark = (empId, dt, status, action = 'mark') => {
     const stateNow = appStateRef.current;
     const comp = stateNow.companies.find((c) => c.companyId === currentCompany?.companyId);
     const emp = stateNow.employees.find((e) => e.id === empId);
@@ -981,35 +1006,19 @@ export function App() {
       showToast('Cannot mark new attendance for an Inactive employee', 'warning');
       return;
     }
-    if (gpsBusyKey) return;
-
-    const shouldCaptureGps = stateNow.settings?.captureGpsOnMark !== false;
-    setGpsBusyKey(`${key}_${action}`);
-    let loc = null;
-    try {
-      if (shouldCaptureGps) {
-        loc = await captureOneTimeLocation();
-      }
-    } finally {
-      setGpsBusyKey(null);
-    }
 
     const now = new Date();
-    const timeNow = loc?.time || formatTime12h(now);
-    const nowIso = loc?.capturedAt || now.toISOString();
-    const snapshot = loc?.ok ? extractLocationSnapshot(loc) : null;
+    const timeNow = formatTime12h(now);
+    const nowIso = now.toISOString();
 
     let nextStatus = status || existing?.status || 'Present';
     let nextCheckIn = existing?.checkIn || '';
     let nextCheckOut = existing?.checkOut || '';
-    let nextCheckInLoc = existing?.checkInLocation || null;
-    let nextCheckOutLoc = existing?.checkOutLocation || null;
     let toastLabel = '';
 
     if (action === 'check-in') {
       nextStatus = 'Present';
       nextCheckIn = timeNow;
-      if (snapshot) nextCheckInLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
       toastLabel = `Checked in ${emp.name} at ${timeNow}`;
     } else if (action === 'check-out') {
       nextStatus =
@@ -1018,15 +1027,11 @@ export function App() {
           : 'Present';
       nextCheckIn = existing?.checkIn || timeNow;
       nextCheckOut = timeNow;
-      if (snapshot) nextCheckOutLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
       toastLabel = `Checked out ${emp.name} at ${timeNow}`;
     } else {
       if (nextStatus === 'Present' || nextStatus === 'Half Day') {
         nextCheckIn = existing?.checkIn || timeNow;
         nextCheckOut = existing?.checkOut || '';
-        if (snapshot && !nextCheckInLoc) {
-          nextCheckInLoc = { ...snapshot, time: timeNow, capturedAt: nowIso };
-        }
       } else {
         nextCheckIn = '';
         nextCheckOut = '';
@@ -1044,16 +1049,6 @@ export function App() {
         checkOut: nextCheckOut,
         markedTime: timeNow,
         markedAt: nowIso,
-        latitude: snapshot?.latitude ?? existing?.latitude ?? null,
-        longitude: snapshot?.longitude ?? existing?.longitude ?? null,
-        accuracy: snapshot?.accuracy ?? existing?.accuracy ?? null,
-        address: snapshot?.address ?? existing?.address ?? '',
-        mapsUrl: snapshot?.mapsUrl ?? existing?.mapsUrl ?? '',
-        locationCapturedAt: snapshot?.capturedAt ?? existing?.locationCapturedAt ?? null,
-        locationStatus: loc ? loc.status : shouldCaptureGps ? '' : 'skipped',
-        locationError: loc && !loc.ok ? loc.error : '',
-        checkInLocation: nextCheckInLoc,
-        checkOutLocation: nextCheckOutLoc,
         notes: existing?.notes || '',
       },
       { customToast: toastLabel }
@@ -1301,16 +1296,14 @@ export function App() {
                   onSelectCompany={handleSelectCompany}
                   onChangeDashboardMonth={handleChangeDashboardMonth}
                   onQuickMark={(empId, dt, st) =>
-                    handleQuickMarkWithGPS(empId, dt, st, 'mark')
+                    handleQuickMark(empId, dt, st, 'mark')
                   }
                   onCheckIn={(empId, dt) =>
-                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-in')
+                    handleQuickMark(empId, dt, 'Present', 'check-in')
                   }
                   onCheckOut={(empId, dt) =>
-                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-out')
+                    handleQuickMark(empId, dt, 'Present', 'check-out')
                   }
-                  gpsBusyKey={gpsBusyKey}
-                  captureGpsOnMark={appState.settings?.captureGpsOnMark !== false}
                   onOpenMarkModal={openMarkModalSafe}
                   onOpenAddEmployee={() =>
                     setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
@@ -1451,15 +1444,14 @@ export function App() {
                   onChangeMonth={setAttendanceMonthKey}
                   todayDate={todayDate}
                   policy={appState.policy}
-                  gpsBusyKey={gpsBusyKey}
                   onQuickMark={(empId, dt, st) =>
-                    handleQuickMarkWithGPS(empId, dt, st, 'mark')
+                    handleQuickMark(empId, dt, st, 'mark')
                   }
                   onCheckIn={(empId, dt) =>
-                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-in')
+                    handleQuickMark(empId, dt, 'Present', 'check-in')
                   }
                   onCheckOut={(empId, dt) =>
-                    handleQuickMarkWithGPS(empId, dt, 'Present', 'check-out')
+                    handleQuickMark(empId, dt, 'Present', 'check-out')
                   }
                   onBulkMark={handleBulkMark}
                   onOpenMarkModal={openMarkModalSafe}
@@ -1633,6 +1625,7 @@ export function App() {
             isOpen={employeeModal.isOpen}
             mode={employeeModal.mode}
             employee={employeeModal.employee}
+            employees={appState.employees}
             currentCompany={currentCompany}
             generatedId={nextEmployeeId}
             onClose={() => setEmployeeModal({ isOpen: false, mode: 'add', employee: null })}

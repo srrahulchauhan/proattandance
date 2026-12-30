@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Bell,
   Calendar,
-  CheckCircle2,
   Menu,
   Moon,
   Settings,
@@ -28,13 +27,13 @@ export function SaaSHeader({
   const [notifOpen, setNotifOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 px-3 py-2.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/95 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 px-3 py-2 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95 sm:px-6 lg:px-8">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             type="button"
             onClick={onOpenMobileMenu}
-            className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-slate-50/90 text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 lg:hidden"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 active:scale-95 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 lg:hidden"
             aria-label="Menu"
           >
             <Menu size={18} />
@@ -50,20 +49,11 @@ export function SaaSHeader({
           <button
             type="button"
             onClick={() => onNavigate('dashboard')}
-            className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-blue-100 bg-blue-50/70 px-3 py-2 text-xs font-bold text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-blue-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
-            <Calendar size={14} />
+            <Calendar size={14} className="text-blue-600 dark:text-blue-400" />
             <span>{getFilterLabel(dateFilter)}</span>
           </button>
-
-          <span
-            title="All changes auto-save to LocalStorage"
-            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/80 px-2.5 py-1 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-          >
-            <span className="live-dot text-emerald-500" style={{ width: '0.45rem', height: '0.45rem' }} />
-            <CheckCircle2 size={12} />
-            <span>Auto-saved</span>
-          </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

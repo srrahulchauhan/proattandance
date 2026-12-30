@@ -11,20 +11,16 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  ExternalLink,
   Fingerprint,
   Flame,
   IndianRupee,
-  Loader2,
   LogIn,
   LogOut,
-  MapPin,
   Moon,
   Percent,
   PieChart as PieChartIcon,
   Plus,
   RotateCcw,
-  ShieldCheck,
   SlidersHorizontal,
   Timer,
   TrendingUp,
@@ -57,9 +53,9 @@ import {
   SHORT_MONTH_NAMES,
   formatDisplayDate,
   formatMonthLabel,
+  formatTime12h,
   shiftMonth,
 } from '../utils/dateUtils';
-import { formatTime12h, getRecordLocationInfo } from '../utils/locationUtils';
 import {
   STATUS_META,
   calculateAttendanceRecord,
@@ -199,8 +195,6 @@ export function DashboardView({
   onQuickMark,
   onCheckIn,
   onCheckOut,
-  gpsBusyKey,
-  captureGpsOnMark = true,
   onOpenMarkModal,
   onOpenAddEmployee,
   onOpenAddCompany,
@@ -1077,16 +1071,6 @@ export function DashboardView({
             </h3>
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
               <span>Active employees in {currentCompany.name}</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-0.5 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-                <span
-                  className={`live-dot ${captureGpsOnMark ? 'text-emerald-500' : 'text-slate-400'}`}
-                  style={{ width: '0.42rem', height: '0.42rem' }}
-                />
-                <ShieldCheck size={11} />
-                {captureGpsOnMark
-                  ? 'One-time GPS on mark • No background tracking'
-                  : 'GPS auto-capture off'}
-              </span>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -1095,7 +1079,7 @@ export function DashboardView({
               onClick={() => onNavigate('attendance')}
               className="text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-400"
             >
-              GPS History →
+              Attendance History →
             </button>
             <button
               type="button"
@@ -1138,12 +1122,6 @@ export function DashboardView({
               );
               const calc = raw ? calculateAttendanceRecord(raw, emp, policy, empShift) : null;
               const meta = calc ? STATUS_META[calc.status] || STATUS_META.Present : null;
-              const loc = getRecordLocationInfo(raw);
-              const recKey = `${currentCompany.companyId}_${emp.id}_${todayDate}`;
-              const isCheckingIn = gpsBusyKey === `${recKey}_check-in`;
-              const isCheckingOut = gpsBusyKey === `${recKey}_check-out`;
-              const isMarking = gpsBusyKey === `${recKey}_mark`;
-              const isBusyAny = Boolean(gpsBusyKey);
               return (
                 <div
                   key={emp.id}
@@ -1161,13 +1139,13 @@ export function DashboardView({
                           {emp.id} • {formatCurrency(emp.dailyRate)}/day
                         </div>
                         {empShift && (
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
-                            <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 dark:bg-indigo-950/60">
-                              <Clock size={9} />
+                          <div className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-1.5 py-0.5 dark:bg-indigo-950/60">
+                              <Clock size={10} />
                               {empShift.name} • {formatShiftTimingLabel(empShift)}
                             </span>
                             {emp.assignedShift?.status === 'Inactive' && (
-                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                              <span className="rounded-md bg-slate-200 px-1.5 py-0.5 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                                 Inactive
                               </span>
                             )}
@@ -1193,40 +1171,27 @@ export function DashboardView({
                     )}
                   </div>
 
-                  {/* Check-In / Check-Out, Shift Punctuality & GPS Summary */}
-                  {(raw?.checkIn || raw?.checkOut || loc) && (
+                  {/* Check-In / Check-Out & Shift Punctuality Summary */}
+                  {(raw?.checkIn || raw?.checkOut || raw?.markedTime) && (
                     <div
-                      className="space-y-1.5 rounded-xl border border-slate-200/70 bg-white px-2.5 py-2 text-[10.5px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      className="space-y-1.5 rounded-xl border border-slate-200/70 bg-white px-3 py-2 text-[11px] font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="truncate">
+                        <span className="truncate font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
                           {raw?.checkIn ? `In: ${raw.checkIn}` : ''}
-                          {raw?.checkIn && raw?.checkOut ? ' • ' : ''}
+                          {raw?.checkIn && raw?.checkOut ? '  •  ' : ''}
                           {raw?.checkOut ? `Out: ${raw.checkOut}` : ''}
                           {!raw?.checkIn && !raw?.checkOut && raw?.markedTime
                             ? `Marked: ${raw.markedTime}`
                             : ''}
                         </span>
-                        {loc?.mapsUrl && (
-                          <a
-                            href={loc.mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={loc.address || 'Open GPS location in Google Maps'}
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                          >
-                            <MapPin size={10} />
-                            Maps
-                            <ExternalLink size={9} />
-                          </a>
-                        )}
                       </div>
                       {(calc?.punctualityStatus || (calc?.workingMinutes || 0) > 0) && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                           {calc?.punctualityStatus && (
                             <span
-                              className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${
+                              className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${
                                 (PUNCTUALITY_META[calc.punctualityStatus] || PUNCTUALITY_META['On Time']).badge
                               }`}
                             >
@@ -1239,18 +1204,13 @@ export function DashboardView({
                             </span>
                           )}
                           {(calc?.workingMinutes || 0) > 0 && (
-                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               {formatDurationHM(calc.workingMinutes)}
                             </span>
                           )}
                           {(calc?.overtimeMinutes || 0) > 0 && (
-                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                               OT +{formatDurationHM(calc.overtimeMinutes)}
-                            </span>
-                          )}
-                          {calc?.shiftName && (
-                            <span className="truncate text-[9.5px] font-semibold text-slate-400">
-                              {calc.shiftName}
                             </span>
                           )}
                         </div>
@@ -1258,36 +1218,26 @@ export function DashboardView({
                     </div>
                   )}
 
-                  {/* One-click Check In / Check Out (captures GPS once on click) */}
+                  {/* One-click Check In / Check Out */}
                   <div
-                    className="grid grid-cols-2 gap-1.5"
+                    className="grid grid-cols-2 gap-2"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
                       type="button"
-                      disabled={isBusyAny}
                       onClick={() => onCheckIn?.(emp.id, todayDate)}
-                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-2 py-1.5 text-[11px] font-extrabold text-emerald-700 hover:bg-emerald-100 active:scale-95 transition disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                      className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs font-bold text-emerald-700 hover:bg-emerald-100 active:scale-[0.98] transition dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
                     >
-                      {isCheckingIn ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <LogIn size={12} />
-                      )}
-                      {isCheckingIn ? 'Locating...' : 'Check In'}
+                      <LogIn size={14} />
+                      Check In
                     </button>
                     <button
                       type="button"
-                      disabled={isBusyAny}
                       onClick={() => onCheckOut?.(emp.id, todayDate)}
-                      className="inline-flex min-h-[34px] items-center justify-center gap-1 rounded-xl border border-blue-200 bg-blue-50 px-2 py-1.5 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 active:scale-95 transition disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+                      className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-[0.98] transition dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
                     >
-                      {isCheckingOut ? (
-                        <Loader2 size={12} className="animate-spin" />
-                      ) : (
-                        <LogOut size={12} />
-                      )}
-                      {isCheckingOut ? 'Locating...' : 'Check Out'}
+                      <LogOut size={14} />
+                      Check Out
                     </button>
                   </div>
 
@@ -1304,16 +1254,15 @@ export function DashboardView({
                       <button
                         key={b.code}
                         type="button"
-                        disabled={isBusyAny}
                         onClick={() => onQuickMark(emp.id, todayDate, b.st)}
-                        className={`min-h-[36px] rounded-xl border py-1.5 text-xs font-extrabold transition active:scale-95 disabled:opacity-60 ${
+                        className={`min-h-[40px] rounded-xl border py-1.5 text-xs font-bold transition active:scale-[0.97] ${
                           calc?.status === b.st
                             ? `${b.cls} shadow-xs`
                             : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                         }`}
                         title={b.st}
                       >
-                        {isMarking && calc?.status === b.st ? '...' : b.code}
+                        {b.code}
                       </button>
                     ))}
                   </div>

@@ -81,10 +81,10 @@ export function EmployeesView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Employees &amp; Shift Dashboard — {currentCompany?.name || 'Company'}
+            Employees
           </h1>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {activeCount} Active • {inactiveCount} Inactive • {formatMonthLabel(monthKey)} • Individual shift timing per employee
+            {activeCount} Active • {inactiveCount} Inactive • {formatMonthLabel(monthKey)}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -212,18 +212,18 @@ export function EmployeesView({
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
                     <div className="flex flex-wrap items-center gap-1">
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${shiftMeta.badge}`}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${shiftMeta.badge}`}
                       >
-                        {overnight ? <Moon size={10} /> : <Clock size={10} />}
+                        {overnight ? <Moon size={11} /> : <Clock size={11} />}
                         {empShift?.name || 'No Shift'}
                       </span>
                       {isShiftInactive && (
-                        <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9.5px] font-extrabold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                        <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[10.5px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
                           Inactive
                         </span>
                       )}
                     </div>
-                    <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
+                    <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       Today:{' '}
                       <strong className="text-slate-900 dark:text-white">
                         {todayRec ? todayRec.status : 'Unmarked'}
@@ -238,10 +238,10 @@ export function EmployeesView({
                         e.stopPropagation();
                         onViewProfile(emp.id, 'shiftHistory');
                       }}
-                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-slate-500 hover:bg-indigo-100 hover:text-indigo-700 dark:text-slate-400 dark:hover:bg-indigo-950/70 dark:hover:text-indigo-300"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10.5px] text-slate-500 hover:bg-indigo-100 hover:text-indigo-700 dark:text-slate-400 dark:hover:bg-indigo-950/70 dark:hover:text-indigo-300"
                       title="View Shift Change History"
                     >
-                      <History size={10} />
+                      <History size={11} />
                       {shiftChangesCount} changes
                     </button>
                   </div>
@@ -250,16 +250,16 @@ export function EmployeesView({
                 {/* Shift Attendance Metrics */}
                 <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
                   <div>
-                    <div className="text-[10px] font-semibold text-orange-600 dark:text-orange-400">
+                    <div className="text-[10.5px] font-medium text-orange-600 dark:text-orange-400">
                       Late
                     </div>
                     <div className="inline-flex items-center gap-0.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                      <AlarmClock size={11} className="text-orange-500" />
+                      <AlarmClock size={12} className="text-orange-500" />
                       {monthSummary.lateCount || 0}
                     </div>
                   </div>
                   <div className="border-x border-slate-200 dark:border-slate-700">
-                    <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                    <div className="text-[10.5px] font-medium text-blue-600 dark:text-blue-400">
                       Hours
                     </div>
                     <div className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
@@ -267,7 +267,7 @@ export function EmployeesView({
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                    <div className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400">
                       Overtime
                     </div>
                     <div className="text-xs font-extrabold text-emerald-600 tabular-nums">
@@ -276,21 +276,21 @@ export function EmployeesView({
                   </div>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
+                <div className="mt-2 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500">Daily</div>
+                    <div className="text-[10.5px] font-medium text-slate-500">Daily</div>
                     <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                       {formatCurrency(emp.dailyRate)}
                     </div>
                   </div>
                   <div className="border-x border-slate-200 dark:border-slate-700">
-                    <div className="text-[10px] font-semibold text-slate-500">Monthly</div>
+                    <div className="text-[10.5px] font-medium text-slate-500">Monthly</div>
                     <div className="text-xs font-extrabold text-blue-700 dark:text-blue-400">
                       {formatCurrency(expectedMonthly)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10px] font-semibold text-slate-500">Earned</div>
+                    <div className="text-[10.5px] font-medium text-slate-500">Earned</div>
                     <div className="text-xs font-extrabold text-emerald-600">
                       {formatCurrency(monthSummary.totalEarnedSalary)}
                     </div>
@@ -305,28 +305,37 @@ export function EmployeesView({
                 <button
                   type="button"
                   onClick={() => onViewProfile(emp.id)}
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-blue-50 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                  className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-50 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
                 >
-                  <Eye size={13} />
+                  <Eye size={14} />
                   Profile
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenEmployeeShiftModal?.(emp, 'edit')}
-                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
                   title="Configure Individual Shift"
                 >
-                  <SlidersHorizontal size={13} />
+                  <SlidersHorizontal size={14} />
                   Shift
                 </button>
                 <button
                   type="button"
                   onClick={() => onExportEmployeeShiftExcel?.(emp)}
-                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                  title="Export Employee Shift Report (.xlsx)"
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  title="Export Shift Report (.xlsx)"
                   aria-label={`Export ${emp.name} shift report`}
                 >
-                  <FileSpreadsheet size={14} />
+                  <FileSpreadsheet size={15} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenEdit(emp)}
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                  title="Edit Employee"
+                  aria-label={`Edit ${emp.name}`}
+                >
+                  <Edit3 size={15} />
                 </button>
                 <button
                   type="button"
@@ -336,26 +345,20 @@ export function EmployeesView({
                       emp.status === 'Active' ? 'Inactive' : 'Active'
                     )
                   }
-                  className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
                   title={emp.status === 'Active' ? 'Deactivate' : 'Reactivate'}
+                  aria-label={`Toggle ${emp.name} status`}
                 >
-                  <RefreshCw size={14} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenEdit(emp)}
-                  className="rounded-xl border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                  title="Edit Employee"
-                >
-                  <Edit3 size={14} />
+                  <RefreshCw size={15} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteEmp(emp)}
-                  className="rounded-xl border border-red-200 p-2 text-red-600 hover:bg-red-50"
+                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
                   title="Delete Employee"
+                  aria-label={`Delete ${emp.name}`}
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={15} />
                 </button>
               </div>
             </div>

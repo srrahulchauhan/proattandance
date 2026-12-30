@@ -10,6 +10,7 @@ export function EmployeeFormModal({
   isOpen,
   mode,
   employee,
+  employees = [],
   currentCompany,
   generatedId,
   onClose,
@@ -90,6 +91,10 @@ export function EmployeeFormModal({
 
   const rateChanged =
     mode === 'edit' && employee && Number(form.dailyRate) !== Number(employee.dailyRate);
+  const idChanged =
+    mode === 'edit' &&
+    employee &&
+    form.id.trim() !== String(employee.id || '').trim();
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files?.[0];
@@ -122,6 +127,25 @@ export function EmployeeFormModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const cleanedId = String(form.id || '').trim();
+    if (!cleanedId) {
+      setError('Employee ID is required.');
+      return;
+    }
+    if (!/^[A-Za-z0-9._-]{2,32}$/.test(cleanedId)) {
+      setError('Employee ID must be 2–32 characters (letters, numbers, -, _, . only).');
+      return;
+    }
+    const previousId = mode === 'edit' && employee ? String(employee.id) : null;
+    const isDuplicate = (employees || []).some(
+      (emp) =>
+        emp.id !== previousId &&
+        String(emp.id || '').trim().toLowerCase() === cleanedId.toLowerCase()
+    );
+    if (isDuplicate) {
+      setError(`Employee ID "${cleanedId}" is already assigned to another employee.`);
+      return;
+    }
     if (!form.name.trim()) {
       setError('Employee name is required.');
       return;
@@ -137,6 +161,8 @@ export function EmployeeFormModal({
 
     onSave({
       ...form,
+      id: cleanedId,
+      previousId,
       name: form.name.trim(),
       mobile: form.mobile.trim(),
       email: form.email.trim(),
@@ -164,7 +190,7 @@ export function EmployeeFormModal({
         <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
-              {mode === 'edit' ? `Edit Employee (${form.id})` : 'New Employee'}
+              {mode === 'edit' ? `Edit Employee (${employee?.id || form.id})` : 'New Employee'}
             </h2>
             <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">
               Company: {currentCompany?.name || 'Workspace'}
@@ -221,13 +247,30 @@ export function EmployeeFormModal({
               </div>
             </div>
 
-            <div className="rounded-xl bg-white px-3.5 py-2 border border-slate-200 dark:bg-slate-900 dark:border-slate-700">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                Employee ID
-              </div>
-              <div className="text-sm font-extrabold text-blue-700 dark:text-blue-400">
-                {form.id}
-              </div>
+            <div className="w-full sm:w-48 rounded-xl bg-white px-3 py-2 border border-slate-200 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-500/15 dark:bg-slate-900 dark:border-slate-700">
+              <label
+                htmlFor="employee-id-input"
+                className="block text-[10.5px] font-bold uppercase tracking-wider text-slate-400"
+              >
+                Employee ID *
+              </label>
+              <input
+                id="employee-id-input"
+                type="text"
+                value={form.id}
+                onChange={(e) => {
+                  setForm((prev) => ({ ...prev, id: e.target.value }));
+                  if (error) setError('');
+                }}
+                placeholder="e.g. EMP001"
+                maxLength={32}
+                className="mt-0.5 w-full bg-transparent text-sm font-extrabold text-blue-700 focus:outline-none dark:text-blue-400"
+              />
+              {idChanged && (
+                <p className="mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                  Linked attendance, payments &amp; shift history will update automatically.
+                </p>
+              )}
             </div>
           </div>
 

@@ -3,25 +3,12 @@ import {
   AlertCircle,
   Check,
   Clock,
-  ExternalLink,
-  Loader2,
-  MapPin,
   Moon,
-  Navigation,
-  ShieldCheck,
   Timer,
   Trash2,
   X,
 } from 'lucide-react';
-import {
-  buildGoogleMapsUrl,
-  captureOneTimeLocation,
-  extractLocationSnapshot,
-  formatCoords,
-  formatTime12h,
-  getRecordLocationInfo,
-  hasValidCoordinates,
-} from '../utils/locationUtils';
+import { formatTime12h } from '../utils/dateUtils';
 import { ATTENDANCE_STATUSES, STATUS_META } from '../utils/salaryCalculations';
 import {
   PUNCTUALITY_META,
@@ -42,7 +29,6 @@ export function AttendanceFormModal({
   activeShift = null,
   initialEmployeeId,
   initialDate,
-  captureGpsOnMark = true,
   onClose,
   onSave,
   onDelete,
@@ -55,15 +41,6 @@ export function AttendanceFormModal({
   const [notes, setNotes] = useState('');
   const [selectedShiftId, setSelectedShiftId] = useState('');
   const [lockedSnapshot, setLockedSnapshot] = useState(null);
-
-  // One-time GPS location state
-  const [locationData, setLocationData] = useState(null);
-  const [checkInLocation, setCheckInLocation] = useState(null);
-  const [checkOutLocation, setCheckOutLocation] = useState(null);
-  const [autoCapture, setAutoCapture] = useState(captureGpsOnMark);
-  const [gpsBusy, setGpsBusy] = useState(false);
-  const [gpsError, setGpsError] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const activeEmployees = employees.filter(
     (e) => e.companyId === company?.companyId && e.status === 'Active'
@@ -90,18 +67,6 @@ export function AttendanceFormModal({
       setNotes(match.notes || '');
       setLockedSnapshot(match.shiftSnapshot || null);
       setSelectedShiftId(match.shiftSnapshot?.shiftId || empShift?.shiftId || activeShift?.shiftId || '');
-      const existingLoc = getRecordLocationInfo(match);
-      setLocationData(existingLoc);
-      setCheckInLocation(
-        hasValidCoordinates(match.checkInLocation)
-          ? extractLocationSnapshot(match.checkInLocation)
-          : null
-      );
-      setCheckOutLocation(
-        hasValidCoordinates(match.checkOutLocation)
-          ? extractLocationSnapshot(match.checkOutLocation)
-          : null
-      );
     } else {
       setStatus('Present');
       setCheckIn(formatTime12h(new Date()));
@@ -109,11 +74,7 @@ export function AttendanceFormModal({
       setNotes('');
       setLockedSnapshot(null);
       setSelectedShiftId(empShift?.shiftId || activeShift?.shiftId || shifts[0]?.shiftId || '');
-      setLocationData(null);
-      setCheckInLocation(null);
-      setCheckOutLocation(null);
     }
-    setGpsError('');
   };
 
   useEffect(() => {
@@ -122,12 +83,9 @@ export function AttendanceFormModal({
     const dt = initialDate || '';
     setEmployeeId(empId);
     setDate(dt);
-    setAutoCapture(captureGpsOnMark);
-    setSaving(false);
-    setGpsBusy(false);
     loadRecordIntoForm(empId, dt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, captureGpsOnMark, activeShift?.shiftId, activeShiftId]);
+  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, activeShift?.shiftId, activeShiftId]);
 
   const currentEmpEffectiveShift = useMemo(
     () => getEmployeeShiftForDate(employeeId, date),
@@ -190,132 +148,48 @@ export function AttendanceFormModal({
     loadRecordIntoForm(nextEmpId, nextDate);
   };
 
-  const runSingleGpsCapture = async (stampTarget = null) => {
-    if (gpsBusy || blocked) return null;
-    setGpsBusy(true);
-    setGpsError('');
-    try {
-      const res = await captureOneTimeLocation();
-      if (res.ok) {
-        const snapshot = extractLocationSnapshot(res);
-        setLocationData(snapshot);
-        if (stampTarget === 'checkIn') {
-          setCheckIn(res.time);
-          setCheckInLocation(snapshot);
-        } else if (stampTarget === 'checkOut') {
-          setCheckOut(res.time);
-          setCheckOutLocation(snapshot);
-        }
-        return res;
-      }
-      setGpsError(res.error || 'Could not capture GPS location.');
-      if (stampTarget === 'checkIn') setCheckIn(formatTime12h(new Date()));
-      if (stampTarget === 'checkOut') setCheckOut(formatTime12h(new Date()));
-      return res;
-    } finally {
-      setGpsBusy(false);
-    }
-  };
-
-  const handleStampNow = async (field) => {
+  const handleStampNow = (field) => {
     const nowTime = formatTime12h(new Date());
     if (field === 'checkIn') setCheckIn(nowTime);
     else setCheckOut(nowTime);
-    if (autoCapture) {
-      await runSingleGpsCapture(field);
-    }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    if (!employeeId || !date || blocked || saving) return;
+    if (!employeeId || !date || blocked) return;
 
-    setSaving(true);
-    let finalLoc = locationData;
-    let finalStatus = '';
-    let finalError = '';
-    let finalCheckInLoc = checkInLocation;
-    let finalCheckOutLoc = checkOutLocation;
     const now = new Date();
     const nowIso = now.toISOString();
     const timeNow = formatTime12h(now);
+    const nextCheckIn =
+      status === 'Present' || status === 'Half Day' ? checkIn || timeNow : '';
+    const nextCheckOut =
+      status === 'Present' || status === 'Half Day' ? checkOut : '';
 
-    try {
-      // Capture GPS once on save if enabled and not yet captured for this entry
-      if (autoCapture && !hasValidCoordinates(finalLoc)) {
-        setGpsBusy(true);
-        const res = await captureOneTimeLocation();
-        setGpsBusy(false);
-        if (res.ok) {
-          finalLoc = extractLocationSnapshot(res);
-          setLocationData(finalLoc);
-          finalStatus = 'captured';
-          if ((status === 'Present' || status === 'Half Day') && !finalCheckInLoc) {
-            finalCheckInLoc = { ...finalLoc, time: checkIn || res.time, capturedAt: res.capturedAt };
-          }
-          if (checkOut && !finalCheckOutLoc) {
-            finalCheckOutLoc = { ...finalLoc, time: checkOut, capturedAt: res.capturedAt };
-          }
-        } else {
-          finalStatus = res.status;
-          finalError = res.error;
-          setGpsError(res.error);
-        }
-      } else if (hasValidCoordinates(finalLoc)) {
-        finalStatus = 'captured';
-      }
+    const snapToSave =
+      lockedSnapshot ||
+      (effectiveShiftForCalc ? createShiftSnapshot(effectiveShiftForCalc) : null);
 
-      const nextCheckIn =
-        status === 'Present' || status === 'Half Day' ? checkIn || timeNow : '';
-      const nextCheckOut =
-        status === 'Present' || status === 'Half Day' ? checkOut : '';
-
-      const snapToSave =
-        lockedSnapshot ||
-        (effectiveShiftForCalc ? createShiftSnapshot(effectiveShiftForCalc) : null);
-
-      onSave({
-        companyId: company.companyId,
-        employeeId,
-        date,
-        status,
-        checkIn: nextCheckIn,
-        checkOut: nextCheckOut,
-        shiftSnapshot: snapToSave,
-        punctualityStatus: liveEval.punctualityStatus,
-        earlyByMinutes: liveEval.earlyByMinutes,
-        lateByMinutes: liveEval.lateByMinutes,
-        workingMinutes: liveEval.workingMinutes,
-        workingHours: liveEval.workingHours,
-        overtimeMinutes: liveEval.overtimeMinutes,
-        shortMinutes: liveEval.shortMinutes,
-        markedTime: finalLoc?.time || nextCheckIn || nextCheckOut || timeNow,
-        markedAt: finalLoc?.capturedAt || nowIso,
-        latitude: finalLoc?.latitude ?? null,
-        longitude: finalLoc?.longitude ?? null,
-        accuracy: finalLoc?.accuracy ?? null,
-        address: finalLoc?.address || '',
-        mapsUrl:
-          finalLoc?.mapsUrl ||
-          (hasValidCoordinates(finalLoc)
-            ? buildGoogleMapsUrl(finalLoc.latitude, finalLoc.longitude)
-            : ''),
-        locationCapturedAt: finalLoc?.capturedAt || null,
-        locationStatus: finalStatus || (autoCapture ? '' : 'skipped'),
-        locationError: finalError,
-        checkInLocation: finalCheckInLoc || null,
-        checkOutLocation: finalCheckOutLoc || null,
-        notes,
-      });
-    } finally {
-      setSaving(false);
-      setGpsBusy(false);
-    }
+    onSave({
+      companyId: company.companyId,
+      employeeId,
+      date,
+      status,
+      checkIn: nextCheckIn,
+      checkOut: nextCheckOut,
+      shiftSnapshot: snapToSave,
+      punctualityStatus: liveEval.punctualityStatus,
+      earlyByMinutes: liveEval.earlyByMinutes,
+      lateByMinutes: liveEval.lateByMinutes,
+      workingMinutes: liveEval.workingMinutes,
+      workingHours: liveEval.workingHours,
+      overtimeMinutes: liveEval.overtimeMinutes,
+      shortMinutes: liveEval.shortMinutes,
+      markedTime: nextCheckIn || nextCheckOut || timeNow,
+      markedAt: nowIso,
+      notes,
+    });
   };
-
-  const mapsUrl = hasValidCoordinates(locationData)
-    ? locationData.mapsUrl || buildGoogleMapsUrl(locationData.latitude, locationData.longitude)
-    : '';
 
   return (
     <div
@@ -334,7 +208,7 @@ export function AttendanceFormModal({
               {existingRecord ? 'Edit Attendance' : 'Mark Attendance'}
             </h2>
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Saves date, time, status &amp; one-time GPS location
+              Saves date, status, shift timing &amp; check-in/out
             </p>
           </div>
           <button
@@ -494,7 +368,7 @@ export function AttendanceFormModal({
                     </label>
                     <button
                       type="button"
-                      disabled={blocked || gpsBusy}
+                      disabled={blocked}
                       onClick={() => handleStampNow('checkIn')}
                       className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/60 dark:text-emerald-300"
                     >
@@ -517,7 +391,7 @@ export function AttendanceFormModal({
                     </label>
                     <button
                       type="button"
-                      disabled={blocked || gpsBusy}
+                      disabled={blocked}
                       onClick={() => handleStampNow('checkOut')}
                       className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-300"
                     >
@@ -572,114 +446,6 @@ export function AttendanceFormModal({
             </div>
           )}
 
-          {/* One-Time GPS Location Capture Card */}
-          <div className="rounded-2xl border border-blue-200/80 bg-blue-50/50 p-3.5 space-y-2.5 dark:border-blue-900/60 dark:bg-blue-950/25">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600 text-white">
-                  <MapPin size={14} />
-                </div>
-                <div>
-                  <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                    <span>GPS Location</span>
-                    <span
-                      className={`live-dot ${
-                        gpsBusy
-                          ? 'text-amber-500'
-                          : hasValidCoordinates(locationData)
-                          ? 'text-emerald-500'
-                          : 'text-blue-500'
-                      }`}
-                      style={{ width: '0.45rem', height: '0.45rem' }}
-                    />
-                  </div>
-                  <div className="flex items-center gap-1 text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
-                    <ShieldCheck size={11} className="text-emerald-600" />
-                    Captured once on mark • No continuous tracking
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                disabled={blocked || gpsBusy}
-                onClick={() => runSingleGpsCapture(null)}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs hover:bg-blue-700 active:scale-95 disabled:opacity-60"
-              >
-                {gpsBusy ? (
-                  <>
-                    <Loader2 size={12} className="animate-spin" />
-                    Capturing...
-                  </>
-                ) : (
-                  <>
-                    <Navigation size={12} />
-                    {hasValidCoordinates(locationData) ? 'Refresh GPS' : 'Capture GPS'}
-                  </>
-                )}
-              </button>
-            </div>
-
-            {hasValidCoordinates(locationData) ? (
-              <div className="rounded-xl border border-emerald-200 bg-white p-2.5 text-xs space-y-1 dark:border-emerald-900/60 dark:bg-slate-900">
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                  <span className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                    {formatCoords(locationData.latitude, locationData.longitude)}
-                  </span>
-                  {locationData.accuracy != null && (
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                      ±{locationData.accuracy} m
-                    </span>
-                  )}
-                </div>
-                {locationData.address && (
-                  <p className="text-[11px] font-medium leading-snug text-slate-600 dark:text-slate-300">
-                    {locationData.address}
-                  </p>
-                )}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="text-[10.5px] font-semibold text-slate-400">
-                    {locationData.time ? `Captured at ${locationData.time}` : 'GPS verified'}
-                  </span>
-                  {mapsUrl && (
-                    <a
-                      href={mapsUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-[10.5px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                    >
-                      <ExternalLink size={11} />
-                      Open in Google Maps
-                    </a>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                {gpsBusy
-                  ? 'Requesting your current location (one-time)...'
-                  : 'Click "Capture GPS" now, or leave auto-capture checked to record location when you save.'}
-              </div>
-            )}
-
-            {gpsError && (
-              <div className="flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
-                <AlertCircle size={13} className="mt-0.5 shrink-0" />
-                <span>{gpsError}</span>
-              </div>
-            )}
-
-            <label className="flex cursor-pointer items-center gap-2 pt-0.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={autoCapture}
-                onChange={(e) => setAutoCapture(e.target.checked)}
-                className="h-3.5 w-3.5 accent-blue-600"
-              />
-              <span>Automatically request GPS permission when saving</span>
-            </label>
-          </div>
-
           <div>
             <label className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-300">
               Notes
@@ -717,15 +483,10 @@ export function AttendanceFormModal({
               </button>
               <button
                 type="submit"
-                disabled={blocked || saving}
+                disabled={blocked}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/25 disabled:opacity-50"
               >
-                {saving && <Loader2 size={14} className="animate-spin" />}
-                {saving
-                  ? 'Saving...'
-                  : existingRecord
-                  ? 'Update'
-                  : 'Save Attendance'}
+                {existingRecord ? 'Update' : 'Save Attendance'}
               </button>
             </div>
           </div>

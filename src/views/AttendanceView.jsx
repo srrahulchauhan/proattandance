@@ -6,13 +6,10 @@ import {
   ChevronRight,
   Clock,
   Edit3,
-  ExternalLink,
   FileSpreadsheet,
   History,
-  Loader2,
   LogIn,
   LogOut,
-  MapPin,
   Moon,
   Plus,
   Search,
@@ -40,12 +37,6 @@ import {
   shiftMonth,
 } from '../utils/dateUtils';
 import { exportAttendanceHistoryExcel } from '../utils/exportReports';
-import {
-  buildGoogleMapsUrl,
-  formatCoords,
-  getRecordLocationInfo,
-  hasValidCoordinates,
-} from '../utils/locationUtils';
 import {
   CORE_ATTENDANCE_STATUSES,
   STATUS_META,
@@ -79,7 +70,6 @@ export function AttendanceView({
   onChangeMonth,
   todayDate,
   policy,
-  gpsBusyKey,
   onQuickMark,
   onCheckIn,
   onCheckOut,
@@ -94,7 +84,7 @@ export function AttendanceView({
   const [bulkStatuses, setBulkStatuses] = useState({});
   const [deleteTargetId, setDeleteTargetId] = useState(null);
 
-  // History & GPS Filter State
+  // History Filter State
   const [historyFilterMode, setHistoryFilterMode] = useState('monthly'); // 'daily' | 'monthly' | 'yearly' | 'all'
   const [historyDate, setHistoryDate] = useState(todayDate);
   const [historyMonth, setHistoryMonth] = useState(monthKey.slice(5, 7));
@@ -252,12 +242,10 @@ export function AttendanceView({
       }
       if (q) {
         const emp = empMap.get(rec.employeeId);
-        const loc = getRecordLocationInfo(rec);
         return (
           (emp?.name || '').toLowerCase().includes(q) ||
           (rec.employeeId || '').toLowerCase().includes(q) ||
           (rec.status || '').toLowerCase().includes(q) ||
-          (loc?.address || '').toLowerCase().includes(q) ||
           (rec.notes || '').toLowerCase().includes(q)
         );
       }
@@ -280,12 +268,10 @@ export function AttendanceView({
     let halfDay = 0;
     let absent = 0;
     let leave = 0;
-    let gpsVerified = 0;
     let countable = 0;
     let units = 0;
 
     for (const r of filteredHistory) {
-      if (getRecordLocationInfo(r)) gpsVerified += 1;
       if (r.status === 'Present') {
         present += 1;
         countable += 1;
@@ -313,7 +299,6 @@ export function AttendanceView({
       halfDay,
       absent,
       leave,
-      gpsVerified,
       pct,
     };
   }, [filteredHistory, policy]);
@@ -389,7 +374,7 @@ export function AttendanceView({
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'calendar', label: 'Calendar & Roster' },
-            { id: 'history', label: 'History & GPS', icon: History },
+            { id: 'history', label: 'History', icon: History },
             { id: 'bulk', label: 'Bulk Mark' },
             { id: 'analytics', label: 'Employee Chart' },
           ].map((t) => {
@@ -624,7 +609,6 @@ export function AttendanceView({
                       </div>
                     );
                   }
-                  const loc = getRecordLocationInfo(rec);
                   const pMeta = rec.punctualityStatus
                     ? PUNCTUALITY_META[rec.punctualityStatus] || PUNCTUALITY_META['On Time']
                     : null;
@@ -693,28 +677,6 @@ export function AttendanceView({
                           {formatCurrency(rec.earnedAmount)}
                         </span>
                       </div>
-                      {loc && (
-                        <div className="rounded-xl border border-blue-100 bg-white p-2.5 text-[11px] space-y-1 dark:border-blue-900/50 dark:bg-slate-900">
-                          <div className="flex items-center justify-between gap-2 font-bold text-slate-800 dark:text-slate-200">
-                            <span className="flex items-center gap-1 font-mono">
-                              <MapPin size={12} className="text-blue-600" />
-                              {formatCoords(loc.latitude, loc.longitude)}
-                            </span>
-                            <a
-                              href={loc.mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10.5px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                            >
-                              Maps
-                              <ExternalLink size={10} />
-                            </a>
-                          </div>
-                          {loc.address && (
-                            <p className="text-slate-600 dark:text-slate-300">{loc.address}</p>
-                          )}
-                        </div>
-                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTargetId(rec.id)}
@@ -770,11 +732,6 @@ export function AttendanceView({
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {dailyRoster.map(({ employee, empShift, record }) => {
-                const loc = getRecordLocationInfo(record);
-                const recKey = `${currentCompany?.companyId}_${employee.id}_${selectedDate}`;
-                const isCheckingIn = gpsBusyKey === `${recKey}_check-in`;
-                const isCheckingOut = gpsBusyKey === `${recKey}_check-out`;
-                const isBusyAny = Boolean(gpsBusyKey);
                 return (
                   <div
                     key={employee.id}
@@ -819,7 +776,7 @@ export function AttendanceView({
                       </div>
                     </div>
 
-                    {(record?.checkIn || record?.checkOut || loc) && (
+                    {(record?.checkIn || record?.checkOut) && (
                       <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                         <span className="truncate">
                           {record?.checkIn ? `In: ${record.checkIn}` : ''}
@@ -827,18 +784,6 @@ export function AttendanceView({
                           {record?.checkOut ? `Out: ${record.checkOut}` : ''}
                           {record?.punctualityStatus ? ` • ${record.punctualityStatus}` : ''}
                         </span>
-                        {loc?.mapsUrl && (
-                          <a
-                            href={loc.mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
-                          >
-                            <MapPin size={10} />
-                            Maps
-                            <ExternalLink size={9} />
-                          </a>
-                        )}
                       </div>
                     )}
 
@@ -847,21 +792,19 @@ export function AttendanceView({
                         <div className="grid grid-cols-2 gap-1.5">
                           <button
                             type="button"
-                            disabled={isBusyAny}
                             onClick={() => onCheckIn?.(employee.id, selectedDate)}
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[10.5px] font-extrabold text-emerald-700 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
                           >
-                            {isCheckingIn ? <Loader2 size={11} className="animate-spin" /> : <LogIn size={11} />}
-                            {isCheckingIn ? 'Locating...' : 'Check In'}
+                            <LogIn size={11} />
+                            Check In
                           </button>
                           <button
                             type="button"
-                            disabled={isBusyAny}
                             onClick={() => onCheckOut?.(employee.id, selectedDate)}
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 py-1.5 text-[10.5px] font-extrabold text-blue-700 disabled:opacity-60 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
+                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 py-1.5 text-[10.5px] font-extrabold text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
                           >
-                            {isCheckingOut ? <Loader2 size={11} className="animate-spin" /> : <LogOut size={11} />}
-                            {isCheckingOut ? 'Locating...' : 'Check Out'}
+                            <LogOut size={11} />
+                            Check Out
                           </button>
                         </div>
 
@@ -870,9 +813,8 @@ export function AttendanceView({
                             <button
                               key={st}
                               type="button"
-                              disabled={isBusyAny}
                               onClick={() => onQuickMark(employee.id, selectedDate, st)}
-                              className={`rounded-lg border py-1 text-[10.5px] font-extrabold transition disabled:opacity-60 ${
+                              className={`rounded-lg border py-1 text-[10.5px] font-extrabold transition ${
                                 record?.status === st
                                   ? 'border-blue-600 bg-blue-600 text-white'
                                   : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
@@ -899,10 +841,10 @@ export function AttendanceView({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
-                  Attendance History &amp; GPS Logs
+                  Attendance History
                 </h2>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  Latitude, longitude, address, check-in/out times &amp; Google Maps links
+                  Check-in/out times, saved shifts, status &amp; notes
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1038,7 +980,7 @@ export function AttendanceView({
                   type="text"
                   value={historyQuery}
                   onChange={(e) => setHistoryQuery(e.target.value)}
-                  placeholder="Search name, address, notes..."
+                  placeholder="Search name, ID, notes..."
                   className="w-full bg-transparent text-xs font-medium dark:text-white focus:outline-none"
                 />
                 {historyQuery && (
@@ -1063,24 +1005,23 @@ export function AttendanceView({
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Present</div>
               </div>
-              <div className="animate-fade-up rounded-2xl bg-red-50 p-3 dark:bg-red-950/40" style={{ animationDelay: '80ms' }}>
+              <div className="animate-fade-up rounded-2xl bg-amber-50 p-3 dark:bg-amber-950/40" style={{ animationDelay: '80ms' }}>
+                <div className="text-lg font-extrabold text-amber-700 dark:text-amber-300">
+                  {historyStats.halfDay}
+                </div>
+                <div className="text-[11px] font-bold text-slate-500">Half Day</div>
+              </div>
+              <div className="animate-fade-up rounded-2xl bg-red-50 p-3 dark:bg-red-950/40" style={{ animationDelay: '120ms' }}>
                 <div className="text-lg font-extrabold text-red-700 dark:text-red-300">
                   {historyStats.absent}
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Absent</div>
               </div>
-              <div className="animate-fade-up rounded-2xl bg-indigo-50 p-3 dark:bg-indigo-950/40" style={{ animationDelay: '120ms' }}>
+              <div className="animate-fade-up col-span-2 sm:col-span-1 rounded-2xl bg-indigo-50 p-3 dark:bg-indigo-950/40" style={{ animationDelay: '160ms' }}>
                 <div className="text-lg font-extrabold text-indigo-700 dark:text-indigo-300">
                   {historyStats.pct}%
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Attendance</div>
-              </div>
-              <div className="animate-fade-up col-span-2 sm:col-span-1 rounded-2xl bg-blue-50 p-3 dark:bg-blue-950/40" style={{ animationDelay: '160ms' }}>
-                <div className="flex items-center justify-center gap-1.5 text-lg font-extrabold text-blue-700 dark:text-blue-300">
-                  <span className="live-dot text-blue-500" style={{ width: '0.45rem', height: '0.45rem' }} />
-                  {historyStats.gpsVerified}
-                </div>
-                <div className="text-[11px] font-bold text-slate-500">GPS Logged</div>
               </div>
             </div>
           </div>
@@ -1098,13 +1039,6 @@ export function AttendanceView({
                   {filteredHistory.map((rec) => {
                     const emp = empMap.get(rec.employeeId);
                     const meta = STATUS_META[rec.status] || STATUS_META.Present;
-                    const loc = getRecordLocationInfo(rec);
-                    const inLoc = hasValidCoordinates(rec.checkInLocation)
-                      ? rec.checkInLocation
-                      : null;
-                    const outLoc = hasValidCoordinates(rec.checkOutLocation)
-                      ? rec.checkOutLocation
-                      : null;
                     return (
                       <div
                         key={rec.id}
@@ -1130,69 +1064,22 @@ export function AttendanceView({
                             {rec.checkIn && (
                               <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
                                 In: <strong>{rec.checkIn}</strong>
-                                {inLoc && (
-                                  <a
-                                    href={inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ml-1.5 inline-flex items-center gap-0.5 text-emerald-600"
-                                  >
-                                    <MapPin size={10} />
-                                    Map
-                                  </a>
-                                )}
                               </span>
                             )}
                             {rec.checkOut && (
                               <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
                                 Out: <strong>{rec.checkOut}</strong>
-                                {outLoc && (
-                                  <a
-                                    href={outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ml-1.5 inline-flex items-center gap-0.5 text-blue-600"
-                                  >
-                                    <MapPin size={10} />
-                                    Map
-                                  </a>
-                                )}
                               </span>
                             )}
                           </div>
                         )}
 
-                        {loc ? (
-                          <div className="rounded-xl border border-blue-100 bg-white p-2.5 text-[11px] space-y-1 dark:border-blue-900/40 dark:bg-slate-900">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                                {formatCoords(loc.latitude, loc.longitude)}
-                              </span>
-                              {loc.accuracy != null && (
-                                <span className="text-[10px] font-bold text-emerald-600">
-                                  ±{loc.accuracy}m
-                                </span>
-                              )}
-                            </div>
-                            {loc.address && (
-                              <p className="text-slate-600 dark:text-slate-300 leading-snug">
-                                {loc.address}
-                              </p>
-                            )}
-                            <a
-                              href={loc.mapsUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                            >
-                              <MapPin size={11} />
-                              Open in Google Maps
-                              <ExternalLink size={10} />
-                            </a>
-                          </div>
-                        ) : (
-                          <div className="text-[11px] font-medium text-slate-400">
-                            No GPS coordinates recorded for this entry
+                        {rec.shiftSnapshot?.name && (
+                          <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                            {rec.shiftSnapshot.name}
+                            {rec.shiftSnapshot.start12h && rec.shiftSnapshot.end12h
+                              ? ` • ${rec.shiftSnapshot.start12h} – ${rec.shiftSnapshot.end12h}`
+                              : ''}
                           </div>
                         )}
 
@@ -1226,15 +1113,15 @@ export function AttendanceView({
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full min-w-[860px] text-left text-xs">
+                  <table className="w-full min-w-[760px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
                         <th className="py-2.5 pr-3">Date &amp; Time</th>
                         <th className="py-2.5 px-3">Employee</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3">Check In / Out</th>
-                        <th className="py-2.5 px-3">GPS Coordinates &amp; Address</th>
-                        <th className="py-2.5 px-3">Google Maps</th>
+                        <th className="py-2.5 px-3">Saved Shift</th>
+                        <th className="py-2.5 px-3">Notes</th>
                         <th className="py-2.5 pl-3 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -1242,13 +1129,6 @@ export function AttendanceView({
                       {filteredHistory.map((rec) => {
                         const emp = empMap.get(rec.employeeId);
                         const meta = STATUS_META[rec.status] || STATUS_META.Present;
-                        const loc = getRecordLocationInfo(rec);
-                        const inLoc = hasValidCoordinates(rec.checkInLocation)
-                          ? rec.checkInLocation
-                          : null;
-                        const outLoc = hasValidCoordinates(rec.checkOutLocation)
-                          ? rec.checkOutLocation
-                          : null;
                         return (
                           <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 align-top">
                             <td className="py-3 pr-3 whitespace-nowrap">
@@ -1273,67 +1153,23 @@ export function AttendanceView({
                             <td className="py-3 px-3 whitespace-nowrap space-y-0.5">
                               <div className="text-slate-700 dark:text-slate-300">
                                 In: <strong>{rec.checkIn || '—'}</strong>
-                                {inLoc && (
-                                  <a
-                                    href={inLoc.mapsUrl || buildGoogleMapsUrl(inLoc.latitude, inLoc.longitude)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ml-1.5 text-[10.5px] font-bold text-emerald-600 hover:underline"
-                                  >
-                                    (Map)
-                                  </a>
-                                )}
                               </div>
                               <div className="text-slate-700 dark:text-slate-300">
                                 Out: <strong>{rec.checkOut || '—'}</strong>
-                                {outLoc && (
-                                  <a
-                                    href={outLoc.mapsUrl || buildGoogleMapsUrl(outLoc.latitude, outLoc.longitude)}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="ml-1.5 text-[10.5px] font-bold text-blue-600 hover:underline"
-                                  >
-                                    (Map)
-                                  </a>
-                                )}
                               </div>
                             </td>
-                            <td className="py-3 px-3 max-w-xs">
-                              {loc ? (
-                                <div className="space-y-0.5">
-                                  <div className="font-mono text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                                    {formatCoords(loc.latitude, loc.longitude)}
-                                    {loc.accuracy != null && (
-                                      <span className="ml-1.5 font-sans text-[10px] font-semibold text-emerald-600">
-                                        ±{loc.accuracy}m
-                                      </span>
-                                    )}
-                                  </div>
-                                  {loc.address && (
-                                    <div className="line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
-                                      {loc.address}
-                                    </div>
-                                  )}
-                                </div>
-                              ) : (
-                                <span className="text-[11px] text-slate-400">No GPS</span>
-                              )}
-                            </td>
                             <td className="py-3 px-3 whitespace-nowrap">
-                              {loc?.mapsUrl ? (
-                                <a
-                                  href={loc.mapsUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 rounded-lg bg-blue-50 px-2.5 py-1.5 text-[11px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                                >
-                                  <MapPin size={12} />
-                                  Open Map
-                                  <ExternalLink size={10} />
-                                </a>
-                              ) : (
-                                <span className="text-slate-400">—</span>
-                              )}
+                              <div className="font-bold text-slate-800 dark:text-slate-200">
+                                {rec.shiftSnapshot?.name || '—'}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {rec.shiftSnapshot?.start12h && rec.shiftSnapshot?.end12h
+                                  ? `${rec.shiftSnapshot.start12h} – ${rec.shiftSnapshot.end12h}`
+                                  : ''}
+                              </div>
+                            </td>
+                            <td className="py-3 px-3 max-w-xs text-slate-600 dark:text-slate-300">
+                              {rec.notes || '—'}
                             </td>
                             <td className="py-3 pl-3 text-right whitespace-nowrap">
                               <div className="inline-flex gap-1.5">

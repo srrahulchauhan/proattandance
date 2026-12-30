@@ -21,15 +21,8 @@
       <stop offset="0%" stop-color="#2563EB" />
       <stop offset="100%" stop-color="#4338CA" />
     </linearGradient>
-    <linearGradient id="pinGrad" x1="340" y1="88" x2="440" y2="188" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#34D399" />
-      <stop offset="100%" stop-color="#059669" />
-    </linearGradient>
     <filter id="cardShadow" x="64" y="108" width="384" height="348" filterUnits="userSpaceOnUse">
       <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.32" />
-    </filter>
-    <filter id="pinShadow" x="316" y="72" width="144" height="148" filterUnits="userSpaceOnUse">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#064E3B" flood-opacity="0.35" />
     </filter>
   </defs>
 
@@ -60,10 +53,4 @@
     stroke-linecap="round"
     stroke-linejoin="round"
   />
-
-  <!-- Crisp emerald GPS badge -->
-  <g filter="url(#pinShadow)">
-    <circle cx="388" cy="144" r="46" fill="url(#pinGrad)" stroke="#FFFFFF" stroke-width="11" />
-    <circle cx="388" cy="144" r="14" fill="#FFFFFF" />
-  </g>
 </svg>
