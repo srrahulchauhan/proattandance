@@ -650,9 +650,12 @@ export function isDateInShiftRange(dateISO, shiftObj) {
 /**
  * Resolves the exact shift applicable to an individual employee on a given date.
  * Order of precedence:
- * 1. employee.assignedShift (if Active and covers dateISO)
- * 2. Latest active entry in employee.shiftHistory whose effective range covers dateISO
- * 3. Active shift for employee's company from globalShifts (only if employee has no assigned active shift)
+ * 1. employee.assignedShift if dateISO falls within its [effectiveFrom, effectiveUntil] range
+ *    (respects Inactive status so deactivating a shift does not silently resurrect an older shift).
+ * 2. Latest entry in employee.shiftHistory whose [effectiveFrom, effectiveUntil] covers dateISO.
+ * 3. Previous shift details stored in the earliest shiftHistory entry strictly after dateISO
+ *    (so switching Rahul from Morning to Evening effective Jan 01 keeps Dec 30 on Morning).
+ * 4. Active shift for employee's company from globalShifts (only if employee has no assigned shift).
  */
 export function getEffectiveShiftForEmployee(
   employee,
@@ -661,21 +664,32 @@ export function getEffectiveShiftForEmployee(
   activeShiftId = ''
 ) {
   const assigned = employee?.assignedShift;
-  if (assigned && assigned.status !== 'Inactive') {
+  if (assigned) {
     if (!dateISO || isDateInShiftRange(dateISO, assigned)) {
       return assigned;
     }
   }
 
-  if (dateISO && Array.isArray(employee?.shiftHistory) && employee.shiftHistory.length > 0) {
-    const candidates = employee.shiftHistory
-      .filter((h) => h && h.status !== 'Inactive' && h.newShiftStartTime && h.newShiftEndTime)
-      .filter((h) => isDateInShiftRange(dateISO, { effectiveFrom: h.effectiveFrom || h.changeDate, effectiveUntil: h.effectiveUntil || '' }))
-      .sort((a, b) =>
-        (b.effectiveFrom || b.changeDate || '').localeCompare(a.effectiveFrom || a.changeDate || '')
-      );
-    if (candidates.length > 0) {
-      const hit = candidates[0];
+  const history = Array.isArray(employee?.shiftHistory) ? employee.shiftHistory : [];
+  if (dateISO && history.length > 0) {
+    const matchingNew = history
+      .filter((h) => h && h.newShiftStartTime && h.newShiftEndTime)
+      .filter((h) =>
+        isDateInShiftRange(dateISO, {
+          effectiveFrom: h.effectiveFrom || h.changeDate,
+          effectiveUntil: h.effectiveUntil || '',
+        })
+      )
+      .sort((a, b) => {
+        const cmp = (b.effectiveFrom || b.changeDate || '').localeCompare(
+          a.effectiveFrom || a.changeDate || ''
+        );
+        if (cmp !== 0) return cmp;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
+
+    if (matchingNew.length > 0) {
+      const hit = matchingNew[0];
       return buildEmployeeShiftAssignment({
         shiftId: hit.newShiftId || '',
         name: hit.newShiftName || 'Custom Shift',
@@ -687,13 +701,46 @@ export function getEffectiveShiftForEmployee(
         weeklyOff: hit.weeklyOff || ['Sunday'],
         effectiveFrom: hit.effectiveFrom || hit.changeDate,
         effectiveUntil: hit.effectiveUntil || '',
-        status: 'Active',
+        status: hit.status || 'Active',
+      });
+    }
+
+    // If dateISO is strictly before a scheduled shift change, resolve back to the
+    // previous shift captured on the earliest change after dateISO.
+    const upcoming = history
+      .filter(
+        (h) =>
+          h &&
+          (h.effectiveFrom || h.changeDate || '') > dateISO &&
+          h.previousShiftStartTime &&
+          h.previousShiftEndTime
+      )
+      .sort((a, b) =>
+        (a.effectiveFrom || a.changeDate || '').localeCompare(
+          b.effectiveFrom || b.changeDate || ''
+        )
+      );
+
+    if (upcoming.length > 0) {
+      const nextChange = upcoming[0];
+      return buildEmployeeShiftAssignment({
+        shiftId: nextChange.previousShiftId || '',
+        name: nextChange.previousShiftName || 'Previous Shift',
+        type: nextChange.previousShiftType || 'Custom Shift',
+        startTime: nextChange.previousShiftStartTime,
+        endTime: nextChange.previousShiftEndTime,
+        breakDuration: nextChange.previousBreakDuration ?? 60,
+        gracePeriod: nextChange.previousGracePeriod ?? 15,
+        weeklyOff: nextChange.previousWeeklyOff || ['Sunday'],
+        effectiveFrom: nextChange.previousEffectiveFrom || '',
+        effectiveUntil: '',
+        status: nextChange.previousStatus || 'Active',
       });
     }
   }
 
-  // Fallback to company active shift only when employee lacks an active individual shift for this date
-  return getActiveShiftForCompany(globalShifts, employee?.companyId || '', activeShiftId);
+  // Fallback to company active shift only when employee lacks an individual shift assignment
+  return assigned || getActiveShiftForCompany(globalShifts, employee?.companyId || '', activeShiftId);
 }
 
 /**

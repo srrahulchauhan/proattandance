@@ -29,6 +29,7 @@ import {
   evaluateAttendanceAgainstShift,
   formatDurationHM,
   formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
 } from '../utils/shiftUtils';
 
 export function AttendanceFormModal({
@@ -37,6 +38,7 @@ export function AttendanceFormModal({
   employees,
   existingRecords,
   shifts = [],
+  activeShiftId = '',
   activeShift = null,
   initialEmployeeId,
   initialDate,
@@ -67,7 +69,14 @@ export function AttendanceFormModal({
     (e) => e.companyId === company?.companyId && e.status === 'Active'
   );
 
+  const getEmployeeShiftForDate = (empId, dt) => {
+    const emp = employees.find((e) => e.id === empId);
+    if (!emp) return activeShift || shifts[0] || null;
+    return getEffectiveShiftForEmployee(emp, dt, shifts, activeShiftId || activeShift?.shiftId || '');
+  };
+
   const loadRecordIntoForm = (empId, dt) => {
+    const empShift = getEmployeeShiftForDate(empId, dt);
     const match = existingRecords.find(
       (r) =>
         r.companyId === company?.companyId &&
@@ -80,7 +89,7 @@ export function AttendanceFormModal({
       setCheckOut(match.checkOut || '');
       setNotes(match.notes || '');
       setLockedSnapshot(match.shiftSnapshot || null);
-      setSelectedShiftId(match.shiftSnapshot?.shiftId || activeShift?.shiftId || '');
+      setSelectedShiftId(match.shiftSnapshot?.shiftId || empShift?.shiftId || activeShift?.shiftId || '');
       const existingLoc = getRecordLocationInfo(match);
       setLocationData(existingLoc);
       setCheckInLocation(
@@ -99,7 +108,7 @@ export function AttendanceFormModal({
       setCheckOut('');
       setNotes('');
       setLockedSnapshot(null);
-      setSelectedShiftId(activeShift?.shiftId || shifts[0]?.shiftId || '');
+      setSelectedShiftId(empShift?.shiftId || activeShift?.shiftId || shifts[0]?.shiftId || '');
       setLocationData(null);
       setCheckInLocation(null);
       setCheckOutLocation(null);
@@ -118,13 +127,39 @@ export function AttendanceFormModal({
     setGpsBusy(false);
     loadRecordIntoForm(empId, dt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, captureGpsOnMark, activeShift?.shiftId]);
+  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, captureGpsOnMark, activeShift?.shiftId, activeShiftId]);
+
+  const currentEmpEffectiveShift = useMemo(
+    () => getEmployeeShiftForDate(employeeId, date),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [employeeId, date, employees, shifts, activeShiftId, activeShift?.shiftId]
+  );
+
+  const availableShifts = useMemo(() => {
+    const base = (shifts || []).filter(
+      (s) => s.status === 'Active' || s.shiftId === activeShift?.shiftId
+    );
+    if (
+      currentEmpEffectiveShift &&
+      !base.some((s) => s.shiftId === currentEmpEffectiveShift.shiftId)
+    ) {
+      return [
+        { ...currentEmpEffectiveShift, _isEmployeeShift: true },
+        ...base,
+      ];
+    }
+    return base.map((s) =>
+      currentEmpEffectiveShift && s.shiftId === currentEmpEffectiveShift.shiftId
+        ? { ...s, _isEmployeeShift: true }
+        : s
+    );
+  }, [shifts, activeShift?.shiftId, currentEmpEffectiveShift]);
 
   const effectiveShiftForCalc = useMemo(() => {
     if (lockedSnapshot) return lockedSnapshot;
-    const chosen = (shifts || []).find((s) => s.shiftId === selectedShiftId);
-    return chosen || activeShift || null;
-  }, [lockedSnapshot, shifts, selectedShiftId, activeShift]);
+    const chosen = availableShifts.find((s) => s.shiftId === selectedShiftId);
+    return chosen || currentEmpEffectiveShift || activeShift || null;
+  }, [lockedSnapshot, availableShifts, selectedShiftId, currentEmpEffectiveShift, activeShift]);
 
   const liveEval = useMemo(
     () =>
@@ -420,21 +455,30 @@ export function AttendanceFormModal({
                   )}
                 </div>
 
-                {!lockedSnapshot && shifts.length > 0 ? (
-                  <select
-                    value={selectedShiftId}
-                    onChange={(e) => setSelectedShiftId(e.target.value)}
-                    disabled={blocked}
-                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-indigo-800 dark:bg-slate-900 dark:text-white"
-                  >
-                    {shifts
-                      .filter((s) => s.status === 'Active' || s.shiftId === activeShift?.shiftId)
-                      .map((s) => (
+                {!lockedSnapshot && availableShifts.length > 0 ? (
+                  <>
+                    <select
+                      value={selectedShiftId}
+                      onChange={(e) => setSelectedShiftId(e.target.value)}
+                      disabled={blocked}
+                      className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-indigo-800 dark:bg-slate-900 dark:text-white"
+                    >
+                      {availableShifts.map((s) => (
                         <option key={s.shiftId} value={s.shiftId}>
                           {s.name} ({formatShiftTimingLabel(s)})
+                          {s._isEmployeeShift ? ' • Assigned' : ''}
+                          {s.status === 'Inactive' ? ' • Inactive' : ''}
                         </option>
                       ))}
-                  </select>
+                    </select>
+                    {currentEmpEffectiveShift?.status === 'Inactive' &&
+                      selectedShiftId === currentEmpEffectiveShift.shiftId && (
+                        <div className="flex items-center gap-1 text-[10.5px] font-semibold text-amber-700 dark:text-amber-300">
+                          <AlertCircle size={12} />
+                          <span>This employee&apos;s assigned shift is currently Inactive.</span>
+                        </div>
+                      )}
+                  </>
                 ) : (
                   <div className="text-[11px] font-semibold text-indigo-700/90 dark:text-indigo-300">
                     {liveEval.shiftName} • Break: {liveEval.breakDuration}m • Grace: {liveEval.gracePeriod}m (locked to preserve history)

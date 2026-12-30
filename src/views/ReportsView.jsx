@@ -160,6 +160,8 @@ export function ReportsView({
         transactions,
         dateFilter,
         policy,
+        shifts,
+        activeShiftId,
       });
     }
     // Aggregate across all scoped companies
@@ -194,6 +196,8 @@ export function ReportsView({
         transactions,
         dateFilter,
         policy,
+        shifts,
+        activeShiftId,
       });
       agg.totalActiveEmployees += s.totalActiveEmployees;
       agg.totalPresentDays += s.totalPresentDays;
@@ -398,7 +402,9 @@ export function ReportsView({
           transactions,
           dateFilter,
           policy,
-          sh
+          sh,
+          shifts,
+          activeShiftId
         );
         totalWork += s.totalWorkingMinutes || 0;
         return [

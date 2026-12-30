@@ -49,6 +49,8 @@ export function buildAllWorkbookSheets({
         transactions,
         dateFilter,
         policy,
+        shifts,
+        activeShiftId,
       })
     : null;
 
@@ -230,7 +232,16 @@ export function buildAllWorkbookSheets({
 
   // 5. Salary Calculation
   const salaryCalcRows = scopedEmployees.map((emp) => {
-    const s = calculateEmployeeMonthlySummary(emp, attendanceRecords, transactions, targetMonth, policy);
+    const s = calculateEmployeeMonthlySummary(
+      emp,
+      attendanceRecords,
+      transactions,
+      targetMonth,
+      policy,
+      null,
+      shifts,
+      activeShiftId
+    );
     return [
       emp.id,
       emp.name,
@@ -529,6 +540,8 @@ export function exportAttendanceHistoryExcel({
   records,
   companies = [],
   employees = [],
+  shifts = [],
+  activeShiftId = '',
   companyName = 'All_Companies',
   periodLabel = 'complete_history',
 }) {
@@ -550,8 +563,14 @@ export function exportAttendanceHistoryExcel({
     'Employee Name',
     'Company',
     'Status',
+    'Saved Shift',
+    'Shift Timing',
+    'Arrival Status',
     'Check In',
     'Check Out',
+    'Working Hours',
+    'Overtime',
+    'Short Hours',
     'Latitude',
     'Longitude',
     'Accuracy (m)',
@@ -569,6 +588,10 @@ export function exportAttendanceHistoryExcel({
   ];
 
   const rows = sorted.map((r) => {
+    const emp = empMap.get(r.employeeId);
+    const effShift =
+      r.shiftSnapshot || getEffectiveShiftForEmployee(emp, r.date, shifts, activeShiftId);
+    const ev = evaluateAttendanceAgainstShift(r, effShift);
     const loc = getRecordLocationInfo(r);
     const inLoc = hasValidCoordinates(r.checkInLocation) ? r.checkInLocation : null;
     const outLoc = hasValidCoordinates(r.checkOutLocation) ? r.checkOutLocation : null;
@@ -580,11 +603,17 @@ export function exportAttendanceHistoryExcel({
       formatDDMMYYYY(r.date),
       r.markedTime || r.checkIn || r.checkOut || '',
       r.employeeId,
-      empMap.get(r.employeeId)?.name || r.employeeId,
+      emp?.name || r.employeeId,
       companyMap.get(r.companyId) || '',
       r.status,
+      ev.shiftName || '—',
+      ev.shiftTiming || '—',
+      ev.punctualityStatus || '—',
       r.checkIn || '',
       r.checkOut || '',
+      ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
+      ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',
+      ev.shortMinutes > 0 ? formatDurationHM(ev.shortMinutes) : '',
       loc?.latitude ?? '',
       loc?.longitude ?? '',
       loc?.accuracy ?? '',
@@ -619,7 +648,7 @@ export function exportAttendanceHistoryExcel({
     ws['!autofilter'] = {
       ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }),
     };
-    const linkColIndices = [12, 16, 20];
+    const linkColIndices = [18, 22, 26];
     for (let r = 1; r <= range.e.r; r += 1) {
       for (const c of linkColIndices) {
         const ref = XLSX.utils.encode_cell({ r, c });

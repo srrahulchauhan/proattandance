@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar } from '../components/Avatar';
+import { formatMonthLabel } from '../utils/dateUtils';
 import {
   calculateEmployeeMonthlySummary,
   calculateExpectedMonthlySalary,
@@ -42,6 +43,7 @@ export function EmployeesView({
   onOpenEdit,
   onOpenEmployeeShiftModal,
   onExportAllEmployeeShiftsExcel,
+  onExportEmployeeShiftExcel,
   onToggleEmployeeStatus,
   onDeleteEmployee,
   onViewProfile,
@@ -82,7 +84,7 @@ export function EmployeesView({
             Employees &amp; Shift Dashboard — {currentCompany?.name || 'Company'}
           </h1>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {activeCount} Active • {inactiveCount} Inactive • Individual shift timing per employee
+            {activeCount} Active • {inactiveCount} Inactive • {formatMonthLabel(monthKey)} • Individual shift timing per employee
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -157,7 +159,9 @@ export function EmployeesView({
             transactions,
             monthKey,
             policy,
-            empShift
+            empShift,
+            shifts,
+            activeShiftId
           );
           const todayRec = attendanceRecords.find(
             (r) =>
@@ -165,6 +169,7 @@ export function EmployeesView({
               r.employeeId === emp.id &&
               r.date === todayDate
           );
+          const isShiftInactive = emp.assignedShift?.status === 'Inactive';
           const shiftChangesCount = Array.isArray(emp.shiftHistory)
             ? emp.shiftHistory.length
             : 0;
@@ -205,12 +210,19 @@ export function EmployeesView({
                 {/* Individual Shift Strip */}
                 <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5 space-y-1.5 dark:border-indigo-900/50 dark:bg-indigo-950/25">
                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${shiftMeta.badge}`}
-                    >
-                      {overnight ? <Moon size={10} /> : <Clock size={10} />}
-                      {empShift?.name || 'No Shift'}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${shiftMeta.badge}`}
+                      >
+                        {overnight ? <Moon size={10} /> : <Clock size={10} />}
+                        {empShift?.name || 'No Shift'}
+                      </span>
+                      {isShiftInactive && (
+                        <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9.5px] font-extrabold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                          Inactive
+                        </span>
+                      )}
+                    </div>
                     <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
                       Today:{' '}
                       <strong className="text-slate-900 dark:text-white">
@@ -218,12 +230,20 @@ export function EmployeesView({
                       </strong>
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[11px] font-bold text-indigo-800 dark:text-indigo-200 tabular-nums">
-                    <span>{empShift ? formatShiftTimingLabel(empShift) : '—'}</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold text-indigo-800 dark:text-indigo-200 tabular-nums">
+                    <span className="truncate">{empShift ? formatShiftTimingLabel(empShift) : '—'}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onViewProfile(emp.id, 'shiftHistory');
+                      }}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] text-slate-500 hover:bg-indigo-100 hover:text-indigo-700 dark:text-slate-400 dark:hover:bg-indigo-950/70 dark:hover:text-indigo-300"
+                      title="View Shift Change History"
+                    >
                       <History size={10} />
                       {shiftChangesCount} changes
-                    </span>
+                    </button>
                   </div>
                 </div>
 
@@ -298,6 +318,15 @@ export function EmployeesView({
                 >
                   <SlidersHorizontal size={13} />
                   Shift
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onExportEmployeeShiftExcel?.(emp)}
+                  className="rounded-xl border border-emerald-200 bg-emerald-50 p-2 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  title="Export Employee Shift Report (.xlsx)"
+                  aria-label={`Export ${emp.name} shift report`}
+                >
+                  <FileSpreadsheet size={14} />
                 </button>
                 <button
                   type="button"

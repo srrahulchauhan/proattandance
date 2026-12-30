@@ -697,7 +697,7 @@ export function DashboardView({
                       className="live-dot text-emerald-500"
                       style={{ width: '0.4rem', height: '0.4rem' }}
                     />
-                    Active Shift
+                    Default Shift
                   </span>
                   <h2 className="truncate text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
                     {activeShift.name}
@@ -716,6 +716,7 @@ export function DashboardView({
                   <span>Break: <strong className="text-slate-800 dark:text-slate-200">{activeShiftBreakdown.breakMinutes}m</strong></span>
                   <span>Grace: <strong className="text-slate-800 dark:text-slate-200">{activeShift.gracePeriod ?? 15}m</strong></span>
                   <span>Off: <strong className="text-slate-800 dark:text-slate-200">{normalizeWeeklyOff(activeShift.weeklyOff).join(', ') || 'None'}</strong></span>
+                  <span className="text-blue-600 dark:text-blue-400">• Custom per employee in Profile</span>
                 </div>
               </div>
             </div>
@@ -1159,6 +1160,19 @@ export function DashboardView({
                         <div className="text-[11.5px] font-medium text-slate-500 dark:text-slate-400">
                           {emp.id} • {formatCurrency(emp.dailyRate)}/day
                         </div>
+                        {empShift && (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] font-bold text-indigo-700 dark:text-indigo-300">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-indigo-50 px-1.5 py-0.5 dark:bg-indigo-950/60">
+                              <Clock size={9} />
+                              {empShift.name} • {formatShiftTimingLabel(empShift)}
+                            </span>
+                            {emp.assignedShift?.status === 'Inactive' && (
+                              <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                Inactive
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
                     {calc ? (

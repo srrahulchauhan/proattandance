@@ -159,9 +159,11 @@ export function AttendanceView({
         transactions,
         monthKey,
         policy,
-        selectedEmpShift
+        selectedEmpShift,
+        shifts,
+        activeShiftId
       ),
-    [selectedEmployee, attendanceRecords, transactions, monthKey, policy, selectedEmpShift]
+    [selectedEmployee, attendanceRecords, transactions, monthKey, policy, selectedEmpShift, shifts, activeShiftId]
   );
 
   const [year, month] = monthKey.split('-');
@@ -174,8 +176,10 @@ export function AttendanceView({
         transactions,
         dateFilter: { mode: 'monthly', year, month },
         policy,
+        shifts,
+        activeShiftId,
       }),
-    [currentCompany, employees, attendanceRecords, transactions, year, month, policy]
+    [currentCompany, employees, attendanceRecords, transactions, year, month, policy, shifts, activeShiftId]
   );
 
   const companyYearStats = useMemo(
@@ -187,8 +191,10 @@ export function AttendanceView({
         transactions,
         dateFilter: { mode: 'yearly', year },
         policy,
+        shifts,
+        activeShiftId,
       }),
-    [currentCompany, employees, attendanceRecords, transactions, year, policy]
+    [currentCompany, employees, attendanceRecords, transactions, year, policy, shifts, activeShiftId]
   );
 
   const dailyRoster = useMemo(() => {
@@ -336,6 +342,8 @@ export function AttendanceView({
       records: companyAllRecords,
       companies,
       employees,
+      shifts,
+      activeShiftId,
       companyName: currentCompany?.name || 'attendance_pro',
       periodLabel: 'complete_history',
     });
@@ -355,6 +363,8 @@ export function AttendanceView({
       records: filteredHistory,
       companies,
       employees,
+      shifts,
+      activeShiftId,
       companyName: currentCompany?.name || 'attendance_pro',
       periodLabel,
     });

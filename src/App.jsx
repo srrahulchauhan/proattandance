@@ -148,6 +148,7 @@ export function App() {
 
   const [currentView, setCurrentView] = useState(initialUI.currentView);
   const [initialReportTab, setInitialReportTab] = useState(initialUI.initialReportTab);
+  const [initialProfileTab, setInitialProfileTab] = useState('ledger');
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [notificationsCount, setNotificationsCount] = useState(2);
@@ -345,8 +346,10 @@ export function App() {
         },
         policy: appState.policy,
         fallbackShift: activeShift,
+        shifts: shiftsList,
+        activeShiftId: appState.activeShiftId || '',
       }),
-    [currentCompany, appState, currentMonth, activeShift]
+    [currentCompany, appState, currentMonth, activeShift, shiftsList]
   );
 
   const currentYearStats = useMemo(
@@ -362,8 +365,10 @@ export function App() {
         },
         policy: appState.policy,
         fallbackShift: activeShift,
+        shifts: shiftsList,
+        activeShiftId: appState.activeShiftId || '',
       }),
-    [currentCompany, appState, currentYear, activeShift]
+    [currentCompany, appState, currentYear, activeShift, shiftsList]
   );
 
   const dashboardStats = currentMonthStats;
@@ -383,9 +388,11 @@ export function App() {
     [appState.shifts, appState.counters?.shift]
   );
 
-  const navigate = (view, empId, reportTab) => {
+  const navigate = (view, empId, reportTab, profileTab) => {
     if (empId) setSelectedEmployeeId(empId);
     if (reportTab) setInitialReportTab(reportTab);
+    if (profileTab) setInitialProfileTab(profileTab);
+    else if (view === 'profile') setInitialProfileTab('ledger');
     if (view === 'dashboard' && currentCompany?.status === 'Inactive') {
       const firstActive = appState.companies.find((c) => c.status === 'Active');
       if (firstActive) {
@@ -696,13 +703,15 @@ export function App() {
       let finalShiftId = assignment.shiftId;
 
       if (options.saveToLibrary) {
-        const exists = nextShifts.some(
+        const existingMatch = nextShifts.find(
           (s) =>
             s.name.toLowerCase() === assignment.name.toLowerCase() &&
             s.startTime === assignment.startTime &&
             s.endTime === assignment.endTime
         );
-        if (!exists) {
+        if (existingMatch) {
+          finalShiftId = existingMatch.shiftId;
+        } else {
           finalShiftId = generateNextShiftId(nextShifts, nextShiftCounter);
           nextShiftCounter += 1;
           nextShifts.push({
@@ -736,6 +745,14 @@ export function App() {
           effectiveUntil: finalAssignment.effectiveUntil || '',
           previousShiftId: prevShift?.shiftId || '',
           previousShiftName: prevShift?.name || 'Default',
+          previousShiftType: prevShift?.type || 'Custom Shift',
+          previousShiftStartTime: prevShift?.startTime || '',
+          previousShiftEndTime: prevShift?.endTime || '',
+          previousBreakDuration: prevShift?.breakDuration ?? 60,
+          previousGracePeriod: prevShift?.gracePeriod ?? 15,
+          previousWeeklyOff: Array.isArray(prevShift?.weeklyOff) ? prevShift.weeklyOff : ['Sunday'],
+          previousEffectiveFrom: prevShift?.effectiveFrom || '',
+          previousStatus: prevShift?.status || 'Active',
           previousShiftTiming: prevShift ? formatShiftTimingLabel(prevShift) : '',
           newShiftId: finalAssignment.shiftId,
           newShiftName: finalAssignment.name,
@@ -1053,6 +1070,7 @@ export function App() {
     const timeNow = formatTime12h(now);
     commitAppState((prev) => {
       const existingMap = new Map(prev.attendanceRecords.map((r) => [r.id, r]));
+      const empMap = new Map(prev.employees.map((e) => [e.id, e]));
       return {
         ...prev,
         attendanceRecords: deduplicateAttendance([
@@ -1060,18 +1078,38 @@ export function App() {
           ...entries.map((entry) => {
             const key = `${entry.companyId}_${entry.employeeId}_${entry.date}`;
             const existing = existingMap.get(key);
+            const emp = empMap.get(entry.employeeId);
             const isWorking = entry.status === 'Present' || entry.status === 'Half Day';
-            return {
+            const resolvedShift = emp
+              ? getEffectiveShiftForEmployee(emp, entry.date, prev.shifts || [], prev.activeShiftId || '')
+              : null;
+            const lockedShiftSnapshot =
+              existing?.shiftSnapshot ||
+              (resolvedShift ? createShiftSnapshot(resolvedShift) : null);
+
+            const baseMerged = {
               ...(existing || {}),
               ...entry,
               id: key,
               attendanceId: key,
+              shiftSnapshot: lockedShiftSnapshot,
               checkIn: isWorking ? existing?.checkIn || timeNow : '',
               checkOut: isWorking ? existing?.checkOut || '' : '',
               markedTime: existing?.markedTime || timeNow,
               markedAt: existing?.markedAt || nowIso,
               createdAt: existing?.createdAt || nowIso,
               updatedAt: nowIso,
+            };
+            const shiftEval = evaluateAttendanceAgainstShift(baseMerged, lockedShiftSnapshot);
+            return {
+              ...baseMerged,
+              punctualityStatus: shiftEval.punctualityStatus,
+              earlyByMinutes: shiftEval.earlyByMinutes,
+              lateByMinutes: shiftEval.lateByMinutes,
+              workingMinutes: shiftEval.workingMinutes,
+              workingHours: shiftEval.workingHours,
+              overtimeMinutes: shiftEval.overtimeMinutes,
+              shortMinutes: shiftEval.shortMinutes,
             };
           }),
         ]),
@@ -1348,9 +1386,10 @@ export function App() {
                     setEmployeeShiftModal({ isOpen: true, employee: emp, mode })
                   }
                   onExportAllEmployeeShiftsExcel={handleExportAllEmployeeShiftsExcel}
+                  onExportEmployeeShiftExcel={handleExportEmployeeShiftExcel}
                   onToggleEmployeeStatus={handleToggleEmployeeStatus}
                   onDeleteEmployee={handleDeleteEmployee}
-                  onViewProfile={(empId) => navigate('profile', empId)}
+                  onViewProfile={(empId, tab = 'ledger') => navigate('profile', empId, undefined, tab)}
                 />
               )}
 
@@ -1360,6 +1399,7 @@ export function App() {
                   employees={appState.employees}
                   selectedEmployeeId={selectedEmployeeId}
                   onSelectEmployeeId={setSelectedEmployeeId}
+                  initialTab={initialProfileTab}
                   attendanceRecords={appState.attendanceRecords}
                   transactions={appState.transactions}
                   shifts={shiftsList}
@@ -1607,6 +1647,7 @@ export function App() {
             employees={appState.employees}
             existingRecords={appState.attendanceRecords}
             shifts={shiftsList}
+            activeShiftId={appState.activeShiftId || ''}
             activeShift={(() => {
               const targetEmp = appState.employees.find(
                 (e) => e.id === attendanceModal.employeeId

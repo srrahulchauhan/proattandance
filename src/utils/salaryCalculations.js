@@ -1,5 +1,8 @@
 import { SHORT_MONTH_NAMES, isDateInFilter } from './dateUtils.js';
-import { evaluateAttendanceAgainstShift } from './shiftUtils.js';
+import {
+  evaluateAttendanceAgainstShift,
+  getEffectiveShiftForEmployee,
+} from './shiftUtils.js';
 
 export const ATTENDANCE_STATUSES = [
   'Present',
@@ -120,11 +123,24 @@ export function getEffectiveDailyRate(employee, isoDate) {
   return Number(matched || 0);
 }
 
-export function calculateAttendanceRecord(record, employee, policy, fallbackShift = null) {
+export function calculateAttendanceRecord(
+  record,
+  employee,
+  policy,
+  fallbackShift = null,
+  shifts = [],
+  activeShiftId = ''
+) {
   const appliedRate = getEffectiveDailyRate(employee, record.date);
   const dayUnits = getDayUnits(record.status, policy);
   const earnedAmount = Math.round(appliedRate * dayUnits * 100) / 100;
-  const shiftEval = evaluateAttendanceAgainstShift(record, fallbackShift);
+  const resolvedShift =
+    record?.shiftSnapshot ||
+    (employee
+      ? getEffectiveShiftForEmployee(employee, record.date, shifts, activeShiftId)
+      : null) ||
+    fallbackShift;
+  const shiftEval = evaluateAttendanceAgainstShift(record, resolvedShift);
   return {
     ...record,
     ...shiftEval,
@@ -165,7 +181,9 @@ export function calculateEmployeeSummaryByFilter(
   transactions,
   dateFilter,
   policy,
-  fallbackShift = null
+  fallbackShift = null,
+  shifts = [],
+  activeShiftId = ''
 ) {
   if (!employee) {
     return {
@@ -228,7 +246,14 @@ export function calculateEmployeeSummaryByFilter(
   let attendedUnits = 0;
 
   const enriched = uniqueRecords.map((rec) => {
-    const calc = calculateAttendanceRecord(rec, employee, policy, fallbackShift);
+    const calc = calculateAttendanceRecord(
+      rec,
+      employee,
+      policy,
+      fallbackShift,
+      shifts,
+      activeShiftId
+    );
     if (calc.status === 'Present' || calc.status === 'Late') {
       presentDays += 1;
       countableAttendanceDays += 1;
@@ -356,7 +381,9 @@ export function calculateEmployeeMonthlySummary(
   payments,
   monthKey,
   policy,
-  fallbackShift = null
+  fallbackShift = null,
+  shifts = [],
+  activeShiftId = ''
 ) {
   const [year, month] = (monthKey || '2026-12').split('-');
   const res = calculateEmployeeSummaryByFilter(
@@ -365,7 +392,9 @@ export function calculateEmployeeMonthlySummary(
     payments,
     { mode: 'monthly', year, month },
     policy,
-    fallbackShift
+    fallbackShift,
+    shifts,
+    activeShiftId
   );
   return {
     ...res,
@@ -381,6 +410,8 @@ export function calculateCompanyDashboardStats({
   dateFilter,
   policy,
   fallbackShift = null,
+  shifts = [],
+  activeShiftId = '',
 }) {
   const companyId = company?.companyId;
   const companyEmployees = employees.filter((e) => e.companyId === companyId);
@@ -396,7 +427,14 @@ export function calculateCompanyDashboardStats({
   const filteredRecords = uniqueCompanyRecords
     .filter((r) => isDateInFilter(r.date, dateFilter))
     .map((r) =>
-      calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy, fallbackShift)
+      calculateAttendanceRecord(
+        r,
+        employeeMap.get(r.employeeId),
+        policy,
+        fallbackShift,
+        shifts,
+        activeShiftId
+      )
     );
 
   let totalPresentDays = 0;
@@ -552,7 +590,9 @@ export function calculateCompanyDashboardStats({
       companyTransactions,
       dateFilter,
       policy,
-      fallbackShift
+      fallbackShift,
+      shifts,
+      activeShiftId
     );
     return {
       employeeId: emp.id,
@@ -583,7 +623,14 @@ export function calculateCompanyDashboardStats({
     const mRecs = uniqueCompanyRecords
       .filter((r) => (r.date || '').startsWith(prefix))
       .map((r) =>
-        calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy, fallbackShift)
+        calculateAttendanceRecord(
+          r,
+          employeeMap.get(r.employeeId),
+          policy,
+          fallbackShift,
+          shifts,
+          activeShiftId
+        )
       );
     const mTxs = (transactions || []).filter(
       (t) => t.companyId === companyId && (t.date || '').startsWith(prefix)

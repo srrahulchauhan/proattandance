@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlarmClock,
   ArrowLeft,
@@ -36,6 +36,7 @@ import {
 import {
   PUNCTUALITY_META,
   SHIFT_TYPE_META,
+  evaluateAttendanceAgainstShift,
   formatDurationHM,
   formatShiftTimingLabel,
   getEffectiveShiftForEmployee,
@@ -48,6 +49,7 @@ export function EmployeeSalaryProfileView({
   employees,
   selectedEmployeeId,
   onSelectEmployeeId,
+  initialTab = 'ledger',
   attendanceRecords,
   transactions,
   shifts = [],
@@ -67,8 +69,12 @@ export function EmployeeSalaryProfileView({
   onOpenPaymentModal,
   onDeleteTransaction,
 }) {
-  const [activeTab, setActiveTab] = useState('ledger');
+  const [activeTab, setActiveTab] = useState(initialTab || 'ledger');
   const [ledgerFilter, setLedgerFilter] = useState('All');
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab, selectedEmployeeId]);
 
   const companyEmployees = useMemo(
     () => employees.filter((e) => e.companyId === currentCompany?.companyId),
@@ -101,29 +107,35 @@ export function EmployeeSalaryProfileView({
         transactions,
         monthKey,
         policy,
-        effectiveShiftToday
+        effectiveShiftToday,
+        shifts,
+        activeShiftId
       ),
-    [employee, attendanceRecords, transactions, monthKey, policy, effectiveShiftToday]
+    [employee, attendanceRecords, transactions, monthKey, policy, effectiveShiftToday, shifts, activeShiftId]
   );
 
   const todayRecord = useMemo(() => {
     if (!employee) return null;
-    return (
+    const raw =
       attendanceRecords.find(
         (r) =>
           r.companyId === employee.companyId &&
           r.employeeId === employee.id &&
           r.date === todayDate
-      ) || null
-    );
-  }, [attendanceRecords, employee, todayDate]);
+      ) || null;
+    if (!raw) return null;
+    const ev = evaluateAttendanceAgainstShift(raw, raw.shiftSnapshot || effectiveShiftToday);
+    return { ...raw, ...ev };
+  }, [attendanceRecords, employee, todayDate, effectiveShiftToday]);
 
   const sortedShiftHistory = useMemo(() => {
     const list = Array.isArray(employee?.shiftHistory) ? employee.shiftHistory : [];
     return list
       .slice()
       .sort((a, b) => {
-        const cmp = (b.changeDate || '').localeCompare(a.changeDate || '');
+        const cmp = (b.effectiveFrom || b.changeDate || '').localeCompare(
+          a.effectiveFrom || a.changeDate || ''
+        );
         if (cmp !== 0) return cmp;
         return (b.createdAt || '').localeCompare(a.createdAt || '');
       });
@@ -266,7 +278,9 @@ export function EmployeeSalaryProfileView({
             </div>
             <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
               <Clock size={14} className="text-blue-600 shrink-0" />
-              <span className="font-semibold">Off: {employee.weeklyOff}</span>
+              <span className="font-semibold">
+                Off: {normalizeWeeklyOff(assignedShift?.weeklyOff || employee.weeklyOff).join(', ') || 'None'}
+              </span>
             </div>
           </div>
 
@@ -453,11 +467,19 @@ export function EmployeeSalaryProfileView({
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
-                  onClick={() => onOpenEmployeeShiftModal?.(employee, 'assign')}
+                  onClick={() => onOpenEmployeeShiftModal?.(employee, 'edit')}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm active:scale-95 transition"
                 >
+                  <Edit3 size={13} />
+                  Modify Timing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenEmployeeShiftModal?.(employee, 'assign')}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+                >
                   <SlidersHorizontal size={13} />
-                  Change / Assign Shift
+                  Assign Shift
                 </button>
                 <button
                   type="button"
@@ -498,12 +520,22 @@ export function EmployeeSalaryProfileView({
             </div>
 
             {/* Individual Employee Shift KPIs */}
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
               <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/70">
                 <div className="text-[10.5px] font-bold uppercase text-slate-400">Today</div>
                 <div className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
                   {todayRecord ? todayRecord.status : 'Not Marked'}
                 </div>
+                {todayRecord?.punctualityStatus && (
+                  <div className="mt-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                    {todayRecord.punctualityStatus}
+                    {todayRecord.isLate && todayRecord.lateByMinutes > 0
+                      ? ` +${todayRecord.lateByMinutes}m`
+                      : todayRecord.isEarly && todayRecord.earlyByMinutes > 0
+                      ? ` -${todayRecord.earlyByMinutes}m`
+                      : ''}
+                  </div>
+                )}
               </div>
               <div className="rounded-2xl bg-orange-50 p-3 dark:bg-orange-950/40">
                 <div className="text-[10.5px] font-bold uppercase text-orange-600/80 dark:text-orange-400">
@@ -531,7 +563,15 @@ export function EmployeeSalaryProfileView({
                   {formatDurationHM(summary.totalOvertimeMinutes || 0)}
                 </div>
               </div>
-              <div className="col-span-2 sm:col-span-1 rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40">
+              <div className="rounded-2xl bg-amber-50 p-3 dark:bg-amber-950/40">
+                <div className="text-[10.5px] font-bold uppercase text-amber-600/80 dark:text-amber-400">
+                  Short Hours
+                </div>
+                <div className="mt-1 text-base font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
+                  {formatDurationHM(summary.totalShortMinutes || 0)}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40">
                 <div className="text-[10.5px] font-bold uppercase text-emerald-600/80 dark:text-emerald-400">
                   On Time / Early
                 </div>
@@ -540,6 +580,32 @@ export function EmployeeSalaryProfileView({
                 </div>
               </div>
             </div>
+
+            {sortedShiftHistory.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/80 px-3.5 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/60">
+                <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
+                  <History size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <span className="font-bold text-slate-800 dark:text-white">Latest Change:</span>
+                  <span>
+                    {formatDisplayDate(sortedShiftHistory[0].effectiveFrom || sortedShiftHistory[0].changeDate)}
+                  </span>
+                  <span className="rounded-md bg-slate-200/80 px-2 py-0.5 text-[11px] font-semibold dark:bg-slate-700">
+                    {sortedShiftHistory[0].previousShiftName || '—'}
+                  </span>
+                  <ArrowRight size={12} className="text-slate-400" />
+                  <span className="rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-extrabold text-blue-700 dark:bg-blue-950/70 dark:text-blue-300">
+                    {sortedShiftHistory[0].newShiftName}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('shiftHistory')}
+                  className="text-xs font-extrabold text-blue-600 hover:underline dark:text-blue-400"
+                >
+                  View History ({sortedShiftHistory.length}) →
+                </button>
+              </div>
+            )}
           </section>
         );
       })()}
