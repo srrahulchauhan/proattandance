@@ -4,6 +4,7 @@ import {
   Building2,
   CalendarCheck,
   ChevronRight,
+  Clock,
   FileBarChart2,
   History,
   Home,
@@ -15,6 +16,7 @@ import { formatCurrency } from '../utils/salaryCalculations';
 
 export const SIDEBAR_NAV_ITEMS = [
   { id: 'dashboard', label: 'Home Dashboard', icon: Home },
+  { id: 'shifts', label: 'Shift Management', icon: Clock },
   { id: 'companies', label: 'Companies', icon: Building2 },
   { id: 'employees', label: 'Employees', icon: Users },
   { id: 'attendance', label: 'Attendance', icon: CalendarCheck },

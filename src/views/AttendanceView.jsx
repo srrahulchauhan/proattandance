@@ -4,6 +4,7 @@ import {
   CheckCheck,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Edit3,
   ExternalLink,
   FileSpreadsheet,
@@ -12,6 +13,7 @@ import {
   LogIn,
   LogOut,
   MapPin,
+  Moon,
   Plus,
   Search,
   ShieldCheck,
@@ -34,6 +36,7 @@ import {
   formatDisplayDate,
   formatMonthLabel,
   getMonthCalendarGrid,
+  getWeekdayName,
   shiftMonth,
 } from '../utils/dateUtils';
 import { exportAttendanceHistoryExcel } from '../utils/exportReports';
@@ -51,6 +54,13 @@ import {
   calculateEmployeeMonthlySummary,
   formatCurrency,
 } from '../utils/salaryCalculations';
+import {
+  PUNCTUALITY_META,
+  formatDurationHM,
+  formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
+  isDateWeeklyOffForShift,
+} from '../utils/shiftUtils';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const YEARS = ['2024', '2025', '2026', '2027'];
@@ -61,6 +71,8 @@ export function AttendanceView({
   employees,
   attendanceRecords,
   transactions,
+  shifts = [],
+  activeShiftId = '',
   selectedEmployeeId,
   onSelectEmployeeId,
   monthKey,
@@ -107,6 +119,14 @@ export function AttendanceView({
   const selectedEmployee =
     companyEmployees.find((e) => e.id === selectedEmployeeId) || companyEmployees[0];
 
+  const selectedEmpShift = useMemo(
+    () =>
+      selectedEmployee
+        ? getEffectiveShiftForEmployee(selectedEmployee, selectedDate, shifts, activeShiftId)
+        : null,
+    [selectedEmployee, selectedDate, shifts, activeShiftId]
+  );
+
   const isCompanyInactive = currentCompany?.status === 'Inactive';
   const calendarCells = useMemo(() => getMonthCalendarGrid(monthKey), [monthKey]);
 
@@ -119,11 +139,17 @@ export function AttendanceView({
         rec.employeeId === selectedEmployee.id &&
         rec.date.startsWith(monthKey)
       ) {
-        map.set(rec.date, calculateAttendanceRecord(rec, selectedEmployee, policy));
+        const effShift = getEffectiveShiftForEmployee(
+          selectedEmployee,
+          rec.date,
+          shifts,
+          activeShiftId
+        );
+        map.set(rec.date, calculateAttendanceRecord(rec, selectedEmployee, policy, effShift));
       }
     }
     return map;
-  }, [attendanceRecords, currentCompany, selectedEmployee, monthKey, policy]);
+  }, [attendanceRecords, currentCompany, selectedEmployee, monthKey, policy, shifts, activeShiftId]);
 
   const monthSummary = useMemo(
     () =>
@@ -132,9 +158,10 @@ export function AttendanceView({
         attendanceRecords,
         transactions,
         monthKey,
-        policy
+        policy,
+        selectedEmpShift
       ),
-    [selectedEmployee, attendanceRecords, transactions, monthKey, policy]
+    [selectedEmployee, attendanceRecords, transactions, monthKey, policy, selectedEmpShift]
   );
 
   const [year, month] = monthKey.split('-');
@@ -166,6 +193,7 @@ export function AttendanceView({
 
   const dailyRoster = useMemo(() => {
     return companyEmployees.map((emp) => {
+      const empShift = getEffectiveShiftForEmployee(emp, selectedDate, shifts, activeShiftId);
       const rec = attendanceRecords.find(
         (r) =>
           r.companyId === currentCompany?.companyId &&
@@ -174,10 +202,11 @@ export function AttendanceView({
       );
       return {
         employee: emp,
-        record: rec ? calculateAttendanceRecord(rec, emp, policy) : null,
+        empShift,
+        record: rec ? calculateAttendanceRecord(rec, emp, policy, empShift) : null,
       };
     });
-  }, [companyEmployees, attendanceRecords, currentCompany, selectedDate, policy]);
+  }, [companyEmployees, attendanceRecords, currentCompany, selectedDate, policy, shifts, activeShiftId]);
 
   // All company records for History & Complete Excel export
   const companyAllRecords = useMemo(() => {
@@ -430,7 +459,7 @@ export function AttendanceView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-y-2 text-center">
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
                 {WEEKDAYS.map((wd) => (
                   <div key={wd} className="pb-1 text-[11px] font-bold uppercase text-slate-400">
                     {wd}
@@ -438,31 +467,90 @@ export function AttendanceView({
                 ))}
                 {calendarCells.map((cell) => {
                   const rec = cell.inCurrentMonth ? employeeRecordMap.get(cell.date) : null;
+                  const weekdayName = cell.inCurrentMonth ? getWeekdayName(cell.date) : '';
+                  const cellShift =
+                    cell.inCurrentMonth && selectedEmployee
+                      ? getEffectiveShiftForEmployee(selectedEmployee, cell.date, shifts, activeShiftId)
+                      : null;
+                  const isWeeklyOffDay =
+                    cell.inCurrentMonth && !rec && isDateWeeklyOffForShift(weekdayName, cellShift);
                   const isSel = cell.date === selectedDate;
-                  const dot = rec ? STATUS_META[rec.status]?.dot : null;
+
+                  // Exact requested color coding:
+                  // Green = Present, Red = Absent, Orange = Late, Blue = Weekly Off, Purple = Holiday, Grey = Not Marked
+                  let tileCls =
+                    'bg-slate-100/80 text-slate-600 border-slate-200/70 hover:bg-slate-200/70 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700';
+                  let dotColor = '#94A3B8';
+
+                  if (!cell.inCurrentMonth) {
+                    tileCls = 'bg-transparent border-transparent text-slate-300 dark:text-slate-700';
+                    dotColor = 'transparent';
+                  } else if (rec) {
+                    if (rec.status === 'Absent') {
+                      tileCls = 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900';
+                      dotColor = '#EF4444';
+                    } else if (rec.status === 'Holiday') {
+                      tileCls = 'bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-900';
+                      dotColor = '#9333EA';
+                    } else if (rec.status === 'Weekly Off') {
+                      tileCls = 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900';
+                      dotColor = '#3B82F6';
+                    } else if (rec.isLate || rec.status === 'Late') {
+                      tileCls = 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-900';
+                      dotColor = '#F97316';
+                    } else if (rec.status === 'Present') {
+                      tileCls = 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900';
+                      dotColor = '#10B981';
+                    } else if (rec.status === 'Half Day') {
+                      tileCls = 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900';
+                      dotColor = '#F59E0B';
+                    } else {
+                      tileCls = 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-900';
+                      dotColor = '#8B5CF6';
+                    }
+                  } else if (isWeeklyOffDay) {
+                    tileCls = 'bg-blue-50 text-blue-700 border-blue-200/80 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900';
+                    dotColor = '#3B82F6';
+                  }
+
                   return (
-                    <div key={cell.date} className="flex flex-col items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={!cell.inCurrentMonth}
-                        onClick={() => cell.inCurrentMonth && setSelectedDate(cell.date)}
-                        className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold transition ${
-                          !cell.inCurrentMonth
-                            ? 'text-slate-300 dark:text-slate-700'
-                            : isSel
-                            ? 'bg-blue-600 text-white shadow-md'
-                            : 'text-slate-800 hover:bg-blue-50 dark:text-slate-200 dark:hover:bg-slate-800'
-                        }`}
-                      >
-                        {cell.day}
-                      </button>
+                    <button
+                      key={cell.date}
+                      type="button"
+                      disabled={!cell.inCurrentMonth}
+                      onClick={() => cell.inCurrentMonth && setSelectedDate(cell.date)}
+                      className={`flex flex-col items-center justify-center rounded-2xl border py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold transition active:scale-95 ${tileCls} ${
+                        isSel ? 'ring-2 ring-blue-600 ring-offset-1 dark:ring-offset-slate-900 shadow-sm' : ''
+                      }`}
+                    >
+                      <span>{cell.day}</span>
                       <span
-                        className="h-1.5 w-1.5 rounded-full"
-                        style={{ backgroundColor: dot || 'transparent' }}
+                        className="mt-0.5 h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: dotColor }}
                       />
-                    </div>
+                    </button>
                   );
                 })}
+              </div>
+
+              {/* Color Legend */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 border-t border-slate-100 pt-3 text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                {[
+                  { label: 'Present', color: '#10B981' },
+                  { label: 'Absent', color: '#EF4444' },
+                  { label: 'Late', color: '#F97316' },
+                  { label: 'Weekly Off', color: '#3B82F6' },
+                  { label: 'Holiday', color: '#9333EA' },
+                  { label: 'Not Marked', color: '#94A3B8' },
+                ].map((item) => (
+                  <span key={item.label} className="inline-flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                    {item.label}
+                  </span>
+                ))}
               </div>
             </div>
 
@@ -491,27 +579,101 @@ export function AttendanceView({
 
                 {(() => {
                   const rec = employeeRecordMap.get(selectedDate);
+                  const weekdayName = getWeekdayName(selectedDate);
+                  const isWeeklyOffDay = !rec && isDateWeeklyOffForShift(weekdayName, selectedEmpShift);
+
                   if (!rec) {
                     return (
-                      <div className="mt-4 rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs text-slate-400">
-                        No attendance recorded on {formatDisplayDate(selectedDate)}.
+                      <div className="mt-4 space-y-2.5">
+                        <div className={`rounded-2xl border p-4 text-center text-xs font-bold ${
+                          isWeeklyOffDay
+                            ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300'
+                            : 'border-dashed border-slate-200 text-slate-400 dark:border-slate-700'
+                        }`}>
+                          {isWeeklyOffDay
+                            ? `Weekly Off (${weekdayName}) per assigned shift`
+                            : `Not Marked on ${formatDisplayDate(selectedDate)}.`}
+                        </div>
+                        {selectedEmpShift && (
+                          <div className="rounded-2xl bg-slate-50 p-3 text-xs space-y-1 dark:bg-slate-800/70">
+                            <div className="flex items-center justify-between font-bold text-slate-700 dark:text-slate-200">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock size={12} className="text-blue-600" />
+                                Assigned Shift
+                              </span>
+                              <span>{selectedEmpShift.name}</span>
+                            </div>
+                            <div className="flex justify-between text-[11px] text-slate-500">
+                              <span>Timing</span>
+                              <span className="font-semibold tabular-nums">
+                                {formatShiftTimingLabel(selectedEmpShift)}
+                              </span>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     );
                   }
                   const loc = getRecordLocationInfo(rec);
+                  const pMeta = rec.punctualityStatus
+                    ? PUNCTUALITY_META[rec.punctualityStatus] || PUNCTUALITY_META['On Time']
+                    : null;
                   return (
                     <div className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/70">
-                      <div className="flex justify-between text-xs">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-500">Status</span>
-                        <span className="font-extrabold text-slate-900 dark:text-white">
-                          {rec.status}
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-extrabold text-slate-900 dark:text-white">
+                            {rec.status}
+                          </span>
+                          {pMeta && (
+                            <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>
+                              {rec.punctualityStatus}
+                              {rec.isLate && rec.lateByMinutes > 0
+                                ? ` +${rec.lateByMinutes}m`
+                                : rec.isEarly && rec.earlyByMinutes > 0
+                                ? ` -${rec.earlyByMinutes}m`
+                                : ''}
+                            </span>
+                          )}
+                        </div>
                       </div>
+
+                      {/* Saved Shift Snapshot */}
+                      <div className="rounded-xl border border-indigo-100 bg-white p-2.5 text-[11px] space-y-1 dark:border-indigo-900/50 dark:bg-slate-900">
+                        <div className="flex items-center justify-between font-bold text-indigo-700 dark:text-indigo-300">
+                          <span className="inline-flex items-center gap-1">
+                            {rec.isOvernight ? <Moon size={11} /> : <Clock size={11} />}
+                            {rec.shiftName || 'Assigned Shift'}
+                          </span>
+                          <span className="tabular-nums">{rec.shiftTiming || '—'}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-500">
+                          <span>Break / Grace</span>
+                          <span className="font-semibold">
+                            {rec.breakDuration ?? 60}m / {rec.gracePeriod ?? 15}m
+                          </span>
+                        </div>
+                      </div>
+
                       {(rec.checkIn || rec.checkOut) && (
                         <div className="flex justify-between text-xs">
                           <span className="text-slate-500">Check In / Out</span>
-                          <span className="font-bold text-slate-800 dark:text-slate-200">
+                          <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
                             {rec.checkIn || '—'} / {rec.checkOut || '—'}
+                          </span>
+                        </div>
+                      )}
+                      {rec.workingMinutes > 0 && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-500">Working Hours</span>
+                          <span className="font-bold text-blue-700 dark:text-blue-400">
+                            {formatDurationHM(rec.workingMinutes)}
+                            {rec.overtimeMinutes > 0
+                              ? ` (OT +${formatDurationHM(rec.overtimeMinutes)})`
+                              : rec.shortMinutes > 0
+                              ? ` (Short -${formatDurationHM(rec.shortMinutes)})`
+                              : ''}
                           </span>
                         </div>
                       )}
@@ -567,11 +729,11 @@ export function AttendanceView({
                     </div>
                     <div className="text-[11px] font-bold text-slate-500">Present</div>
                   </div>
-                  <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/40">
-                    <div className="text-lg font-extrabold text-amber-700 dark:text-amber-300">
-                      {monthSummary.halfDays}
+                  <div className="rounded-xl bg-orange-50 p-3 dark:bg-orange-950/40">
+                    <div className="text-lg font-extrabold text-orange-700 dark:text-orange-300">
+                      {monthSummary.lateCount || 0}
                     </div>
-                    <div className="text-[11px] font-bold text-slate-500">Half Day</div>
+                    <div className="text-[11px] font-bold text-slate-500">Late</div>
                   </div>
                   <div className="rounded-xl bg-red-50 p-3 dark:bg-red-950/40">
                     <div className="text-lg font-extrabold text-red-700 dark:text-red-300">
@@ -593,11 +755,11 @@ export function AttendanceView({
               <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-2.5 py-1 text-[10.5px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
                 <span className="live-dot text-blue-500" style={{ width: '0.42rem', height: '0.42rem' }} />
                 <ShieldCheck size={11} />
-                One-time GPS on mark
+                Auto-uses each employee's shift
               </span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-              {dailyRoster.map(({ employee, record }) => {
+              {dailyRoster.map(({ employee, empShift, record }) => {
                 const loc = getRecordLocationInfo(record);
                 const recKey = `${currentCompany?.companyId}_${employee.id}_${selectedDate}`;
                 const isCheckingIn = gpsBusyKey === `${recKey}_check-in`;
@@ -618,6 +780,11 @@ export function AttendanceView({
                           <div className="text-[11px] font-medium text-slate-500">
                             {record ? `${record.status} • ${formatCurrency(record.earnedAmount)}` : 'Unmarked'}
                           </div>
+                          {empShift && (
+                            <div className="truncate text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                              {empShift.name} ({formatShiftTimingLabel(empShift)})
+                            </div>
+                          )}
                         </div>
                       </div>
                       <div className="flex items-center gap-1">
@@ -648,6 +815,7 @@ export function AttendanceView({
                           {record?.checkIn ? `In: ${record.checkIn}` : ''}
                           {record?.checkIn && record?.checkOut ? ' • ' : ''}
                           {record?.checkOut ? `Out: ${record.checkOut}` : ''}
+                          {record?.punctualityStatus ? ` • ${record.punctualityStatus}` : ''}
                         </span>
                         {loc?.mapsUrl && (
                           <a

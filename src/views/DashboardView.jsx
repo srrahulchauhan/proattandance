@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlarmClock,
   AlertTriangle,
   Building2,
   Calendar,
@@ -12,22 +13,27 @@ import {
   Clock,
   ExternalLink,
   Fingerprint,
+  Flame,
   IndianRupee,
   Loader2,
   LogIn,
   LogOut,
   MapPin,
+  Moon,
   Percent,
   PieChart as PieChartIcon,
   Plus,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
+  Timer,
   TrendingUp,
   UserCheck,
   UserPlus,
   Users,
   UserX,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import {
   Area,
@@ -53,12 +59,20 @@ import {
   formatMonthLabel,
   shiftMonth,
 } from '../utils/dateUtils';
-import { getRecordLocationInfo } from '../utils/locationUtils';
+import { formatTime12h, getRecordLocationInfo } from '../utils/locationUtils';
 import {
   STATUS_META,
   calculateAttendanceRecord,
   formatCurrency,
 } from '../utils/salaryCalculations';
+import {
+  PUNCTUALITY_META,
+  formatDurationHM,
+  formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
+  getShiftDurationBreakdown,
+  normalizeWeeklyOff,
+} from '../utils/shiftUtils';
 
 function formatAxisCurrency(value) {
   const n = Number(value || 0);
@@ -172,6 +186,8 @@ export function DashboardView({
   currentYearStats,
   employees,
   attendanceRecords,
+  shifts = [],
+  activeShift = null,
   currentMonthKey,
   actualCurrentMonthKey,
   currentYear,
@@ -194,7 +210,15 @@ export function DashboardView({
   const [attendanceChartMode, setAttendanceChartMode] = useState('counts');
   const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [pickerYear, setPickerYear] = useState(() => Number(currentMonthKey.slice(0, 4)));
+  const [liveClock, setLiveClock] = useState(() => formatTime12h(new Date()));
   const monthPickerRef = useRef(null);
+
+  useEffect(() => {
+    const id = setInterval(() => {
+      setLiveClock(formatTime12h(new Date()));
+    }, 15000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     setPickerYear(Number(currentMonthKey.slice(0, 4)));
@@ -210,6 +234,11 @@ export function DashboardView({
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
   }, [monthPickerOpen]);
+
+  const activeShiftBreakdown = useMemo(
+    () => getShiftDurationBreakdown(activeShift),
+    [activeShift]
+  );
 
   const isHistoricalMonth = Boolean(
     actualCurrentMonthKey && currentMonthKey !== actualCurrentMonthKey
@@ -277,6 +306,15 @@ export function DashboardView({
       { name: 'Leave', value: currentMonthStats.leaveDays || 0, color: '#8B5CF6' },
     ];
     return items.filter((item) => item.value > 0);
+  }, [currentMonthStats]);
+
+  const punctualityMixData = useMemo(() => {
+    return [
+      { name: 'Early', value: currentMonthStats.earlyCount || 0, color: '#06B6D4' },
+      { name: 'On Time', value: currentMonthStats.onTimeCount || 0, color: '#10B981' },
+      { name: 'Late', value: currentMonthStats.lateCount || 0, color: '#F97316' },
+      { name: 'Absent', value: currentMonthStats.totalAbsentDays || 0, color: '#EF4444' },
+    ].filter((item) => item.value > 0);
   }, [currentMonthStats]);
 
   if (!currentCompany) {
@@ -638,6 +676,183 @@ export function DashboardView({
           </div>
       </div>
 
+      {/* 1.5 Active Shift Live Banner */}
+      {activeShift && (
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
+                  activeShiftBreakdown.isOvernight
+                    ? 'bg-gradient-to-br from-indigo-600 to-blue-700'
+                    : 'bg-gradient-to-br from-emerald-500 to-teal-600'
+                }`}
+              >
+                {activeShiftBreakdown.isOvernight ? <Moon size={20} /> : <AlarmClock size={20} />}
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                    <span
+                      className="live-dot text-emerald-500"
+                      style={{ width: '0.4rem', height: '0.4rem' }}
+                    />
+                    Active Shift
+                  </span>
+                  <h2 className="truncate text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                    {activeShift.name}
+                  </h2>
+                  <span className="rounded-lg bg-slate-100 px-2 py-0.5 text-[11px] font-extrabold text-slate-700 tabular-nums dark:bg-slate-800 dark:text-slate-200">
+                    {formatShiftTimingLabel(activeShift)}
+                  </span>
+                  {activeShiftBreakdown.isOvernight && (
+                    <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                      Overnight
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                  <span>Target: <strong className="text-slate-800 dark:text-slate-200">{formatDurationHM(activeShiftBreakdown.expectedWorkMinutes)}</strong></span>
+                  <span>Break: <strong className="text-slate-800 dark:text-slate-200">{activeShiftBreakdown.breakMinutes}m</strong></span>
+                  <span>Grace: <strong className="text-slate-800 dark:text-slate-200">{activeShift.gracePeriod ?? 15}m</strong></span>
+                  <span>Off: <strong className="text-slate-800 dark:text-slate-200">{normalizeWeeklyOff(activeShift.weeklyOff).join(', ') || 'None'}</strong></span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between md:justify-end gap-2.5 shrink-0 border-t border-slate-100 pt-2.5 md:border-t-0 md:pt-0 dark:border-slate-800">
+              <div className="text-left md:text-right">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Live Clock
+                </div>
+                <div className="text-base font-extrabold text-slate-900 tabular-nums dark:text-white">
+                  {liveClock}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate('shifts')}
+                className="inline-flex items-center gap-1.5 rounded-2xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm shadow-blue-600/20 active:scale-95 transition"
+              >
+                <SlidersHorizontal size={13} />
+                <span>Manage ({shifts.length})</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 1.8 Smart Attendance & Shift KPIs (8 Live Cards) */}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400">
+              <Timer size={16} />
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">
+              Smart Shift Attendance Overview
+            </h2>
+          </div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            {formatMonthLabel(currentMonthKey)}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+          {[
+            {
+              label: 'Total Present',
+              value: currentMonthStats.totalPresentDays || 0,
+              icon: UserCheck,
+              accent: 'from-emerald-500 to-emerald-600',
+              sub: 'Days marked present',
+            },
+            {
+              label: 'Total Absent',
+              value: currentMonthStats.totalAbsentDays || 0,
+              icon: UserX,
+              accent: 'from-red-500 to-rose-600',
+              sub: 'Unattended days',
+            },
+            {
+              label: 'On Time',
+              value: currentMonthStats.onTimeCount || 0,
+              icon: CheckCircle2,
+              accent: 'from-teal-500 to-emerald-600',
+              sub: 'Within grace period',
+            },
+            {
+              label: 'Late Attendance',
+              value: currentMonthStats.lateCount || 0,
+              icon: AlarmClock,
+              accent: 'from-orange-500 to-amber-600',
+              sub: 'After grace period',
+            },
+            {
+              label: 'Early Check-in',
+              value: currentMonthStats.earlyCount || 0,
+              icon: Zap,
+              accent: 'from-cyan-500 to-blue-600',
+              sub: 'Before shift start',
+            },
+            {
+              label: 'Overtime',
+              display: formatDurationHM(currentMonthStats.totalOvertimeMinutes || 0),
+              icon: Flame,
+              accent: 'from-indigo-500 to-blue-700',
+              sub: 'Extra hours worked',
+            },
+            {
+              label: 'Total Working Hours',
+              display: formatDurationHM(currentMonthStats.totalWorkingMinutes || 0),
+              icon: Clock,
+              accent: 'from-blue-600 to-indigo-700',
+              sub: `Short: ${formatDurationHM(currentMonthStats.totalShortMinutes || 0)}`,
+            },
+            {
+              label: 'Monthly Attendance %',
+              value: currentMonthStats.attendancePercentage || 0,
+              suffix: '%',
+              icon: Percent,
+              accent: 'from-emerald-600 to-teal-700',
+              sub: 'Overall rate',
+            },
+          ].map((card, idx) => {
+            const Icon = card.icon;
+            return (
+              <button
+                key={`${currentCompany.companyId}-${currentMonthKey}-smart-${card.label}`}
+                type="button"
+                onClick={() => onNavigate('attendance')}
+                style={{ animationDelay: `${idx * 30}ms` }}
+                className="animate-fade-up group flex min-w-0 flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-3.5 sm:p-4 text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md active:scale-[0.98] dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <span className="text-[11px] sm:text-xs font-bold leading-snug text-slate-500 dark:text-slate-400">
+                    {card.label}
+                  </span>
+                  <div
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${card.accent} text-white shadow-xs transition-transform duration-200 group-hover:scale-110`}
+                  >
+                    <Icon size={15} />
+                  </div>
+                </div>
+                <div className="mt-2 truncate text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+                  {card.display !== undefined ? (
+                    card.display
+                  ) : (
+                    <AnimatedCounter value={card.value} suffix={card.suffix || ''} />
+                  )}
+                </div>
+                <div className="mt-1 truncate text-[10.5px] font-semibold text-slate-400">
+                  {card.sub}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* 2. Current Month Dashboard */}
       <section className="space-y-3.5">
         <div className="flex items-center justify-between gap-2">
@@ -914,7 +1129,13 @@ export function DashboardView({
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             {companyEmployees.map((emp) => {
               const raw = quickMarkMap.get(emp.id);
-              const calc = raw ? calculateAttendanceRecord(raw, emp, policy) : null;
+              const empShift = getEffectiveShiftForEmployee(
+                emp,
+                todayDate,
+                shifts,
+                activeShift?.shiftId || ''
+              );
+              const calc = raw ? calculateAttendanceRecord(raw, emp, policy, empShift) : null;
               const meta = calc ? STATUS_META[calc.status] || STATUS_META.Present : null;
               const loc = getRecordLocationInfo(raw);
               const recKey = `${currentCompany.companyId}_${emp.id}_${todayDate}`;
@@ -958,32 +1179,67 @@ export function DashboardView({
                     )}
                   </div>
 
-                  {/* Check-In / Check-Out & GPS Summary */}
+                  {/* Check-In / Check-Out, Shift Punctuality & GPS Summary */}
                   {(raw?.checkIn || raw?.checkOut || loc) && (
                     <div
-                      className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-slate-200/70 bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      className="space-y-1.5 rounded-xl border border-slate-200/70 bg-white px-2.5 py-2 text-[10.5px] font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <span className="truncate">
-                        {raw?.checkIn ? `In: ${raw.checkIn}` : ''}
-                        {raw?.checkIn && raw?.checkOut ? ' • ' : ''}
-                        {raw?.checkOut ? `Out: ${raw.checkOut}` : ''}
-                        {!raw?.checkIn && !raw?.checkOut && raw?.markedTime
-                          ? `Marked: ${raw.markedTime}`
-                          : ''}
-                      </span>
-                      {loc?.mapsUrl && (
-                        <a
-                          href={loc.mapsUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={loc.address || 'Open GPS location in Google Maps'}
-                          className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                        >
-                          <MapPin size={10} />
-                          Maps
-                          <ExternalLink size={9} />
-                        </a>
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="truncate">
+                          {raw?.checkIn ? `In: ${raw.checkIn}` : ''}
+                          {raw?.checkIn && raw?.checkOut ? ' • ' : ''}
+                          {raw?.checkOut ? `Out: ${raw.checkOut}` : ''}
+                          {!raw?.checkIn && !raw?.checkOut && raw?.markedTime
+                            ? `Marked: ${raw.markedTime}`
+                            : ''}
+                        </span>
+                        {loc?.mapsUrl && (
+                          <a
+                            href={loc.mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={loc.address || 'Open GPS location in Google Maps'}
+                            className="inline-flex shrink-0 items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                          >
+                            <MapPin size={10} />
+                            Maps
+                            <ExternalLink size={9} />
+                          </a>
+                        )}
+                      </div>
+                      {(calc?.punctualityStatus || (calc?.workingMinutes || 0) > 0) && (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                          {calc?.punctualityStatus && (
+                            <span
+                              className={`rounded-full border px-2 py-0.5 text-[9.5px] font-extrabold ${
+                                (PUNCTUALITY_META[calc.punctualityStatus] || PUNCTUALITY_META['On Time']).badge
+                              }`}
+                            >
+                              {calc.punctualityStatus}
+                              {calc.isLate && calc.lateByMinutes > 0
+                                ? ` +${calc.lateByMinutes}m`
+                                : calc.isEarly && calc.earlyByMinutes > 0
+                                ? ` -${calc.earlyByMinutes}m`
+                                : ''}
+                            </span>
+                          )}
+                          {(calc?.workingMinutes || 0) > 0 && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[9.5px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              {formatDurationHM(calc.workingMinutes)}
+                            </span>
+                          )}
+                          {(calc?.overtimeMinutes || 0) > 0 && (
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[9.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              OT +{formatDurationHM(calc.overtimeMinutes)}
+                            </span>
+                          )}
+                          {calc?.shiftName && (
+                            <span className="truncate text-[9.5px] font-semibold text-slate-400">
+                              {calc.shiftName}
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   )}
@@ -1458,6 +1714,112 @@ export function DashboardView({
               </>
             )}
           </ScrollAnimatedChartCard>
+        </div>
+
+        {/* Shift Punctuality & Working Hours Analytics */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  Punctuality Breakdown ({formatMonthLabel(currentMonthKey)})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Early, On Time, Late &amp; Absent check-in distribution
+                </p>
+              </div>
+              <AlarmClock size={18} className="text-orange-500" />
+            </div>
+            {punctualityMixData.length === 0 ? (
+              <div className="flex h-52 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs font-semibold text-slate-400 dark:border-slate-700">
+                Check in with shift timings to visualize punctuality analytics.
+              </div>
+            ) : (
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <div className="h-48 w-full sm:w-1/2">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={punctualityMixData}
+                        dataKey="value"
+                        nameKey="name"
+                        innerRadius={48}
+                        outerRadius={74}
+                        paddingAngle={4}
+                        isAnimationActive={false}
+                      >
+                        {punctualityMixData.map((item) => (
+                          <Cell key={item.name} fill={item.color} stroke="none" />
+                        ))}
+                      </Pie>
+                      <Tooltip formatter={(val) => `${val} entries`} />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="grid w-full sm:w-1/2 grid-cols-2 gap-2">
+                  {punctualityMixData.map((item) => (
+                    <div
+                      key={item.name}
+                      className="rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 dark:border-slate-800 dark:bg-slate-800/60"
+                    >
+                      <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        {item.name}
+                      </div>
+                      <div className="mt-1 text-base font-extrabold text-slate-900 dark:text-white">
+                        <AnimatedCounter value={item.value} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="rounded-3xl border border-slate-200/80 bg-white/95 p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                  Working Hours &amp; Overtime ({currentYear})
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  12-month total working hours vs overtime hours
+                </p>
+              </div>
+              <Flame size={18} className="text-indigo-600" />
+            </div>
+            <div className="h-52 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={currentYearStats.yearlyOverview}
+                  margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                  <XAxis dataKey="month" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
+                  <Tooltip formatter={(val) => `${val} hrs`} />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar
+                    dataKey="workingHours"
+                    name="Working Hours"
+                    fill="#2563EB"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                  <Bar
+                    dataKey="overtimeHours"
+                    name="Overtime Hours"
+                    fill="#6366F1"
+                    radius={[4, 4, 0, 0]}
+                    isAnimationActive={false}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
       </section>
     </div>

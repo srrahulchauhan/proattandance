@@ -1,8 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
-  Building2,
   CalendarCheck,
+  Clock,
   FileBarChart2,
   Home,
   Users,
@@ -11,7 +11,7 @@ import {
 
 const MOBILE_NAV = [
   { id: 'dashboard', label: 'Home', icon: Home },
-  { id: 'companies', label: 'Company', icon: Building2 },
+  { id: 'shifts', label: 'Shifts', icon: Clock },
   { id: 'employees', label: 'Staff', icon: Users },
   { id: 'attendance', label: 'Attend', icon: CalendarCheck },
   { id: 'salary', label: 'Salary', icon: Wallet },

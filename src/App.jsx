@@ -6,6 +6,10 @@ import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
 import { getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
 import {
+  exportEmployeeShiftReportExcel,
+  exportShiftHistoryExcel,
+} from './utils/exportReports';
+import {
   captureOneTimeLocation,
   extractLocationSnapshot,
   formatTime12h,
@@ -21,6 +25,15 @@ import {
   generateNextTransactionMeta,
 } from './utils/salaryCalculations';
 import {
+  buildEmployeeShiftAssignment,
+  createShiftSnapshot,
+  evaluateAttendanceAgainstShift,
+  formatShiftTimingLabel,
+  generateNextShiftId,
+  getActiveShiftForCompany,
+  getEffectiveShiftForEmployee,
+} from './utils/shiftUtils';
+import {
   STORAGE_KEY,
   clearAllSaaSData,
   loadSaaSState,
@@ -33,6 +46,9 @@ import { DashboardView } from './views/DashboardView';
 
 const AttendanceView = lazy(() =>
   import('./views/AttendanceView').then((m) => ({ default: m.AttendanceView }))
+);
+const ShiftsView = lazy(() =>
+  import('./views/ShiftsView').then((m) => ({ default: m.ShiftsView }))
 );
 const CompaniesView = lazy(() =>
   import('./views/CompaniesView').then((m) => ({ default: m.CompaniesView }))
@@ -67,6 +83,16 @@ const TransactionsView = lazy(() =>
 const AttendanceFormModal = lazy(() =>
   import('./components/AttendanceFormModal').then((m) => ({
     default: m.AttendanceFormModal,
+  }))
+);
+const ShiftFormModal = lazy(() =>
+  import('./components/ShiftFormModal').then((m) => ({
+    default: m.ShiftFormModal,
+  }))
+);
+const EmployeeShiftModal = lazy(() =>
+  import('./components/EmployeeShiftModal').then((m) => ({
+    default: m.EmployeeShiftModal,
   }))
 );
 const CompanyFormModal = lazy(() =>
@@ -160,6 +186,16 @@ export function App() {
     initialEmployee: null,
     initialType: 'Salary Payment',
     remainingPayable: 0,
+  });
+  const [shiftModal, setShiftModal] = useState({
+    isOpen: false,
+    mode: 'add',
+    shift: null,
+  });
+  const [employeeShiftModal, setEmployeeShiftModal] = useState({
+    isOpen: false,
+    employee: null,
+    mode: 'edit',
   });
 
   // GPS capture indicator (one-time per mark action)
@@ -284,6 +320,17 @@ export function App() {
     }
   }, [currentCompany, appState.employees, selectedEmployeeId]);
 
+  const shiftsList = appState.shifts || [];
+  const activeShift = useMemo(
+    () =>
+      getActiveShiftForCompany(
+        shiftsList,
+        currentCompany?.companyId || '',
+        appState.activeShiftId || ''
+      ),
+    [shiftsList, currentCompany?.companyId, appState.activeShiftId]
+  );
+
   const currentMonthStats = useMemo(
     () =>
       calculateCompanyDashboardStats({
@@ -297,8 +344,9 @@ export function App() {
           month: currentMonth.slice(5, 7),
         },
         policy: appState.policy,
+        fallbackShift: activeShift,
       }),
-    [currentCompany, appState, currentMonth]
+    [currentCompany, appState, currentMonth, activeShift]
   );
 
   const currentYearStats = useMemo(
@@ -313,8 +361,9 @@ export function App() {
           year: currentYear,
         },
         policy: appState.policy,
+        fallbackShift: activeShift,
       }),
-    [currentCompany, appState, currentYear]
+    [currentCompany, appState, currentYear, activeShift]
   );
 
   const dashboardStats = currentMonthStats;
@@ -327,6 +376,11 @@ export function App() {
   const nextEmployeeId = useMemo(
     () => generateNextEmployeeId(appState.employees, appState.counters?.employee),
     [appState.employees, appState.counters?.employee]
+  );
+
+  const nextShiftId = useMemo(
+    () => generateNextShiftId(appState.shifts || [], appState.counters?.shift || 4),
+    [appState.shifts, appState.counters?.shift]
   );
 
   const navigate = (view, empId, reportTab) => {
@@ -472,6 +526,12 @@ export function App() {
       const newEmp = {
         ...formData,
         employeeId: formData.id,
+        assignedShift: activeShift
+          ? buildEmployeeShiftAssignment(activeShift, {
+              effectiveFrom: formData.joiningDate || todayDate,
+            })
+          : null,
+        shiftHistory: [],
         rateHistory: [
           {
             effectiveDate: formData.joiningDate || todayDate,
@@ -521,7 +581,263 @@ export function App() {
     showToast(`Deleted employee ${employeeId}`);
   };
 
-  // Attendance Actions (Guarded for Active Company & Active Employee, preserves existing GPS/check-in/out records)
+  // Global / Company Shift Library CRUD
+  const handleSaveShift = (shiftData, options = {}) => {
+    const isEdit = shiftModal.mode === 'edit';
+    commitAppState((prev) => {
+      const existingShifts = Array.isArray(prev.shifts) ? prev.shifts : [];
+      const exists = existingShifts.some((s) => s.shiftId === shiftData.shiftId);
+      const nextShifts = exists
+        ? existingShifts.map((s) => (s.shiftId === shiftData.shiftId ? shiftData : s))
+        : [...existingShifts, shiftData];
+
+      let nextActiveId = prev.activeShiftId;
+      let nextHistory = Array.isArray(prev.shiftHistory) ? [...prev.shiftHistory] : [];
+
+      if (options.setAsActive && shiftData.status === 'Active') {
+        const prevShift = existingShifts.find((s) => s.shiftId === prev.activeShiftId);
+        nextActiveId = shiftData.shiftId;
+        nextHistory = [
+          ...nextHistory,
+          {
+            historyId: `SH_${Date.now()}`,
+            companyId: currentCompany?.companyId || '',
+            previousShiftId: prevShift?.shiftId || '',
+            previousShiftName: prevShift?.name || 'None',
+            previousShiftTiming: prevShift ? formatShiftTimingLabel(prevShift) : '',
+            newShiftId: shiftData.shiftId,
+            newShiftName: shiftData.name,
+            newShiftTiming: formatShiftTimingLabel(shiftData),
+            changeDate: todayDate,
+            effectiveDate: todayDate,
+            notes: exists ? 'Updated & set active' : 'Created & set active',
+            createdAt: new Date().toISOString(),
+          },
+        ];
+      }
+
+      return {
+        ...prev,
+        shifts: nextShifts,
+        activeShiftId: nextActiveId,
+        shiftHistory: nextHistory,
+        counters: {
+          ...prev.counters,
+          shift: exists ? prev.counters?.shift || nextShifts.length + 1 : (prev.counters?.shift || nextShifts.length) + 1,
+        },
+      };
+    });
+    setShiftModal({ isOpen: false, mode: 'add', shift: null });
+    showToast(isEdit ? `Updated shift "${shiftData.name}"` : `Created shift "${shiftData.name}"`);
+  };
+
+  const handleActivateShift = (shiftObj, effectiveDate, notes = '') => {
+    if (!shiftObj) return;
+    commitAppState((prev) => {
+      const prevShift = (prev.shifts || []).find((s) => s.shiftId === prev.activeShiftId);
+      const historyEntry = {
+        historyId: `SH_${Date.now()}`,
+        companyId: currentCompany?.companyId || '',
+        previousShiftId: prevShift?.shiftId || '',
+        previousShiftName: prevShift?.name || 'None',
+        previousShiftTiming: prevShift ? formatShiftTimingLabel(prevShift) : '',
+        newShiftId: shiftObj.shiftId,
+        newShiftName: shiftObj.name,
+        newShiftTiming: formatShiftTimingLabel(shiftObj),
+        changeDate: todayDate,
+        effectiveDate: effectiveDate || todayDate,
+        notes: notes || 'Switched default active shift',
+        createdAt: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        activeShiftId: shiftObj.shiftId,
+        shiftHistory: [...(prev.shiftHistory || []), historyEntry],
+      };
+    });
+    showToast(`Default active shift set to ${shiftObj.name} (past attendance preserved)`);
+  };
+
+  const handleToggleShiftStatus = (shiftId, nextStatus) => {
+    commitAppState((prev) => ({
+      ...prev,
+      shifts: (prev.shifts || []).map((s) =>
+        s.shiftId === shiftId ? { ...s, status: nextStatus, updatedAt: new Date().toISOString() } : s
+      ),
+    }));
+    showToast(`Shift marked ${nextStatus}`);
+  };
+
+  const handleDeleteShift = (shiftId) => {
+    const target = (appState.shifts || []).find((s) => s.shiftId === shiftId);
+    commitAppState((prev) => {
+      const remaining = (prev.shifts || []).filter((s) => s.shiftId !== shiftId);
+      const nextActive =
+        prev.activeShiftId === shiftId
+          ? remaining.find((s) => s.status === 'Active')?.shiftId || remaining[0]?.shiftId || ''
+          : prev.activeShiftId;
+      return {
+        ...prev,
+        shifts: remaining,
+        activeShiftId: nextActive,
+      };
+    });
+    showToast(`Deleted shift "${target?.name || shiftId}" (history preserved)`);
+  };
+
+  // Individual Employee Shift Settings (independent per employee, never mutates past attendance)
+  const handleSaveEmployeeShift = (employeeId, assignment, options = {}) => {
+    const targetEmp = appStateRef.current.employees.find((e) => e.id === employeeId);
+    if (!targetEmp) return;
+
+    commitAppState((prev) => {
+      let nextShifts = Array.isArray(prev.shifts) ? [...prev.shifts] : [];
+      let nextShiftCounter = Number(prev.counters?.shift || nextShifts.length + 1);
+      let finalShiftId = assignment.shiftId;
+
+      if (options.saveToLibrary) {
+        const exists = nextShifts.some(
+          (s) =>
+            s.name.toLowerCase() === assignment.name.toLowerCase() &&
+            s.startTime === assignment.startTime &&
+            s.endTime === assignment.endTime
+        );
+        if (!exists) {
+          finalShiftId = generateNextShiftId(nextShifts, nextShiftCounter);
+          nextShiftCounter += 1;
+          nextShifts.push({
+            shiftId: finalShiftId,
+            companyId: targetEmp.companyId || prev.currentCompanyId || '',
+            name: assignment.name,
+            type: assignment.type,
+            startTime: assignment.startTime,
+            endTime: assignment.endTime,
+            breakDuration: assignment.breakDuration,
+            gracePeriod: assignment.gracePeriod,
+            weeklyOff: assignment.weeklyOff,
+            status: 'Active',
+            notes: assignment.notes || `Created from ${targetEmp.name}'s profile`,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          });
+        }
+      }
+
+      const finalAssignment = { ...assignment, shiftId: finalShiftId };
+      const nextEmployees = prev.employees.map((emp) => {
+        if (emp.id !== employeeId) return emp;
+        const prevShift = emp.assignedShift;
+        const historyEntry = {
+          historyId: `ESH_${emp.id}_${Date.now()}`,
+          employeeId: emp.id,
+          employeeName: emp.name,
+          changeDate: options.changeDate || todayDate,
+          effectiveFrom: finalAssignment.effectiveFrom || todayDate,
+          effectiveUntil: finalAssignment.effectiveUntil || '',
+          previousShiftId: prevShift?.shiftId || '',
+          previousShiftName: prevShift?.name || 'Default',
+          previousShiftTiming: prevShift ? formatShiftTimingLabel(prevShift) : '',
+          newShiftId: finalAssignment.shiftId,
+          newShiftName: finalAssignment.name,
+          newShiftType: finalAssignment.type,
+          newShiftStartTime: finalAssignment.startTime,
+          newShiftEndTime: finalAssignment.endTime,
+          newShiftTiming: formatShiftTimingLabel(finalAssignment),
+          breakDuration: finalAssignment.breakDuration,
+          gracePeriod: finalAssignment.gracePeriod,
+          weeklyOff: finalAssignment.weeklyOff,
+          status: finalAssignment.status,
+          notes: options.notes || finalAssignment.notes || '',
+          createdAt: new Date().toISOString(),
+        };
+        return {
+          ...emp,
+          assignedShift: finalAssignment,
+          weeklyOff: finalAssignment.weeklyOff?.[0] || emp.weeklyOff || 'Sunday',
+          shiftHistory: [...(Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []), historyEntry],
+        };
+      });
+
+      return {
+        ...prev,
+        employees: nextEmployees,
+        shifts: nextShifts,
+        counters: { ...prev.counters, shift: nextShiftCounter },
+      };
+    });
+
+    setEmployeeShiftModal({ isOpen: false, employee: null, mode: 'edit' });
+    showToast(
+      `Saved "${assignment.name}" for ${targetEmp.name} (effective ${assignment.effectiveFrom}; past attendance preserved)`
+    );
+  };
+
+  const handleToggleEmployeeShiftStatus = (employeeId, nextStatus) => {
+    const targetEmp = appStateRef.current.employees.find((e) => e.id === employeeId);
+    if (!targetEmp?.assignedShift) return;
+    commitAppState((prev) => ({
+      ...prev,
+      employees: prev.employees.map((emp) =>
+        emp.id === employeeId && emp.assignedShift
+          ? {
+              ...emp,
+              assignedShift: {
+                ...emp.assignedShift,
+                status: nextStatus,
+                updatedAt: new Date().toISOString(),
+              },
+            }
+          : emp
+      ),
+    }));
+    showToast(`${targetEmp.name}'s shift marked ${nextStatus}`);
+  };
+
+  const handleExportShiftHistoryExcel = () => {
+    const companyEmps = appState.employees.filter(
+      (e) => e.companyId === currentCompany?.companyId
+    );
+    const file = exportShiftHistoryExcel({
+      shiftHistory: appState.shiftHistory || [],
+      employees: companyEmps,
+      companyName: currentCompany?.name || 'attendance_pro',
+    });
+    showToast(`Exported shift change history to ${file}`);
+  };
+
+  const handleExportEmployeeShiftExcel = (emp) => {
+    if (!emp) return;
+    const file = exportEmployeeShiftReportExcel({
+      employees: [emp],
+      attendanceRecords: appState.attendanceRecords.filter((r) => r.employeeId === emp.id),
+      shifts: appState.shifts || [],
+      activeShiftId: appState.activeShiftId || '',
+      companyName: currentCompany?.name || 'attendance_pro',
+      label: `${emp.id}_${emp.name}`,
+      todayDate,
+    });
+    showToast(`Exported ${emp.name}'s shift & attendance report to ${file}`);
+  };
+
+  const handleExportAllEmployeeShiftsExcel = () => {
+    const companyEmps = appState.employees.filter(
+      (e) => e.companyId === currentCompany?.companyId
+    );
+    const file = exportEmployeeShiftReportExcel({
+      employees: companyEmps,
+      attendanceRecords: appState.attendanceRecords.filter(
+        (r) => r.companyId === currentCompany?.companyId
+      ),
+      shifts: appState.shifts || [],
+      activeShiftId: appState.activeShiftId || '',
+      companyName: currentCompany?.name || 'attendance_pro',
+      label: 'all_employees',
+      todayDate,
+    });
+    showToast(`Exported employee-wise shift & attendance report to ${file}`);
+  };
+
+  // Attendance Actions (Guarded for Active Company & Active Employee, preserves existing GPS/shift snapshot)
   const handleSaveAttendance = (payload, options = {}) => {
     const stateNow = appStateRef.current;
     const comp = stateNow.companies.find((c) => c.companyId === payload.companyId);
@@ -543,12 +859,24 @@ export function App() {
     const now = new Date();
     const nowIso = now.toISOString();
     const incomingHasCoords = hasValidCoordinates(payload);
-    const mergedRecord = {
+
+    // Crucial immutability rule: keep existing shiftSnapshot if already saved; otherwise
+    // resolve THAT employee's latest effective shift for payload.date!
+    const resolvedEmpShift = emp
+      ? getEffectiveShiftForEmployee(emp, payload.date, stateNow.shifts || [], stateNow.activeShiftId || '')
+      : activeShift;
+    const lockedShiftSnapshot =
+      existing?.shiftSnapshot ||
+      payload.shiftSnapshot ||
+      (resolvedEmpShift ? createShiftSnapshot(resolvedEmpShift) : null);
+
+    const baseMerged = {
       ...(existing || {}),
       ...payload,
       companyId,
       id: key,
       attendanceId: key,
+      shiftSnapshot: lockedShiftSnapshot,
       markedTime: payload.markedTime || existing?.markedTime || payload.checkIn || payload.checkOut || formatTime12h(now),
       markedAt: payload.markedAt || existing?.markedAt || nowIso,
       latitude: incomingHasCoords ? payload.latitude : existing?.latitude ?? null,
@@ -566,8 +894,20 @@ export function App() {
       updatedAt: nowIso,
     };
 
+    const shiftEval = evaluateAttendanceAgainstShift(baseMerged, lockedShiftSnapshot);
+    const mergedRecord = {
+      ...baseMerged,
+      punctualityStatus: shiftEval.punctualityStatus,
+      earlyByMinutes: shiftEval.earlyByMinutes,
+      lateByMinutes: shiftEval.lateByMinutes,
+      workingMinutes: shiftEval.workingMinutes,
+      workingHours: shiftEval.workingHours,
+      overtimeMinutes: shiftEval.overtimeMinutes,
+      shortMinutes: shiftEval.shortMinutes,
+    };
+
     const calc = emp
-      ? calculateAttendanceRecord(mergedRecord, emp, stateNow.policy)
+      ? calculateAttendanceRecord(mergedRecord, emp, stateNow.policy, lockedShiftSnapshot)
       : { earnedAmount: 0 };
 
     commitAppState((prev) => {
@@ -912,6 +1252,8 @@ export function App() {
                   currentYearStats={currentYearStats}
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
+                  shifts={shiftsList}
+                  activeShift={activeShift}
                   currentMonthKey={currentMonth}
                   actualCurrentMonthKey={actualCurrentMonth}
                   currentYear={currentYear}
@@ -939,6 +1281,26 @@ export function App() {
                     setCompanyModal({ isOpen: true, mode: 'add', company: null })
                   }
                   onNavigate={navigate}
+                />
+              )}
+
+              {currentView === 'shifts' && (
+                <ShiftsView
+                  currentCompany={currentCompany}
+                  shifts={shiftsList}
+                  activeShift={activeShift}
+                  shiftHistory={appState.shiftHistory || []}
+                  todayDate={todayDate}
+                  onOpenAddShift={() =>
+                    setShiftModal({ isOpen: true, mode: 'add', shift: null })
+                  }
+                  onOpenEditShift={(shift) =>
+                    setShiftModal({ isOpen: true, mode: 'edit', shift })
+                  }
+                  onActivateShift={handleActivateShift}
+                  onToggleShiftStatus={handleToggleShiftStatus}
+                  onDeleteShift={handleDeleteShift}
+                  onExportShiftHistoryExcel={handleExportShiftHistoryExcel}
                 />
               )}
 
@@ -971,6 +1333,9 @@ export function App() {
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
                   transactions={appState.transactions}
+                  shifts={shiftsList}
+                  activeShiftId={appState.activeShiftId || ''}
+                  todayDate={todayDate}
                   monthKey={`${dateFilter.year}-${dateFilter.month}`}
                   policy={appState.policy}
                   onOpenAdd={() =>
@@ -979,6 +1344,10 @@ export function App() {
                   onOpenEdit={(emp) =>
                     setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
                   }
+                  onOpenEmployeeShiftModal={(emp, mode = 'edit') =>
+                    setEmployeeShiftModal({ isOpen: true, employee: emp, mode })
+                  }
+                  onExportAllEmployeeShiftsExcel={handleExportAllEmployeeShiftsExcel}
                   onToggleEmployeeStatus={handleToggleEmployeeStatus}
                   onDeleteEmployee={handleDeleteEmployee}
                   onViewProfile={(empId) => navigate('profile', empId)}
@@ -993,6 +1362,8 @@ export function App() {
                   onSelectEmployeeId={setSelectedEmployeeId}
                   attendanceRecords={appState.attendanceRecords}
                   transactions={appState.transactions}
+                  shifts={shiftsList}
+                  activeShiftId={appState.activeShiftId || ''}
                   monthKey={attendanceMonthKey}
                   onChangeMonth={setAttendanceMonthKey}
                   todayDate={todayDate}
@@ -1004,6 +1375,11 @@ export function App() {
                   onEditEmployee={(emp) =>
                     setEmployeeModal({ isOpen: true, mode: 'edit', employee: emp })
                   }
+                  onOpenEmployeeShiftModal={(emp, mode = 'edit') =>
+                    setEmployeeShiftModal({ isOpen: true, employee: emp, mode })
+                  }
+                  onToggleEmployeeShiftStatus={handleToggleEmployeeShiftStatus}
+                  onExportEmployeeShiftExcel={handleExportEmployeeShiftExcel}
                   onOpenMarkModal={openMarkModalSafe}
                   onDeleteAttendance={handleDeleteAttendance}
                   onOpenPaymentModal={(emp, remaining) =>
@@ -1027,6 +1403,8 @@ export function App() {
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
                   transactions={appState.transactions}
+                  shifts={shiftsList}
+                  activeShiftId={appState.activeShiftId || ''}
                   selectedEmployeeId={selectedEmployeeId}
                   onSelectEmployeeId={setSelectedEmployeeId}
                   monthKey={attendanceMonthKey}
@@ -1128,6 +1506,9 @@ export function App() {
                   employees={appState.employees}
                   attendanceRecords={appState.attendanceRecords}
                   transactions={appState.transactions}
+                  shifts={shiftsList}
+                  shiftHistory={appState.shiftHistory || []}
+                  activeShiftId={appState.activeShiftId || ''}
                   dateFilter={dateFilter}
                   todayDate={todayDate}
                   policy={appState.policy}
@@ -1225,11 +1606,51 @@ export function App() {
             company={currentCompany}
             employees={appState.employees}
             existingRecords={appState.attendanceRecords}
+            shifts={shiftsList}
+            activeShift={(() => {
+              const targetEmp = appState.employees.find(
+                (e) => e.id === attendanceModal.employeeId
+              );
+              return targetEmp
+                ? getEffectiveShiftForEmployee(
+                    targetEmp,
+                    attendanceModal.date || todayDate,
+                    shiftsList,
+                    appState.activeShiftId || ''
+                  )
+                : activeShift;
+            })()}
             initialEmployeeId={attendanceModal.employeeId}
             initialDate={attendanceModal.date}
             onClose={() => setAttendanceModal({ isOpen: false, employeeId: '', date: '' })}
             onSave={handleSaveAttendance}
             onDelete={handleDeleteAttendance}
+          />
+        )}
+
+        {shiftModal.isOpen && (
+          <ShiftFormModal
+            isOpen={shiftModal.isOpen}
+            mode={shiftModal.mode}
+            shift={shiftModal.shift}
+            companyId={currentCompany?.companyId || ''}
+            generatedShiftId={nextShiftId}
+            onClose={() => setShiftModal({ isOpen: false, mode: 'add', shift: null })}
+            onSave={handleSaveShift}
+          />
+        )}
+
+        {employeeShiftModal.isOpen && employeeShiftModal.employee && (
+          <EmployeeShiftModal
+            isOpen={employeeShiftModal.isOpen}
+            employee={employeeShiftModal.employee}
+            shifts={shiftsList}
+            todayDate={todayDate}
+            initialMode={employeeShiftModal.mode}
+            onClose={() =>
+              setEmployeeShiftModal({ isOpen: false, employee: null, mode: 'edit' })
+            }
+            onSaveEmployeeShift={handleSaveEmployeeShift}
           />
         )}
 

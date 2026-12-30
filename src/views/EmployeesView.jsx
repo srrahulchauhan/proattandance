@@ -1,10 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlarmClock,
+  Clock,
   Edit3,
   Eye,
+  FileSpreadsheet,
+  History,
+  Moon,
   Plus,
   RefreshCw,
   Search,
+  SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
@@ -14,16 +20,28 @@ import {
   calculateExpectedMonthlySalary,
   formatCurrency,
 } from '../utils/salaryCalculations';
+import {
+  SHIFT_TYPE_META,
+  formatDurationHM,
+  formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
+  isOvernightShift,
+} from '../utils/shiftUtils';
 
 export function EmployeesView({
   currentCompany,
   employees,
   attendanceRecords,
   transactions,
+  shifts = [],
+  activeShiftId = '',
+  todayDate = '',
   monthKey,
   policy,
   onOpenAdd,
   onOpenEdit,
+  onOpenEmployeeShiftModal,
+  onExportAllEmployeeShiftsExcel,
   onToggleEmployeeStatus,
   onDeleteEmployee,
   onViewProfile,
@@ -50,6 +68,7 @@ export function EmployeesView({
         emp.id.toLowerCase().includes(q) ||
         (emp.designation || '').toLowerCase().includes(q) ||
         (emp.department || '').toLowerCase().includes(q) ||
+        (emp.assignedShift?.name || '').toLowerCase().includes(q) ||
         (emp.mobile || '').toLowerCase().includes(q);
       return matchStatus && matchQuery;
     });
@@ -60,20 +79,30 @@ export function EmployeesView({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Employees — {currentCompany?.name || 'Company'}
+            Employees &amp; Shift Dashboard — {currentCompany?.name || 'Company'}
           </h1>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            {activeCount} Active • {inactiveCount} Inactive (excluded from active totals)
+            {activeCount} Active • {inactiveCount} Inactive • Individual shift timing per employee
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onOpenAdd}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
-        >
-          <Plus size={16} />
-          <span>Add Employee</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onExportAllEmployeeShiftsExcel}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 active:scale-95 transition dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <FileSpreadsheet size={15} />
+            <span>Shift Report (.xlsx)</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenAdd}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-md shadow-blue-600/25 active:scale-95"
+          >
+            <Plus size={16} />
+            <span>Add Employee</span>
+          </button>
+        </div>
       </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -104,7 +133,7 @@ export function EmployeesView({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, ID, role..."
+            placeholder="Search name, ID, shift..."
             className="w-full bg-transparent text-xs sm:text-sm font-medium text-slate-800 dark:text-white focus:outline-none"
           />
           {query && (
@@ -118,13 +147,27 @@ export function EmployeesView({
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
         {filtered.map((emp) => {
           const expectedMonthly = calculateExpectedMonthlySalary(emp);
+          const empShift = getEffectiveShiftForEmployee(emp, todayDate, shifts, activeShiftId);
+          const shiftMeta =
+            SHIFT_TYPE_META[empShift?.type] || SHIFT_TYPE_META['Custom Shift'];
+          const overnight = isOvernightShift(empShift);
           const monthSummary = calculateEmployeeMonthlySummary(
             emp,
             attendanceRecords,
             transactions,
             monthKey,
-            policy
+            policy,
+            empShift
           );
+          const todayRec = attendanceRecords.find(
+            (r) =>
+              r.companyId === emp.companyId &&
+              r.employeeId === emp.id &&
+              r.date === todayDate
+          );
+          const shiftChangesCount = Array.isArray(emp.shiftHistory)
+            ? emp.shiftHistory.length
+            : 0;
 
           return (
             <div
@@ -159,22 +202,76 @@ export function EmployeesView({
                   </span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2.5 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
+                {/* Individual Shift Strip */}
+                <div className="mt-3 rounded-xl border border-indigo-100 bg-indigo-50/50 p-2.5 space-y-1.5 dark:border-indigo-900/50 dark:bg-indigo-950/25">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${shiftMeta.badge}`}
+                    >
+                      {overnight ? <Moon size={10} /> : <Clock size={10} />}
+                      {empShift?.name || 'No Shift'}
+                    </span>
+                    <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
+                      Today:{' '}
+                      <strong className="text-slate-900 dark:text-white">
+                        {todayRec ? todayRec.status : 'Unmarked'}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] font-bold text-indigo-800 dark:text-indigo-200 tabular-nums">
+                    <span>{empShift ? formatShiftTimingLabel(empShift) : '—'}</span>
+                    <span className="inline-flex items-center gap-1 text-[10px] text-slate-500 dark:text-slate-400">
+                      <History size={10} />
+                      {shiftChangesCount} changes
+                    </span>
+                  </div>
+                </div>
+
+                {/* Shift Attendance Metrics */}
+                <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
                   <div>
-                    <div className="text-[10.5px] font-semibold text-slate-500">Daily</div>
-                    <div className="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                    <div className="text-[10px] font-semibold text-orange-600 dark:text-orange-400">
+                      Late
+                    </div>
+                    <div className="inline-flex items-center gap-0.5 text-xs font-extrabold text-slate-900 dark:text-white">
+                      <AlarmClock size={11} className="text-orange-500" />
+                      {monthSummary.lateCount || 0}
+                    </div>
+                  </div>
+                  <div className="border-x border-slate-200 dark:border-slate-700">
+                    <div className="text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                      Hours
+                    </div>
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white tabular-nums">
+                      {formatDurationHM(monthSummary.totalWorkingMinutes || 0)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                      Overtime
+                    </div>
+                    <div className="text-xs font-extrabold text-emerald-600 tabular-nums">
+                      {formatDurationHM(monthSummary.totalOvertimeMinutes || 0)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
+                  <div>
+                    <div className="text-[10px] font-semibold text-slate-500">Daily</div>
+                    <div className="text-xs font-extrabold text-slate-900 dark:text-white">
                       {formatCurrency(emp.dailyRate)}
                     </div>
                   </div>
                   <div className="border-x border-slate-200 dark:border-slate-700">
-                    <div className="text-[10.5px] font-semibold text-slate-500">Monthly</div>
-                    <div className="text-xs sm:text-sm font-extrabold text-blue-700 dark:text-blue-400">
+                    <div className="text-[10px] font-semibold text-slate-500">Monthly</div>
+                    <div className="text-xs font-extrabold text-blue-700 dark:text-blue-400">
                       {formatCurrency(expectedMonthly)}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[10.5px] font-semibold text-slate-500">Earned</div>
-                    <div className="text-xs sm:text-sm font-extrabold text-emerald-600">
+                    <div className="text-[10px] font-semibold text-slate-500">Earned</div>
+                    <div className="text-xs font-extrabold text-emerald-600">
                       {formatCurrency(monthSummary.totalEarnedSalary)}
                     </div>
                   </div>
@@ -182,16 +279,25 @@ export function EmployeesView({
               </div>
 
               <div
-                className="mt-3.5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3 dark:border-slate-800"
+                className="mt-3.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800"
                 onClick={(e) => e.stopPropagation()}
               >
                 <button
                   type="button"
                   onClick={() => onViewProfile(emp.id)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-50 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl bg-blue-50 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
                 >
-                  <Eye size={14} />
-                  Dashboard
+                  <Eye size={13} />
+                  Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenEmployeeShiftModal?.(emp, 'edit')}
+                  className="inline-flex items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+                  title="Configure Individual Shift"
+                >
+                  <SlidersHorizontal size={13} />
+                  Shift
                 </button>
                 <button
                   type="button"

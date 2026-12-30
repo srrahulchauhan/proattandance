@@ -1,4 +1,10 @@
 import { getCurrentMonthKey, getTodayISO, getWeekdayName, shiftMonth } from './dateUtils';
+import {
+  buildDefaultShiftsForCompany,
+  buildEmployeeShiftAssignment,
+  createShiftSnapshot,
+  evaluateAttendanceAgainstShift,
+} from './shiftUtils';
 
 export const STORAGE_KEY = 'attendance_pro_saas_v4';
 export const UI_STATE_KEY = 'attendance_pro_ui_state_v1';
@@ -25,12 +31,16 @@ export function buildEmptySaaSState() {
     employees: [],
     attendanceRecords: [],
     transactions: [],
+    shifts: buildDefaultShiftsForCompany(''),
+    activeShiftId: 'SHIFT001',
+    shiftHistory: [],
     policy: { ...DEFAULT_POLICY },
     settings: { ...DEFAULT_SETTINGS },
     counters: {
       company: 1,
       employee: 1,
       transaction: 1,
+      shift: 4,
     },
   };
 }
@@ -306,66 +316,321 @@ export function buildInitialSaaSPreview() {
     },
   ];
 
+  const shifts = buildDefaultShiftsForCompany('COMP001');
+  const morningShift = shifts[0];
+  const eveningShift = shifts[1];
+  const nightShift = shifts[2];
+  const customNehaShift = {
+    shiftId: 'CSH_EMP004',
+    companyId: 'COMP001',
+    name: 'Finance Flex Shift',
+    type: 'Custom Shift',
+    startTime: '10:00',
+    endTime: '19:00',
+    breakDuration: 45,
+    gracePeriod: 10,
+    weeklyOff: ['Saturday', 'Sunday'],
+    status: 'Active',
+    notes: 'Custom finance team schedule (Sat & Sun off)',
+  };
+
+  // Assign distinct independent shift settings & history per employee
+  const empShiftMap = new Map([
+    [
+      'EMP001',
+      {
+        assignedShift: buildEmployeeShiftAssignment(morningShift, {
+          effectiveFrom: `${currentMonth}-01`,
+          notes: 'Rahul individual morning schedule',
+        }),
+        shiftHistory: [
+          {
+            historyId: 'ESH_EMP001_1',
+            employeeId: 'EMP001',
+            employeeName: 'Rahul Chauhan',
+            changeDate: `${prevMonth}-15`,
+            effectiveFrom: `${prevMonth}-15`,
+            effectiveUntil: `${prevMonth}-28`,
+            previousShiftId: morningShift.shiftId,
+            previousShiftName: 'Morning Shift',
+            previousShiftTiming: '09:00 AM – 06:00 PM',
+            newShiftId: eveningShift.shiftId,
+            newShiftName: 'Evening Shift',
+            newShiftType: 'Evening Shift',
+            newShiftStartTime: '14:00',
+            newShiftEndTime: '23:00',
+            newShiftTiming: '02:00 PM – 11:00 PM',
+            breakDuration: 60,
+            gracePeriod: 15,
+            weeklyOff: ['Sunday'],
+            status: 'Active',
+            notes: 'Temporary release coverage',
+            createdAt: `${prevMonth}-15T09:00:00`,
+          },
+          {
+            historyId: 'ESH_EMP001_2',
+            employeeId: 'EMP001',
+            employeeName: 'Rahul Chauhan',
+            changeDate: `${currentMonth}-01`,
+            effectiveFrom: `${currentMonth}-01`,
+            effectiveUntil: '',
+            previousShiftId: eveningShift.shiftId,
+            previousShiftName: 'Evening Shift',
+            previousShiftTiming: '02:00 PM – 11:00 PM',
+            newShiftId: morningShift.shiftId,
+            newShiftName: 'Morning Shift',
+            newShiftType: 'Morning Shift',
+            newShiftStartTime: '09:00',
+            newShiftEndTime: '18:00',
+            newShiftTiming: '09:00 AM – 06:00 PM',
+            breakDuration: 60,
+            gracePeriod: 15,
+            weeklyOff: ['Sunday'],
+            status: 'Active',
+            notes: 'Moved back to Morning Shift',
+            createdAt: `${currentMonth}-01T08:45:00`,
+          },
+        ],
+      },
+    ],
+    [
+      'EMP002',
+      {
+        assignedShift: buildEmployeeShiftAssignment(eveningShift, {
+          effectiveFrom: `${prevMonth}-01`,
+          notes: 'Priya individual evening shift',
+        }),
+        shiftHistory: [
+          {
+            historyId: 'ESH_EMP002_1',
+            employeeId: 'EMP002',
+            employeeName: 'Priya Sharma',
+            changeDate: `${prevMonth}-01`,
+            effectiveFrom: `${prevMonth}-01`,
+            effectiveUntil: '',
+            previousShiftId: morningShift.shiftId,
+            previousShiftName: 'Morning Shift',
+            previousShiftTiming: '09:00 AM – 06:00 PM',
+            newShiftId: eveningShift.shiftId,
+            newShiftName: 'Evening Shift',
+            newShiftType: 'Evening Shift',
+            newShiftStartTime: '14:00',
+            newShiftEndTime: '23:00',
+            newShiftTiming: '02:00 PM – 11:00 PM',
+            breakDuration: 60,
+            gracePeriod: 15,
+            weeklyOff: ['Sunday'],
+            status: 'Active',
+            notes: 'HR evening desk shift',
+            createdAt: `${prevMonth}-01T10:00:00`,
+          },
+        ],
+      },
+    ],
+    [
+      'EMP003',
+      {
+        assignedShift: buildEmployeeShiftAssignment(nightShift, {
+          effectiveFrom: `${prevMonth}-01`,
+          notes: 'Overnight operations coverage',
+        }),
+        shiftHistory: [
+          {
+            historyId: 'ESH_EMP003_1',
+            employeeId: 'EMP003',
+            employeeName: 'Amit Kumar',
+            changeDate: `${prevMonth}-01`,
+            effectiveFrom: `${prevMonth}-01`,
+            effectiveUntil: '',
+            previousShiftId: eveningShift.shiftId,
+            previousShiftName: 'Evening Shift',
+            previousShiftTiming: '02:00 PM – 11:00 PM',
+            newShiftId: nightShift.shiftId,
+            newShiftName: 'Night Shift',
+            newShiftType: 'Night Shift',
+            newShiftStartTime: '22:00',
+            newShiftEndTime: '07:00',
+            newShiftTiming: '10:00 PM – 07:00 AM',
+            breakDuration: 60,
+            gracePeriod: 15,
+            weeklyOff: ['Sunday'],
+            status: 'Active',
+            notes: 'Assigned overnight Night Shift',
+            createdAt: `${prevMonth}-01T18:00:00`,
+          },
+        ],
+      },
+    ],
+    [
+      'EMP004',
+      {
+        assignedShift: buildEmployeeShiftAssignment(customNehaShift, {
+          effectiveFrom: `${prevMonth}-01`,
+          notes: 'Custom finance schedule',
+        }),
+        shiftHistory: [
+          {
+            historyId: 'ESH_EMP004_1',
+            employeeId: 'EMP004',
+            employeeName: 'Neha Singh',
+            changeDate: `${prevMonth}-01`,
+            effectiveFrom: `${prevMonth}-01`,
+            effectiveUntil: '',
+            previousShiftId: morningShift.shiftId,
+            previousShiftName: 'Morning Shift',
+            previousShiftTiming: '09:00 AM – 06:00 PM',
+            newShiftId: customNehaShift.shiftId,
+            newShiftName: 'Finance Flex Shift',
+            newShiftType: 'Custom Shift',
+            newShiftStartTime: '10:00',
+            newShiftEndTime: '19:00',
+            newShiftTiming: '10:00 AM – 07:00 PM',
+            breakDuration: 45,
+            gracePeriod: 10,
+            weeklyOff: ['Saturday', 'Sunday'],
+            status: 'Active',
+            notes: 'Custom timing for payroll closing team',
+            createdAt: `${prevMonth}-01T09:15:00`,
+          },
+        ],
+      },
+    ],
+  ]);
+
+  employees.forEach((emp) => {
+    const individual = empShiftMap.get(emp.id);
+    if (individual) {
+      emp.assignedShift = individual.assignedShift;
+      emp.shiftHistory = individual.shiftHistory;
+    } else {
+      emp.assignedShift = buildEmployeeShiftAssignment(morningShift, {
+        effectiveFrom: emp.joiningDate || `${prevY}-01-01`,
+      });
+      emp.shiftHistory = [];
+    }
+  });
+
+  const morningSnap = createShiftSnapshot(morningShift);
+  const shiftHistory = [
+    {
+      historyId: 'SH_SEED_1',
+      companyId: 'COMP001',
+      previousShiftId: 'SHIFT002',
+      previousShiftName: 'Evening Shift',
+      previousShiftTiming: '02:00 PM – 11:00 PM',
+      newShiftId: 'SHIFT001',
+      newShiftName: 'Morning Shift',
+      newShiftTiming: '09:00 AM – 06:00 PM',
+      changeDate: `${prevMonth}-01`,
+      effectiveDate: `${prevMonth}-01`,
+      notes: 'Default company fallback set to Morning Shift',
+      createdAt: `${prevMonth}-01T08:30:00`,
+    },
+  ];
+
   const attendanceRecords = [];
   const aptaraActive = employees.filter(
     (e) => e.companyId === 'COMP001' && e.status === 'Active'
   );
 
+  const buildSeededRecord = (companyId, empId, dateStr, status, checkIn, checkOut, shiftSnap, notes = '') => {
+    const base = {
+      id: `${companyId}_${empId}_${dateStr}`,
+      attendanceId: `${companyId}_${empId}_${dateStr}`,
+      companyId,
+      employeeId: empId,
+      date: dateStr,
+      status,
+      checkIn,
+      checkOut,
+      shiftSnapshot: { ...shiftSnap },
+      notes,
+      createdAt: `${dateStr}T09:00:00`,
+      updatedAt: `${dateStr}T09:00:00`,
+    };
+    const ev = evaluateAttendanceAgainstShift(base, shiftSnap);
+    return {
+      ...base,
+      punctualityStatus: ev.punctualityStatus,
+      earlyByMinutes: ev.earlyByMinutes,
+      lateByMinutes: ev.lateByMinutes,
+      workingMinutes: ev.workingMinutes,
+      workingHours: ev.workingHours,
+      overtimeMinutes: ev.overtimeMinutes,
+      shortMinutes: ev.shortMinutes,
+    };
+  };
+
+  const getTimesForShift = (snap, d, idx, status) => {
+    if (status !== 'Present' && status !== 'Half Day') return { checkIn: '', checkOut: '' };
+    if (snap.shiftId === 'SHIFT002') {
+      // Evening: 02:00 PM – 11:00 PM
+      if (status === 'Half Day') return { checkIn: '02:08 PM', checkOut: '06:30 PM' };
+      if ((d + idx) % 5 === 0) return { checkIn: '02:28 PM', checkOut: '11:10 PM' };
+      if ((d + idx) % 4 === 0) return { checkIn: '01:50 PM', checkOut: '11:55 PM' };
+      return { checkIn: '02:05 PM', checkOut: (d + idx) % 7 === 0 ? '12:05 AM' : '11:05 PM' };
+    }
+    if (snap.shiftId === 'SHIFT003') {
+      // Night (Overnight): 10:00 PM – 07:00 AM
+      if (status === 'Half Day') return { checkIn: '10:05 PM', checkOut: '02:30 AM' };
+      if ((d + idx) % 5 === 0) return { checkIn: '10:30 PM', checkOut: '07:10 AM' };
+      if ((d + idx) % 4 === 0) return { checkIn: '09:48 PM', checkOut: '07:45 AM' };
+      return { checkIn: '10:04 PM', checkOut: (d + idx) % 6 === 0 ? '08:05 AM' : '07:05 AM' };
+    }
+    if (snap.shiftId === 'CSH_EMP004') {
+      // Custom: 10:00 AM – 07:00 PM
+      if (status === 'Half Day') return { checkIn: '10:05 AM', checkOut: '02:30 PM' };
+      if ((d + idx) % 5 === 0) return { checkIn: '10:22 AM', checkOut: '07:00 PM' };
+      if ((d + idx) % 3 === 0) return { checkIn: '09:50 AM', checkOut: '07:50 PM' };
+      return { checkIn: '10:04 AM', checkOut: '07:05 PM' };
+    }
+    // Morning: 09:00 AM – 06:00 PM
+    if (status === 'Half Day') return { checkIn: '09:08 AM', checkOut: '01:35 PM' };
+    if ((d + idx) % 5 === 0) return { checkIn: '09:32 AM', checkOut: '06:00 PM' };
+    if ((d + idx) % 3 === 0) return { checkIn: '08:50 AM', checkOut: d % 2 === 0 ? '07:05 PM' : '06:10 PM' };
+    return { checkIn: '09:06 AM', checkOut: (d + idx) % 6 === 0 ? '07:30 PM' : '06:05 PM' };
+  };
+
   // Seed previous month historical attendance for Aptara active employees
   const prevMonthDays = new Date(prevY, prevM, 0).getDate();
   aptaraActive.forEach((emp, idx) => {
+    const empSnap = createShiftSnapshot(emp.assignedShift);
+    const offs = emp.assignedShift?.weeklyOff || ['Sunday'];
     for (let d = 1; d <= prevMonthDays; d += 1) {
       const dateStr = `${prevMonth}-${String(d).padStart(2, '0')}`;
       const weekday = getWeekdayName(dateStr);
-      if (weekday === emp.weeklyOff) continue;
+      if (offs.includes(weekday)) continue;
       let status = 'Present';
       if ((d + idx) % 14 === 0) status = 'Absent';
       else if ((d + idx) % 9 === 0) status = 'Half Day';
       else if (d === 12 && idx === 1) status = 'Leave';
+      else if (d === 26 && idx === 0) status = 'Holiday';
 
-      attendanceRecords.push({
-        id: `COMP001_${emp.id}_${dateStr}`,
-        attendanceId: `COMP001_${emp.id}_${dateStr}`,
-        companyId: 'COMP001',
-        employeeId: emp.id,
-        date: dateStr,
-        status,
-        checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
-        checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
-        notes: '',
-        createdAt: `${dateStr}T09:15:00`,
-        updatedAt: `${dateStr}T09:15:00`,
-      });
+      const snap = emp.id === 'EMP001' && d >= 15 && d <= 28 ? createShiftSnapshot(eveningShift) : empSnap;
+      const { checkIn, checkOut } = getTimesForShift(snap, d, idx, status);
+      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, checkIn, checkOut, snap));
     }
   });
 
   // Seed current month attendance up to today
   const maxCurDay = Math.min(curDay, new Date(curY, curM, 0).getDate());
   aptaraActive.forEach((emp, idx) => {
+    const empSnap = createShiftSnapshot(emp.assignedShift);
+    const offs = emp.assignedShift?.weeklyOff || ['Sunday'];
     for (let d = 1; d <= maxCurDay; d += 1) {
       const dateStr = `${currentMonth}-${String(d).padStart(2, '0')}`;
       const weekday = getWeekdayName(dateStr);
-      if (weekday === emp.weeklyOff) continue;
+      if (offs.includes(weekday)) continue;
       let status = 'Present';
       if (d === maxCurDay && idx === 2) status = 'Half Day';
       else if (d === maxCurDay && idx === 3) status = 'Absent';
+      else if (d === 25) status = 'Holiday';
       else if ((d + idx) % 11 === 0) status = 'Half Day';
       else if ((d + idx) % 15 === 0) status = 'Absent';
       else if (d === 4 && idx === 0) status = 'Leave';
 
-      attendanceRecords.push({
-        id: `COMP001_${emp.id}_${dateStr}`,
-        attendanceId: `COMP001_${emp.id}_${dateStr}`,
-        companyId: 'COMP001',
-        employeeId: emp.id,
-        date: dateStr,
-        status,
-        checkIn: status === 'Present' || status === 'Half Day' ? '09:15 AM' : '',
-        checkOut: status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
-        notes: '',
-        createdAt: `${dateStr}T09:15:00`,
-        updatedAt: `${dateStr}T09:15:00`,
-      });
+      const { checkIn, checkOut } = getTimesForShift(empSnap, d, idx, status);
+      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, checkIn, checkOut, empSnap));
     }
   });
 
@@ -376,19 +641,19 @@ export function buildInitialSaaSPreview() {
   ].forEach((hist) => {
     for (let d = 1; d <= 20; d += 1) {
       const dateStr = `${hist.month}-${String(d).padStart(2, '0')}`;
-      attendanceRecords.push({
-        id: `${hist.companyId}_${hist.empId}_${dateStr}`,
-        attendanceId: `${hist.companyId}_${hist.empId}_${dateStr}`,
-        companyId: hist.companyId,
-        employeeId: hist.empId,
-        date: dateStr,
-        status: d === 8 ? 'Half Day' : d === 14 ? 'Absent' : 'Present',
-        checkIn: '09:30 AM',
-        checkOut: '06:00 PM',
-        notes: 'Historical record',
-        createdAt: `${dateStr}T09:30:00`,
-        updatedAt: `${dateStr}T09:30:00`,
-      });
+      const status = d === 8 ? 'Half Day' : d === 14 ? 'Absent' : 'Present';
+      attendanceRecords.push(
+        buildSeededRecord(
+          hist.companyId,
+          hist.empId,
+          dateStr,
+          status,
+          status === 'Absent' ? '' : '09:30 AM',
+          status === 'Present' ? '06:00 PM' : status === 'Half Day' ? '01:30 PM' : '',
+          morningSnap,
+          'Historical record'
+        )
+      );
     }
   });
 
@@ -492,12 +757,16 @@ export function buildInitialSaaSPreview() {
     employees,
     attendanceRecords,
     transactions,
+    shifts,
+    activeShiftId: 'SHIFT001',
+    shiftHistory,
     policy: { ...DEFAULT_POLICY },
     settings: { ...DEFAULT_SETTINGS },
     counters: {
       company: 4,
       employee: 8,
       transaction: 8,
+      shift: 4,
     },
   };
 }
@@ -554,11 +823,15 @@ function migrateFromV3(v3Raw) {
     monthlySalary: Number(e.dailyRate || 0) * Number(e.monthlyWorkingDays || 26),
   }));
 
+  const migratedShifts = buildDefaultShiftsForCompany(companyId);
+  const migratedMorningSnap = createShiftSnapshot(migratedShifts[0]);
+
   const attendanceRecords = v3Att.map((r) => ({
     ...r,
     companyId,
     attendanceId: `${companyId}_${r.employeeId}_${r.date}`,
     id: `${companyId}_${r.employeeId}_${r.date}`,
+    shiftSnapshot: r.shiftSnapshot || { ...migratedMorningSnap },
     createdAt: r.createdAt || `${r.date}T09:00:00`,
     updatedAt: r.updatedAt || `${r.date}T09:00:00`,
   }));
@@ -583,12 +856,16 @@ function migrateFromV3(v3Raw) {
     employees,
     attendanceRecords,
     transactions,
+    shifts: migratedShifts,
+    activeShiftId: migratedShifts[0].shiftId,
+    shiftHistory: [],
     policy: { ...DEFAULT_POLICY, ...(v3.policy || {}) },
     settings: { ...DEFAULT_SETTINGS },
     counters: {
       company: 2,
       employee: Number(v3.idCounter || employees.length + 1),
       transaction: transactions.length + 1,
+      shift: migratedShifts.length + 1,
     },
   };
 }
@@ -598,21 +875,48 @@ export function loadSaaSState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      const currentCompanyId =
+        parsed.currentCompanyId || parsed.companies?.[0]?.companyId || '';
+      const hasShifts = Array.isArray(parsed.shifts) && parsed.shifts.length > 0;
+      const shifts = hasShifts
+        ? parsed.shifts
+        : buildDefaultShiftsForCompany(currentCompanyId || 'COMP001');
+      const activeShiftId =
+        parsed.activeShiftId && shifts.some((s) => s.shiftId === parsed.activeShiftId)
+          ? parsed.activeShiftId
+          : shifts.find((s) => s.status === 'Active')?.shiftId || shifts[0]?.shiftId || '';
+      const defaultShift =
+        shifts.find((s) => s.shiftId === activeShiftId) || shifts[0] || null;
+      const employees = (Array.isArray(parsed.employees) ? parsed.employees : []).map((emp) => ({
+        ...emp,
+        assignedShift:
+          emp.assignedShift ||
+          (defaultShift
+            ? buildEmployeeShiftAssignment(defaultShift, {
+                effectiveFrom: emp.joiningDate || getTodayISO(),
+              })
+            : null),
+        shiftHistory: Array.isArray(emp.shiftHistory) ? emp.shiftHistory : [],
+      }));
+
       return {
         companies: Array.isArray(parsed.companies) ? parsed.companies : [],
-        currentCompanyId:
-          parsed.currentCompanyId || parsed.companies?.[0]?.companyId || '',
-        employees: Array.isArray(parsed.employees) ? parsed.employees : [],
+        currentCompanyId,
+        employees,
         attendanceRecords: Array.isArray(parsed.attendanceRecords)
           ? parsed.attendanceRecords
           : [],
         transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        shifts,
+        activeShiftId,
+        shiftHistory: Array.isArray(parsed.shiftHistory) ? parsed.shiftHistory : [],
         policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) },
         settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) },
         counters: {
           company: Number(parsed.counters?.company || 1),
           employee: Number(parsed.counters?.employee || 1),
           transaction: Number(parsed.counters?.transaction || 1),
+          shift: Number(parsed.counters?.shift || shifts.length + 1),
         },
       };
     }

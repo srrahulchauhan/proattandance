@@ -1,4 +1,5 @@
 import { SHORT_MONTH_NAMES, isDateInFilter } from './dateUtils.js';
+import { evaluateAttendanceAgainstShift } from './shiftUtils.js';
 
 export const ATTENDANCE_STATUSES = [
   'Present',
@@ -18,6 +19,12 @@ export const STATUS_META = {
     dot: '#10B981',
     badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
     tile: 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800',
+    unitLabel: '1.0 Day',
+  },
+  Late: {
+    dot: '#F97316',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800',
+    tile: 'bg-orange-50/70 border-orange-200 dark:bg-orange-950/40 dark:border-orange-800',
     unitLabel: '1.0 Day',
   },
   'Half Day': {
@@ -51,15 +58,15 @@ export const STATUS_META = {
     unitLabel: '0 Day',
   },
   'Weekly Off': {
-    dot: '#06B6D4',
-    badge: 'bg-cyan-50 text-cyan-700 border-cyan-200 dark:bg-cyan-950/60 dark:text-cyan-300 dark:border-cyan-800',
-    tile: 'bg-cyan-50/70 border-cyan-200 dark:bg-cyan-950/40 dark:border-cyan-800',
+    dot: '#3B82F6',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
+    tile: 'bg-blue-50/70 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800',
     unitLabel: 'Policy',
   },
   Holiday: {
-    dot: '#2563EB',
-    badge: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/60 dark:text-blue-300 dark:border-blue-800',
-    tile: 'bg-blue-50/70 border-blue-200 dark:bg-blue-950/40 dark:border-blue-800',
+    dot: '#9333EA',
+    badge: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/60 dark:text-purple-300 dark:border-purple-800',
+    tile: 'bg-purple-50/70 border-purple-200 dark:bg-purple-950/40 dark:border-purple-800',
     unitLabel: 'Policy',
   },
 };
@@ -74,6 +81,7 @@ export function formatCurrency(amount, prefix = '₹') {
 export function getDayUnits(status, policy) {
   switch (status) {
     case 'Present':
+    case 'Late':
       return 1;
     case 'Half Day':
       return 0.5;
@@ -112,12 +120,14 @@ export function getEffectiveDailyRate(employee, isoDate) {
   return Number(matched || 0);
 }
 
-export function calculateAttendanceRecord(record, employee, policy) {
+export function calculateAttendanceRecord(record, employee, policy, fallbackShift = null) {
   const appliedRate = getEffectiveDailyRate(employee, record.date);
   const dayUnits = getDayUnits(record.status, policy);
   const earnedAmount = Math.round(appliedRate * dayUnits * 100) / 100;
+  const shiftEval = evaluateAttendanceAgainstShift(record, fallbackShift);
   return {
     ...record,
+    ...shiftEval,
     appliedRate,
     dayUnits,
     earnedAmount,
@@ -154,7 +164,8 @@ export function calculateEmployeeSummaryByFilter(
   attendanceRecords,
   transactions,
   dateFilter,
-  policy
+  policy,
+  fallbackShift = null
 ) {
   if (!employee) {
     return {
@@ -166,6 +177,12 @@ export function calculateEmployeeSummaryByFilter(
       unpaidLeaves: 0,
       weeklyOffDays: 0,
       holidayDays: 0,
+      earlyCount: 0,
+      onTimeCount: 0,
+      lateCount: 0,
+      totalWorkingMinutes: 0,
+      totalOvertimeMinutes: 0,
+      totalShortMinutes: 0,
       totalDayUnits: 0,
       markedDays: 0,
       attendancePct: 0,
@@ -199,14 +216,20 @@ export function calculateEmployeeSummaryByFilter(
   let unpaidLeaves = 0;
   let weeklyOffDays = 0;
   let holidayDays = 0;
+  let earlyCount = 0;
+  let onTimeCount = 0;
+  let lateCount = 0;
+  let totalWorkingMinutes = 0;
+  let totalOvertimeMinutes = 0;
+  let totalShortMinutes = 0;
   let totalDayUnits = 0;
   let totalEarnedSalary = 0;
   let countableAttendanceDays = 0;
   let attendedUnits = 0;
 
   const enriched = uniqueRecords.map((rec) => {
-    const calc = calculateAttendanceRecord(rec, employee, policy);
-    if (calc.status === 'Present') {
+    const calc = calculateAttendanceRecord(rec, employee, policy, fallbackShift);
+    if (calc.status === 'Present' || calc.status === 'Late') {
       presentDays += 1;
       countableAttendanceDays += 1;
       attendedUnits += 1;
@@ -235,6 +258,13 @@ export function calculateEmployeeSummaryByFilter(
     } else if (calc.status === 'Holiday') {
       holidayDays += 1;
     }
+
+    if (calc.isEarly) earlyCount += 1;
+    if (calc.isOnTime) onTimeCount += 1;
+    if (calc.isLate || calc.status === 'Late') lateCount += 1;
+    totalWorkingMinutes += calc.workingMinutes || 0;
+    totalOvertimeMinutes += calc.overtimeMinutes || 0;
+    totalShortMinutes += calc.shortMinutes || 0;
 
     totalDayUnits += calc.dayUnits;
     totalEarnedSalary += calc.earnedAmount;
@@ -299,6 +329,12 @@ export function calculateEmployeeSummaryByFilter(
     unpaidLeaves,
     weeklyOffDays,
     holidayDays,
+    earlyCount,
+    onTimeCount,
+    lateCount,
+    totalWorkingMinutes,
+    totalOvertimeMinutes,
+    totalShortMinutes,
     totalDayUnits,
     markedDays: enriched.length,
     attendancePct,
@@ -319,7 +355,8 @@ export function calculateEmployeeMonthlySummary(
   attendanceRecords,
   payments,
   monthKey,
-  policy
+  policy,
+  fallbackShift = null
 ) {
   const [year, month] = (monthKey || '2026-12').split('-');
   const res = calculateEmployeeSummaryByFilter(
@@ -327,7 +364,8 @@ export function calculateEmployeeMonthlySummary(
     attendanceRecords,
     payments,
     { mode: 'monthly', year, month },
-    policy
+    policy,
+    fallbackShift
   );
   return {
     ...res,
@@ -342,6 +380,7 @@ export function calculateCompanyDashboardStats({
   transactions,
   dateFilter,
   policy,
+  fallbackShift = null,
 }) {
   const companyId = company?.companyId;
   const companyEmployees = employees.filter((e) => e.companyId === companyId);
@@ -356,19 +395,29 @@ export function calculateCompanyDashboardStats({
 
   const filteredRecords = uniqueCompanyRecords
     .filter((r) => isDateInFilter(r.date, dateFilter))
-    .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
+    .map((r) =>
+      calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy, fallbackShift)
+    );
 
   let totalPresentDays = 0;
   let totalAbsentDays = 0;
   let halfDayAttendance = 0;
   let leaveDays = 0;
+  let weeklyOffCount = 0;
+  let holidayCount = 0;
+  let earlyCount = 0;
+  let onTimeCount = 0;
+  let lateCount = 0;
+  let totalWorkingMinutes = 0;
+  let totalOvertimeMinutes = 0;
+  let totalShortMinutes = 0;
   let countableMarks = 0;
   let attendedUnits = 0;
   let totalSalaryEarned = 0;
 
   for (const r of filteredRecords) {
     totalSalaryEarned += r.earnedAmount;
-    if (r.status === 'Present') {
+    if (r.status === 'Present' || r.status === 'Late') {
       totalPresentDays += 1;
       countableMarks += 1;
       attendedUnits += 1;
@@ -385,7 +434,18 @@ export function calculateCompanyDashboardStats({
       if (r.status === 'Paid Leave' || (r.status === 'Leave' && policy?.leavePaid)) {
         attendedUnits += 1;
       }
+    } else if (r.status === 'Weekly Off') {
+      weeklyOffCount += 1;
+    } else if (r.status === 'Holiday') {
+      holidayCount += 1;
     }
+
+    if (r.isEarly) earlyCount += 1;
+    if (r.isOnTime) onTimeCount += 1;
+    if (r.isLate || r.status === 'Late') lateCount += 1;
+    totalWorkingMinutes += r.workingMinutes || 0;
+    totalOvertimeMinutes += r.overtimeMinutes || 0;
+    totalShortMinutes += r.shortMinutes || 0;
   }
 
   const attendancePercentage =
@@ -431,14 +491,24 @@ export function calculateCompanyDashboardStats({
       absent: 0,
       halfDay: 0,
       leave: 0,
+      onTime: 0,
+      late: 0,
+      early: 0,
+      workingHours: 0,
+      overtimeHours: 0,
       earned: 0,
       paid: 0,
       expense: 0,
     };
-    if (rec.status === 'Present') cur.present += 1;
+    if (rec.status === 'Present' || rec.status === 'Late') cur.present += 1;
     else if (rec.status === 'Absent') cur.absent += 1;
     else if (rec.status === 'Half Day') cur.halfDay += 1;
     else if (rec.status?.includes('Leave')) cur.leave += 1;
+    if (rec.isOnTime) cur.onTime += 1;
+    if (rec.isLate || rec.status === 'Late') cur.late += 1;
+    if (rec.isEarly) cur.early += 1;
+    cur.workingHours = Math.round((cur.workingHours + (rec.workingMinutes || 0) / 60) * 10) / 10;
+    cur.overtimeHours = Math.round((cur.overtimeHours + (rec.overtimeMinutes || 0) / 60) * 10) / 10;
     cur.earned += rec.earnedAmount;
     dailyMap.set(recDate, cur);
   }
@@ -452,6 +522,11 @@ export function calculateCompanyDashboardStats({
       absent: 0,
       halfDay: 0,
       leave: 0,
+      onTime: 0,
+      late: 0,
+      early: 0,
+      workingHours: 0,
+      overtimeHours: 0,
       earned: 0,
       paid: 0,
       expense: 0,
@@ -476,7 +551,8 @@ export function calculateCompanyDashboardStats({
       uniqueCompanyRecords,
       companyTransactions,
       dateFilter,
-      policy
+      policy,
+      fallbackShift
     );
     return {
       employeeId: emp.id,
@@ -489,18 +565,26 @@ export function calculateCompanyDashboardStats({
       present: s.presentDays,
       halfDay: s.halfDays,
       absent: s.absentDays,
+      early: s.earlyCount,
+      onTime: s.onTimeCount,
+      late: s.lateCount,
+      workingMinutes: s.totalWorkingMinutes,
+      overtimeMinutes: s.totalOvertimeMinutes,
+      shortMinutes: s.totalShortMinutes,
       attendancePct: s.attendancePct,
     };
   });
 
-  // Yearly 12-month overview for selected year (Salary + Attendance statistics)
+  // Yearly 12-month overview for selected year (Salary + Attendance + Hours statistics)
   const selectedYear = dateFilter?.year || '2026';
   const yearlyOverview = SHORT_MONTH_NAMES.map((mName, idx) => {
     const mStr = String(idx + 1).padStart(2, '0');
     const prefix = `${selectedYear}-${mStr}`;
     const mRecs = uniqueCompanyRecords
       .filter((r) => (r.date || '').startsWith(prefix))
-      .map((r) => calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy));
+      .map((r) =>
+        calculateAttendanceRecord(r, employeeMap.get(r.employeeId), policy, fallbackShift)
+      );
     const mTxs = (transactions || []).filter(
       (t) => t.companyId === companyId && (t.date || '').startsWith(prefix)
     );
@@ -520,11 +604,16 @@ export function calculateCompanyDashboardStats({
     let halfDay = 0;
     let absent = 0;
     let leave = 0;
+    let onTime = 0;
+    let late = 0;
+    let early = 0;
+    let mWorkMins = 0;
+    let mOvertimeMins = 0;
     let mCountable = 0;
     let mUnits = 0;
 
     for (const r of mRecs) {
-      if (r.status === 'Present') {
+      if (r.status === 'Present' || r.status === 'Late') {
         present += 1;
         mCountable += 1;
         mUnits += 1;
@@ -542,6 +631,11 @@ export function calculateCompanyDashboardStats({
           mUnits += 1;
         }
       }
+      if (r.isOnTime) onTime += 1;
+      if (r.isLate || r.status === 'Late') late += 1;
+      if (r.isEarly) early += 1;
+      mWorkMins += r.workingMinutes || 0;
+      mOvertimeMins += r.overtimeMinutes || 0;
     }
 
     const attendancePct =
@@ -558,6 +652,11 @@ export function calculateCompanyDashboardStats({
       halfDay,
       absent,
       leave,
+      onTime,
+      late,
+      early,
+      workingHours: Math.round((mWorkMins / 60) * 10) / 10,
+      overtimeHours: Math.round((mOvertimeMins / 60) * 10) / 10,
       attendancePct,
     };
   });
@@ -575,6 +674,14 @@ export function calculateCompanyDashboardStats({
     totalAbsentDays,
     halfDayAttendance,
     leaveDays,
+    weeklyOffCount,
+    holidayCount,
+    earlyCount,
+    onTimeCount,
+    lateCount,
+    totalWorkingMinutes,
+    totalOvertimeMinutes,
+    totalShortMinutes,
     attendancePercentage,
     totalWorkingDays,
     currentMonthSalary: Math.round(currentMonthSalary),

@@ -51,17 +51,23 @@ import {
   calculateEmployeeSummaryByFilter,
   formatCurrency,
 } from '../utils/salaryCalculations';
+import {
+  formatDurationHM,
+  formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
+} from '../utils/shiftUtils';
 
 const REPORT_TYPES = [
   { id: 'daily', label: 'Daily', icon: Calendar },
   { id: 'monthly', label: 'Monthly', icon: CalendarCheck },
   { id: 'yearly', label: 'Yearly', icon: FileBarChart2 },
   { id: 'employee', label: 'Employee-wise', icon: Users },
+  { id: 'shifts', label: 'Shift Report', icon: Clock },
+  { id: 'shiftHistory', label: 'Shift History', icon: History },
   { id: 'company', label: 'Company-wise', icon: Building2 },
-  { id: 'attendance', label: 'Attendance', icon: Clock },
+  { id: 'attendance', label: 'Attendance', icon: CalendarCheck },
   { id: 'salary', label: 'Salary', icon: IndianRupee },
   { id: 'payment', label: 'Payments', icon: Wallet },
-  { id: 'history', label: 'History', icon: History },
   { id: 'transaction', label: 'Transactions', icon: ArrowLeftRight },
 ];
 
@@ -73,6 +79,9 @@ export function ReportsView({
   employees,
   attendanceRecords,
   transactions,
+  shifts = [],
+  shiftHistory = [],
+  activeShiftId = '',
   dateFilter,
   todayDate,
   policy,
@@ -369,6 +378,97 @@ export function ReportsView({
       };
     }
 
+    if (reportType === 'shifts') {
+      const columns = [
+        'ID',
+        'Employee',
+        'Assigned Shift',
+        'Shift Timing',
+        'Late',
+        'Working Hours',
+        'Overtime',
+        'Short Hours',
+      ];
+      let totalWork = 0;
+      const rows = filteredEmployees.map((emp) => {
+        const sh = getEffectiveShiftForEmployee(emp, todayDate, shifts, activeShiftId);
+        const s = calculateEmployeeSummaryByFilter(
+          emp,
+          attendanceRecords,
+          transactions,
+          dateFilter,
+          policy,
+          sh
+        );
+        totalWork += s.totalWorkingMinutes || 0;
+        return [
+          emp.id,
+          emp.name,
+          sh?.name || 'Not Assigned',
+          sh ? formatShiftTimingLabel(sh) : '—',
+          String(s.lateCount || 0),
+          formatDurationHM(s.totalWorkingMinutes || 0),
+          formatDurationHM(s.totalOvertimeMinutes || 0),
+          formatDurationHM(s.totalShortMinutes || 0),
+        ];
+      });
+      return {
+        title: `Employee Shift Report (${getFilterLabel(dateFilter)})`,
+        columns,
+        rows,
+        footerTotal: `${formatDurationHM(totalWork)} Total`,
+      };
+    }
+
+    if (reportType === 'shiftHistory') {
+      const columns = [
+        'ID',
+        'Employee',
+        'Change Date',
+        'Previous Shift',
+        'New Shift',
+        'Effective From',
+        'Notes',
+      ];
+      const combined = [
+        ...allScopedEmployees.flatMap((emp) =>
+          (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+            empId: emp.id,
+            name: emp.name,
+            changeDate: h.changeDate || h.effectiveFrom || '',
+            prev: `${h.previousShiftName || '—'}`,
+            next: `${h.newShiftName || '—'} (${h.newShiftTiming || ''})`,
+            eff: h.effectiveFrom || h.changeDate || '',
+            notes: h.notes || '—',
+          }))
+        ),
+        ...(shiftHistory || []).map((h) => ({
+          empId: 'ALL',
+          name: compMap.get(h.companyId) || 'Company Default',
+          changeDate: h.changeDate || '',
+          prev: h.previousShiftName || '—',
+          next: `${h.newShiftName || '—'} (${h.newShiftTiming || ''})`,
+          eff: h.effectiveDate || h.changeDate || '',
+          notes: h.notes || '—',
+        })),
+      ].sort((a, b) => (b.changeDate || '').localeCompare(a.changeDate || ''));
+
+      return {
+        title: 'Shift Change History Report',
+        columns,
+        rows: combined.map((item) => [
+          item.empId,
+          item.name,
+          formatDisplayDate(item.changeDate),
+          item.prev,
+          item.next,
+          formatDisplayDate(item.eff),
+          item.notes,
+        ]),
+        footerTotal: `${combined.length} Changes`,
+      };
+    }
+
     if (reportType === 'attendance') {
       const columns = [
         'ID',
@@ -607,11 +707,14 @@ export function ReportsView({
       employees,
       attendanceRecords,
       transactions,
+      shifts,
+      shiftHistory,
+      activeShiftId,
       dateFilter,
       policy,
       todayDate,
     });
-    onNotify(`Exported 11-worksheet Excel workbook: ${file}`);
+    onNotify(`Exported 13-worksheet Excel workbook: ${file}`);
   };
 
   const handleGoogleSheets = async () => {
@@ -625,6 +728,9 @@ export function ReportsView({
           employees,
           attendanceRecords,
           transactions,
+          shifts,
+          shiftHistory,
+          activeShiftId,
           dateFilter,
           policy,
           todayDate,

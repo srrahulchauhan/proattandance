@@ -16,6 +16,13 @@ import {
   getRecordLocationInfo,
   hasValidCoordinates,
 } from './locationUtils';
+import {
+  evaluateAttendanceAgainstShift,
+  formatDurationHM,
+  formatShiftTimingLabel,
+  getEffectiveShiftForEmployee,
+  normalizeWeeklyOff,
+} from './shiftUtils';
 
 function formatPDFCurrency(amount) {
   return formatCurrency(amount, 'Rs. ');
@@ -27,6 +34,9 @@ export function buildAllWorkbookSheets({
   employees,
   attendanceRecords,
   transactions,
+  shifts = [],
+  shiftHistory = [],
+  activeShiftId = '',
   dateFilter,
   policy,
   todayDate,
@@ -54,6 +64,11 @@ export function buildAllWorkbookSheets({
     ['Total Active Employees', curStats?.totalActiveEmployees || 0],
     ['Total Present Days', curStats?.totalPresentDays || 0],
     ['Total Absent Days', curStats?.totalAbsentDays || 0],
+    ['On Time Count', curStats?.onTimeCount || 0],
+    ['Late Attendance Count', curStats?.lateCount || 0],
+    ['Early Check-in Count', curStats?.earlyCount || 0],
+    ['Total Working Hours', formatDurationHM(curStats?.totalWorkingMinutes || 0)],
+    ['Total Overtime', formatDurationHM(curStats?.totalOvertimeMinutes || 0)],
     ['Half-Day Attendance', curStats?.halfDayAttendance || 0],
     ['Attendance Percentage (%)', `${curStats?.attendancePercentage || 0}%`],
     ['Total Salary Earned', curStats?.totalSalaryEarned || 0],
@@ -113,6 +128,9 @@ export function buildAllWorkbookSheets({
       'Status',
       'Department',
       'Designation',
+      'Assigned Shift',
+      'Shift Timing',
+      'Weekly Off',
       'Mobile',
       'Email',
       'Joining Date',
@@ -120,23 +138,29 @@ export function buildAllWorkbookSheets({
       'Daily Salary',
       'Working Days',
     ],
-    ...scopedEmployees.map((e) => [
-      e.id,
-      companyMap.get(e.companyId) || e.company || '',
-      e.name,
-      e.status,
-      e.department || '',
-      e.designation || '',
-      e.mobile || '',
-      e.email || '',
-      formatDDMMYYYY(e.joiningDate),
-      Number(e.monthlySalary || Number(e.dailyRate || 0) * Number(e.monthlyWorkingDays || 26)),
-      Number(e.dailyRate || 0),
-      Number(e.monthlyWorkingDays || 26),
-    ]),
+    ...scopedEmployees.map((e) => {
+      const sh = getEffectiveShiftForEmployee(e, todayDate, shifts, activeShiftId);
+      return [
+        e.id,
+        companyMap.get(e.companyId) || e.company || '',
+        e.name,
+        e.status,
+        e.department || '',
+        e.designation || '',
+        sh?.name || '—',
+        sh ? formatShiftTimingLabel(sh) : '—',
+        sh ? normalizeWeeklyOff(sh.weeklyOff).join(', ') : e.weeklyOff || 'Sunday',
+        e.mobile || '',
+        e.email || '',
+        formatDDMMYYYY(e.joiningDate),
+        Number(e.monthlySalary || Number(e.dailyRate || 0) * Number(e.monthlyWorkingDays || 26)),
+        Number(e.dailyRate || 0),
+        Number(e.monthlyWorkingDays || 26),
+      ];
+    }),
   ];
 
-  // 4. Attendance Records
+  // 4. Attendance Records (enriched with shift snapshot + punctuality + hours)
   const empMap = new Map(employees.map((e) => [e.id, e]));
   const scopedAttendance = (currentCompany
     ? attendanceRecords.filter((r) => r.companyId === currentCompany.companyId)
@@ -154,32 +178,29 @@ export function buildAllWorkbookSheets({
       'Employee ID',
       'Employee Name',
       'Status',
+      'Saved Shift',
+      'Shift Timing',
+      'Arrival Status',
       'Check In',
       'Check Out',
+      'Working Hours',
+      'Overtime',
+      'Short Hours',
       'Latitude',
       'Longitude',
       'Accuracy (m)',
       'Address',
       'Google Maps Link',
-      'Check-In Location',
-      'Check-Out Location',
       'Notes',
     ],
     ...scopedAttendance.map((r) => {
+      const emp = empMap.get(r.employeeId);
+      const effShift = r.shiftSnapshot || getEffectiveShiftForEmployee(emp, r.date, shifts, activeShiftId);
+      const ev = evaluateAttendanceAgainstShift(r, effShift);
       const loc = getRecordLocationInfo(r);
       const lat = loc?.latitude ?? '';
       const lng = loc?.longitude ?? '';
       const mapsUrl = loc?.mapsUrl || buildGoogleMapsUrl(lat, lng);
-      const checkInLoc = r.checkInLocation?.address
-        ? `${r.checkInLocation.address} (${r.checkInLocation.latitude}, ${r.checkInLocation.longitude})`
-        : hasValidCoordinates(r.checkInLocation)
-        ? `${r.checkInLocation.latitude}, ${r.checkInLocation.longitude}`
-        : '';
-      const checkOutLoc = r.checkOutLocation?.address
-        ? `${r.checkOutLocation.address} (${r.checkOutLocation.latitude}, ${r.checkOutLocation.longitude})`
-        : hasValidCoordinates(r.checkOutLocation)
-        ? `${r.checkOutLocation.latitude}, ${r.checkOutLocation.longitude}`
-        : '';
 
       return [
         r.attendanceId || r.id,
@@ -187,17 +208,21 @@ export function buildAllWorkbookSheets({
         r.markedTime || r.checkIn || r.checkOut || '',
         companyMap.get(r.companyId) || '',
         r.employeeId,
-        empMap.get(r.employeeId)?.name || r.employeeId,
+        emp?.name || r.employeeId,
         r.status,
+        ev.shiftName || '—',
+        ev.shiftTiming || '—',
+        ev.punctualityStatus || '—',
         r.checkIn || '',
         r.checkOut || '',
+        ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
+        ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',
+        ev.shortMinutes > 0 ? formatDurationHM(ev.shortMinutes) : '',
         lat,
         lng,
         loc?.accuracy ?? '',
         loc?.address || '',
         mapsUrl || '',
-        checkInLoc,
-        checkOutLoc,
         r.notes || '',
       ];
     }),
@@ -360,11 +385,77 @@ export function buildAllWorkbookSheets({
       ]),
   ];
 
+  // 12. Shift Master
+  const sheet12 = [
+    ['Shift ID', 'Shift Name', 'Type', 'Start / End (12h)', 'Break (min)', 'Grace (min)', 'Weekly Off', 'Overnight', 'Status', 'Notes'],
+    ...(shifts || []).map((sh) => [
+      sh.shiftId,
+      sh.name,
+      sh.type,
+      formatShiftTimingLabel(sh),
+      Number(sh.breakDuration || 0),
+      Number(sh.gracePeriod || 0),
+      normalizeWeeklyOff(sh.weeklyOff).join(', '),
+      formatShiftTimingLabel(sh).includes('(+1d)') ? 'Yes' : 'No',
+      sh.status || 'Active',
+      sh.notes || '',
+    ]),
+  ];
+
+  // 13. Shift Change History (all employee individual shift changes + company shift changes)
+  const combinedHistory = [
+    ...scopedEmployees.flatMap((emp) =>
+      (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+        scope: 'Employee',
+        empId: emp.id,
+        empName: emp.name,
+        changeDate: h.changeDate || h.effectiveFrom || '',
+        effectiveFrom: h.effectiveFrom || h.changeDate || '',
+        effectiveUntil: h.effectiveUntil || '',
+        prevName: h.previousShiftName || '—',
+        prevTiming: h.previousShiftTiming || '',
+        newName: h.newShiftName || '—',
+        newTiming: h.newShiftTiming || '',
+        notes: h.notes || '',
+      }))
+    ),
+    ...(shiftHistory || []).map((h) => ({
+      scope: 'Company Default',
+      empId: 'ALL',
+      empName: companyMap.get(h.companyId) || 'Company',
+      changeDate: h.changeDate || '',
+      effectiveFrom: h.effectiveDate || h.changeDate || '',
+      effectiveUntil: '',
+      prevName: h.previousShiftName || '—',
+      prevTiming: h.previousShiftTiming || '',
+      newName: h.newShiftName || '—',
+      newTiming: h.newShiftTiming || '',
+      notes: h.notes || '',
+    })),
+  ].sort((a, b) => (b.changeDate || '').localeCompare(a.changeDate || ''));
+
+  const sheet13 = [
+    ['Scope', 'Employee ID', 'Name', 'Change Date', 'Previous Shift', 'Previous Timing', 'New Shift', 'New Timing', 'Effective From', 'Effective Until', 'Notes'],
+    ...combinedHistory.map((h) => [
+      h.scope,
+      h.empId,
+      h.empName,
+      formatDDMMYYYY(h.changeDate),
+      h.prevName,
+      h.prevTiming,
+      h.newName,
+      h.newTiming,
+      formatDDMMYYYY(h.effectiveFrom),
+      h.effectiveUntil ? formatDDMMYYYY(h.effectiveUntil) : 'Ongoing',
+      h.notes,
+    ]),
+  ];
+
   return [
     { name: 'Dashboard Summary', data: sheet1, currencyCols: [1] },
     { name: 'Company Details', data: sheet2, currencyCols: [10, 11] },
-    { name: 'Employee Details', data: sheet3, currencyCols: [9, 10] },
-    { name: 'Attendance Records', data: sheet4, currencyCols: [], linkCols: [13] },
+    { name: 'Employee Details', data: sheet3, currencyCols: [12, 13] },
+    { name: 'Attendance Records', data: sheet4, currencyCols: [], linkCols: [19] },
     { name: 'Salary Calculation', data: sheet5, currencyCols: [3, 9, 10, 11] },
     { name: 'Salary Payments', data: sheet6, currencyCols: [6] },
     { name: 'Pending Payments', data: sheet7, currencyCols: [2, 3, 4] },
@@ -372,6 +463,8 @@ export function buildAllWorkbookSheets({
     { name: 'Monthly Summary', data: sheet9, currencyCols: [1, 2, 3, 4] },
     { name: 'Yearly Summary', data: sheet10, currencyCols: [2, 3, 4, 5] },
     { name: 'Employment History', data: sheet11, currencyCols: [7] },
+    { name: 'Shift Master', data: sheet12, currencyCols: [] },
+    { name: 'Shift History', data: sheet13, currencyCols: [] },
   ];
 }
 
@@ -799,6 +892,280 @@ export async function exportToGoogleSheetsAPI({ accessToken, params }) {
     ok: true,
     fallbackUsed: false,
     spreadsheetUrl: created.spreadsheetUrl,
-    message: 'Exported all 11 formatted worksheets directly to Google Sheets!',
+    message: 'Exported all 13 formatted worksheets directly to Google Sheets!',
   };
 }
+
+/**
+ * Exports Shift Change History (company-level and/or employee-level) to Excel (.xlsx).
+ */
+export function exportShiftHistoryExcel({
+  shiftHistory = [],
+  employees = [],
+  companyName = 'Attendance_Pro',
+}) {
+  const empRows = (employees || []).flatMap((emp) =>
+    (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+      scope: 'Employee',
+      employeeId: emp.id,
+      employeeName: emp.name,
+      changeDate: h.changeDate || h.effectiveFrom || '',
+      previousShiftName: h.previousShiftName || '—',
+      previousShiftTiming: h.previousShiftTiming || '',
+      newShiftName: h.newShiftName || '—',
+      newShiftTiming: h.newShiftTiming || '',
+      effectiveFrom: h.effectiveFrom || h.changeDate || '',
+      effectiveUntil: h.effectiveUntil || '',
+      notes: h.notes || '',
+    }))
+  );
+
+  const compRows = (shiftHistory || []).map((h) => ({
+    scope: 'Company Default',
+    employeeId: 'ALL',
+    employeeName: companyName,
+    changeDate: h.changeDate || '',
+    previousShiftName: h.previousShiftName || '—',
+    previousShiftTiming: h.previousShiftTiming || '',
+    newShiftName: h.newShiftName || '—',
+    newShiftTiming: h.newShiftTiming || '',
+    effectiveFrom: h.effectiveDate || h.changeDate || '',
+    effectiveUntil: '',
+    notes: h.notes || '',
+  }));
+
+  const merged = [...empRows, ...compRows].sort((a, b) =>
+    (b.changeDate || '').localeCompare(a.changeDate || '')
+  );
+
+  const headers = [
+    'Scope',
+    'Employee ID',
+    'Employee Name',
+    'Change Date',
+    'Previous Shift',
+    'Previous Timing',
+    'New Shift',
+    'New Timing',
+    'Effective From',
+    'Effective Until',
+    'Notes',
+  ];
+
+  const rows = merged.map((h) => [
+    h.scope,
+    h.employeeId,
+    h.employeeName,
+    formatDDMMYYYY(h.changeDate),
+    h.previousShiftName,
+    h.previousShiftTiming,
+    h.newShiftName,
+    h.newShiftTiming,
+    formatDDMMYYYY(h.effectiveFrom),
+    h.effectiveUntil ? formatDDMMYYYY(h.effectiveUntil) : 'Ongoing',
+    h.notes,
+  ]);
+
+  const safeName = String(companyName || 'shift_history')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .toLowerCase();
+  const filename = `${safeName}_shift_history.xlsx`;
+  exportSingleSheetExcel({
+    sheetName: 'Shift History',
+    columns: headers,
+    rows,
+    filename,
+  });
+  return filename;
+}
+
+/**
+ * Exports a dedicated multi-sheet Excel workbook for a single employee (or all employees)
+ * containing:
+ * 1. Employee Shift Summary (current shift, timings, late count, hours, overtime)
+ * 2. Attendance with Saved Shift Snapshots
+ * 3. Shift Change History
+ */
+export function exportEmployeeShiftReportExcel({
+  employees = [],
+  attendanceRecords = [],
+  shifts = [],
+  activeShiftId = '',
+  companyName = 'Attendance_Pro',
+  label = 'all_employees',
+  todayDate = '',
+}) {
+  const empMap = new Map((employees || []).map((e) => [e.id, e]));
+
+  // Sheet 1: Employee Shift Summary
+  const summaryHeaders = [
+    'Employee ID',
+    'Employee Name',
+    'Department',
+    'Current Shift',
+    'Shift Type',
+    'Start / End (12h)',
+    'Overnight',
+    'Break (min)',
+    'Grace (min)',
+    'Weekly Off',
+    'Effective From',
+    'Effective Until',
+    'Shift Status',
+    'Late Count',
+    'Early Count',
+    'On Time Count',
+    'Total Working Hours',
+    'Total Overtime',
+    'Total Short Hours',
+    'Shift Changes',
+  ];
+
+  const summaryRows = (employees || []).map((emp) => {
+    const sh = getEffectiveShiftForEmployee(emp, todayDate, shifts, activeShiftId);
+    const empAtt = (attendanceRecords || []).filter((r) => r.employeeId === emp.id);
+    let late = 0;
+    let early = 0;
+    let onTime = 0;
+    let workMins = 0;
+    let otMins = 0;
+    let shortMins = 0;
+    empAtt.forEach((r) => {
+      const ev = evaluateAttendanceAgainstShift(r, r.shiftSnapshot || sh);
+      if (ev.isLate || r.status === 'Late') late += 1;
+      if (ev.isEarly) early += 1;
+      if (ev.isOnTime) onTime += 1;
+      workMins += ev.workingMinutes || 0;
+      otMins += ev.overtimeMinutes || 0;
+      shortMins += ev.shortMinutes || 0;
+    });
+
+    const timing = sh ? formatShiftTimingLabel(sh) : '—';
+    return [
+      emp.id,
+      emp.name,
+      emp.department || '',
+      sh?.name || 'Not Assigned',
+      sh?.type || '—',
+      timing,
+      timing.includes('(+1d)') ? 'Yes' : 'No',
+      sh?.breakDuration ?? 0,
+      sh?.gracePeriod ?? 0,
+      sh ? normalizeWeeklyOff(sh.weeklyOff).join(', ') : '',
+      emp.assignedShift?.effectiveFrom ? formatDDMMYYYY(emp.assignedShift.effectiveFrom) : '—',
+      emp.assignedShift?.effectiveUntil ? formatDDMMYYYY(emp.assignedShift.effectiveUntil) : 'Ongoing',
+      emp.assignedShift?.status || 'Active',
+      late,
+      early,
+      onTime,
+      formatDurationHM(workMins),
+      formatDurationHM(otMins),
+      formatDurationHM(shortMins),
+      Array.isArray(emp.shiftHistory) ? emp.shiftHistory.length : 0,
+    ];
+  });
+
+  // Sheet 2: Attendance with Saved Shift Snapshots
+  const empIdSet = new Set((employees || []).map((e) => e.id));
+  const attHeaders = [
+    'Date',
+    'Employee ID',
+    'Employee Name',
+    'Status',
+    'Saved Shift',
+    'Shift Timing',
+    'Check In',
+    'Check Out',
+    'Arrival Status',
+    'Working Hours',
+    'Overtime',
+    'Short Hours',
+    'Notes',
+  ];
+  const attRows = (attendanceRecords || [])
+    .filter((r) => empIdSet.has(r.employeeId))
+    .slice()
+    .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+    .map((r) => {
+      const emp = empMap.get(r.employeeId);
+      const eff = r.shiftSnapshot || getEffectiveShiftForEmployee(emp, r.date, shifts, activeShiftId);
+      const ev = evaluateAttendanceAgainstShift(r, eff);
+      return [
+        formatDDMMYYYY(r.date),
+        r.employeeId,
+        emp?.name || r.employeeId,
+        r.status,
+        ev.shiftName || '—',
+        ev.shiftTiming || '—',
+        r.checkIn || '',
+        r.checkOut || '',
+        ev.punctualityStatus || '—',
+        ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
+        ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',
+        ev.shortMinutes > 0 ? formatDurationHM(ev.shortMinutes) : '',
+        r.notes || '',
+      ];
+    });
+
+  // Sheet 3: Employee Shift Change History
+  const histHeaders = [
+    'Employee ID',
+    'Employee Name',
+    'Change Date',
+    'Previous Shift',
+    'Previous Timing',
+    'New Shift',
+    'New Timing',
+    'Effective From',
+    'Effective Until',
+    'Notes',
+  ];
+  const histRows = (employees || [])
+    .flatMap((emp) =>
+      (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+        empId: emp.id,
+        empName: emp.name,
+        ...h,
+      }))
+    )
+    .sort((a, b) => (b.changeDate || '').localeCompare(a.changeDate || ''))
+    .map((h) => [
+      h.empId,
+      h.empName,
+      formatDDMMYYYY(h.changeDate || h.effectiveFrom),
+      h.previousShiftName || '—',
+      h.previousShiftTiming || '',
+      h.newShiftName || '—',
+      h.newShiftTiming || '',
+      formatDDMMYYYY(h.effectiveFrom || h.changeDate),
+      h.effectiveUntil ? formatDDMMYYYY(h.effectiveUntil) : 'Ongoing',
+      h.notes || '',
+    ]);
+
+  const wb = XLSX.utils.book_new();
+  [
+    { name: 'Shift Summary', headers: summaryHeaders, rows: summaryRows },
+    { name: 'Attendance & Shifts', headers: attHeaders, rows: attRows },
+    { name: 'Shift Change History', headers: histHeaders, rows: histRows },
+  ].forEach((s) => {
+    const ws = XLSX.utils.aoa_to_sheet([s.headers, ...s.rows]);
+    ws['!cols'] = s.headers.map((h) => ({ wch: Math.max(14, h.length + 4) }));
+    ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+    if (s.rows.length > 0) {
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: range.e }) };
+    }
+    XLSX.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+  });
+
+  const safeComp = String(companyName || 'attendance')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .toLowerCase();
+  const safeLabel = String(label || 'employees')
+    .replace(/[^a-z0-9]+/gi, '_')
+    .toLowerCase();
+  const filename = `${safeComp}_shift_report_${safeLabel}.xlsx`;
+  XLSX.writeFile(wb, filename);
+  return filename;
+}
+

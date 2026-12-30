@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Check,
@@ -6,8 +6,10 @@ import {
   ExternalLink,
   Loader2,
   MapPin,
+  Moon,
   Navigation,
   ShieldCheck,
+  Timer,
   Trash2,
   X,
 } from 'lucide-react';
@@ -21,12 +23,21 @@ import {
   hasValidCoordinates,
 } from '../utils/locationUtils';
 import { ATTENDANCE_STATUSES, STATUS_META } from '../utils/salaryCalculations';
+import {
+  PUNCTUALITY_META,
+  createShiftSnapshot,
+  evaluateAttendanceAgainstShift,
+  formatDurationHM,
+  formatShiftTimingLabel,
+} from '../utils/shiftUtils';
 
 export function AttendanceFormModal({
   isOpen,
   company,
   employees,
   existingRecords,
+  shifts = [],
+  activeShift = null,
   initialEmployeeId,
   initialDate,
   captureGpsOnMark = true,
@@ -40,6 +51,8 @@ export function AttendanceFormModal({
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [notes, setNotes] = useState('');
+  const [selectedShiftId, setSelectedShiftId] = useState('');
+  const [lockedSnapshot, setLockedSnapshot] = useState(null);
 
   // One-time GPS location state
   const [locationData, setLocationData] = useState(null);
@@ -66,6 +79,8 @@ export function AttendanceFormModal({
       setCheckIn(match.checkIn || '');
       setCheckOut(match.checkOut || '');
       setNotes(match.notes || '');
+      setLockedSnapshot(match.shiftSnapshot || null);
+      setSelectedShiftId(match.shiftSnapshot?.shiftId || activeShift?.shiftId || '');
       const existingLoc = getRecordLocationInfo(match);
       setLocationData(existingLoc);
       setCheckInLocation(
@@ -83,6 +98,8 @@ export function AttendanceFormModal({
       setCheckIn(formatTime12h(new Date()));
       setCheckOut('');
       setNotes('');
+      setLockedSnapshot(null);
+      setSelectedShiftId(activeShift?.shiftId || shifts[0]?.shiftId || '');
       setLocationData(null);
       setCheckInLocation(null);
       setCheckOutLocation(null);
@@ -101,7 +118,22 @@ export function AttendanceFormModal({
     setGpsBusy(false);
     loadRecordIntoForm(empId, dt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, captureGpsOnMark]);
+  }, [isOpen, initialEmployeeId, initialDate, company?.companyId, captureGpsOnMark, activeShift?.shiftId]);
+
+  const effectiveShiftForCalc = useMemo(() => {
+    if (lockedSnapshot) return lockedSnapshot;
+    const chosen = (shifts || []).find((s) => s.shiftId === selectedShiftId);
+    return chosen || activeShift || null;
+  }, [lockedSnapshot, shifts, selectedShiftId, activeShift]);
+
+  const liveEval = useMemo(
+    () =>
+      evaluateAttendanceAgainstShift(
+        { status, checkIn, checkOut, shiftSnapshot: lockedSnapshot },
+        effectiveShiftForCalc
+      ),
+    [status, checkIn, checkOut, lockedSnapshot, effectiveShiftForCalc]
+  );
 
   if (!isOpen) return null;
 
@@ -203,6 +235,10 @@ export function AttendanceFormModal({
       const nextCheckOut =
         status === 'Present' || status === 'Half Day' ? checkOut : '';
 
+      const snapToSave =
+        lockedSnapshot ||
+        (effectiveShiftForCalc ? createShiftSnapshot(effectiveShiftForCalc) : null);
+
       onSave({
         companyId: company.companyId,
         employeeId,
@@ -210,6 +246,14 @@ export function AttendanceFormModal({
         status,
         checkIn: nextCheckIn,
         checkOut: nextCheckOut,
+        shiftSnapshot: snapToSave,
+        punctualityStatus: liveEval.punctualityStatus,
+        earlyByMinutes: liveEval.earlyByMinutes,
+        lateByMinutes: liveEval.lateByMinutes,
+        workingMinutes: liveEval.workingMinutes,
+        workingHours: liveEval.workingHours,
+        overtimeMinutes: liveEval.overtimeMinutes,
+        shortMinutes: liveEval.shortMinutes,
         markedTime: finalLoc?.time || nextCheckIn || nextCheckOut || timeNow,
         markedAt: finalLoc?.capturedAt || nowIso,
         latitude: finalLoc?.latitude ?? null,
@@ -359,53 +403,128 @@ export function AttendanceFormModal({
           </div>
 
           {(status === 'Present' || status === 'Half Day') && (
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Check In
-                  </label>
-                  <button
-                    type="button"
-                    disabled={blocked || gpsBusy}
-                    onClick={() => handleStampNow('checkIn')}
-                    className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/60 dark:text-emerald-300"
-                  >
-                    <Clock size={10} />
-                    Now
-                  </button>
+            <div className="space-y-3">
+              {/* Assigned Shift Info / Selector */}
+              <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/50 p-3 space-y-2 dark:border-indigo-900/60 dark:bg-indigo-950/25">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-xs font-extrabold text-indigo-800 dark:text-indigo-200">
+                    {liveEval.isOvernight ? <Moon size={13} /> : <Timer size={13} />}
+                    <span>
+                      {lockedSnapshot ? 'Saved Shift Snapshot' : 'Shift for this Attendance'}
+                    </span>
+                  </span>
+                  {effectiveShiftForCalc && (
+                    <span className="rounded-full bg-white/90 px-2.5 py-0.5 text-[10.5px] font-bold text-indigo-700 dark:bg-slate-900 dark:text-indigo-300">
+                      {formatShiftTimingLabel(effectiveShiftForCalc)}
+                    </span>
+                  )}
                 </div>
-                <input
-                  type="text"
-                  value={checkIn}
-                  onChange={(e) => setCheckIn(e.target.value)}
-                  placeholder="e.g. 09:15 AM"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
-              </div>
-              <div>
-                <div className="mb-1 flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    Check Out
-                  </label>
-                  <button
-                    type="button"
-                    disabled={blocked || gpsBusy}
-                    onClick={() => handleStampNow('checkOut')}
-                    className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-300"
+
+                {!lockedSnapshot && shifts.length > 0 ? (
+                  <select
+                    value={selectedShiftId}
+                    onChange={(e) => setSelectedShiftId(e.target.value)}
+                    disabled={blocked}
+                    className="w-full rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 dark:border-indigo-800 dark:bg-slate-900 dark:text-white"
                   >
-                    <Clock size={10} />
-                    Now
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={checkOut}
-                  onChange={(e) => setCheckOut(e.target.value)}
-                  placeholder="e.g. 06:00 PM"
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                />
+                    {shifts
+                      .filter((s) => s.status === 'Active' || s.shiftId === activeShift?.shiftId)
+                      .map((s) => (
+                        <option key={s.shiftId} value={s.shiftId}>
+                          {s.name} ({formatShiftTimingLabel(s)})
+                        </option>
+                      ))}
+                  </select>
+                ) : (
+                  <div className="text-[11px] font-semibold text-indigo-700/90 dark:text-indigo-300">
+                    {liveEval.shiftName} • Break: {liveEval.breakDuration}m • Grace: {liveEval.gracePeriod}m (locked to preserve history)
+                  </div>
+                )}
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Check In
+                    </label>
+                    <button
+                      type="button"
+                      disabled={blocked || gpsBusy}
+                      onClick={() => handleStampNow('checkIn')}
+                      className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/60 dark:text-emerald-300"
+                    >
+                      <Clock size={10} />
+                      Now
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={checkIn}
+                    onChange={(e) => setCheckIn(e.target.value)}
+                    placeholder="e.g. 09:15 AM"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      Check Out
+                    </label>
+                    <button
+                      type="button"
+                      disabled={blocked || gpsBusy}
+                      onClick={() => handleStampNow('checkOut')}
+                      className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-300"
+                    >
+                      <Clock size={10} />
+                      Now
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    value={checkOut}
+                    onChange={(e) => setCheckOut(e.target.value)}
+                    placeholder="e.g. 06:00 PM"
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  />
+                </div>
+              </div>
+
+              {/* Live Shift Auto-Calculation Summary */}
+              {(liveEval.punctualityStatus || liveEval.workingMinutes > 0) && (
+                <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-3 text-[11px] font-bold dark:border-slate-700 dark:bg-slate-800/70">
+                  {liveEval.punctualityStatus && (
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 ${
+                        (PUNCTUALITY_META[liveEval.punctualityStatus] || PUNCTUALITY_META['On Time']).badge
+                      }`}
+                    >
+                      {liveEval.punctualityStatus}
+                      {liveEval.isLate && liveEval.lateByMinutes > 0
+                        ? ` (+${formatDurationHM(liveEval.lateByMinutes)})`
+                        : liveEval.isEarly && liveEval.earlyByMinutes > 0
+                        ? ` (-${formatDurationHM(liveEval.earlyByMinutes)})`
+                        : ''}
+                    </span>
+                  )}
+                  {liveEval.workingMinutes > 0 && (
+                    <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      Worked: {formatDurationHM(liveEval.workingMinutes)}
+                    </span>
+                  )}
+                  {liveEval.overtimeMinutes > 0 && (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      OT: +{formatDurationHM(liveEval.overtimeMinutes)}
+                    </span>
+                  )}
+                  {liveEval.shortMinutes > 0 && (
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                      Short: -{formatDurationHM(liveEval.shortMinutes)}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
