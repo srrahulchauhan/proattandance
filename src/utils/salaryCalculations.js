@@ -2,6 +2,7 @@ import { SHORT_MONTH_NAMES, isDateInFilter } from './dateUtils.js';
 import {
   evaluateAttendanceAgainstShift,
   getEffectiveShiftForEmployee,
+  getScheduledWorkingDaysForMonth,
 } from './shiftUtils.js';
 
 export const ATTENDANCE_STATUSES = [
@@ -198,9 +199,14 @@ export function calculateEmployeeSummaryByFilter(
       earlyCount: 0,
       onTimeCount: 0,
       lateCount: 0,
+      earlyExitCount: 0,
+      totalLateMinutes: 0,
+      totalEarlyExitMinutes: 0,
       totalWorkingMinutes: 0,
       totalOvertimeMinutes: 0,
       totalShortMinutes: 0,
+      workedDays: 0,
+      scheduledWorkingDays: 0,
       totalDayUnits: 0,
       markedDays: 0,
       attendancePct: 0,
@@ -237,6 +243,9 @@ export function calculateEmployeeSummaryByFilter(
   let earlyCount = 0;
   let onTimeCount = 0;
   let lateCount = 0;
+  let earlyExitCount = 0;
+  let totalLateMinutes = 0;
+  let totalEarlyExitMinutes = 0;
   let totalWorkingMinutes = 0;
   let totalOvertimeMinutes = 0;
   let totalShortMinutes = 0;
@@ -286,7 +295,14 @@ export function calculateEmployeeSummaryByFilter(
 
     if (calc.isEarly) earlyCount += 1;
     if (calc.isOnTime) onTimeCount += 1;
-    if (calc.isLate || calc.status === 'Late') lateCount += 1;
+    if (calc.isLate || calc.status === 'Late') {
+      lateCount += 1;
+      totalLateMinutes += calc.lateByMinutes || 0;
+    }
+    if (calc.isEarlyExit || (calc.earlyCheckoutMinutes || 0) > 0) {
+      earlyExitCount += 1;
+      totalEarlyExitMinutes += calc.earlyCheckoutMinutes || 0;
+    }
     totalWorkingMinutes += calc.workingMinutes || 0;
     totalOvertimeMinutes += calc.overtimeMinutes || 0;
     totalShortMinutes += calc.shortMinutes || 0;
@@ -344,6 +360,22 @@ export function calculateEmployeeSummaryByFilter(
     countableAttendanceDays > 0
       ? Math.round((attendedUnits / countableAttendanceDays) * 100)
       : 0;
+  const workedDays = Math.round((presentDays + halfDays * 0.5) * 10) / 10;
+
+  let scheduledWorkingDays = 0;
+  if (dateFilter?.mode === 'monthly' && dateFilter.year && dateFilter.month) {
+    const mk = `${dateFilter.year}-${dateFilter.month}`;
+    const effShift =
+      enriched.find((r) => r.shiftSnapshot)?.shiftSnapshot ||
+      getEffectiveShiftForEmployee(employee, `${mk}-15`, shifts, activeShiftId) ||
+      fallbackShift;
+    scheduledWorkingDays = getScheduledWorkingDaysForMonth(
+      mk,
+      effShift?.weeklyOff || employee.weeklyOff || ['Sunday']
+    );
+  } else {
+    scheduledWorkingDays = Number(employee.monthlyWorkingDays || 26);
+  }
 
   return {
     presentDays,
@@ -357,9 +389,14 @@ export function calculateEmployeeSummaryByFilter(
     earlyCount,
     onTimeCount,
     lateCount,
+    earlyExitCount,
+    totalLateMinutes,
+    totalEarlyExitMinutes,
     totalWorkingMinutes,
     totalOvertimeMinutes,
     totalShortMinutes,
+    workedDays,
+    scheduledWorkingDays,
     totalDayUnits,
     markedDays: enriched.length,
     attendancePct,
@@ -446,6 +483,9 @@ export function calculateCompanyDashboardStats({
   let earlyCount = 0;
   let onTimeCount = 0;
   let lateCount = 0;
+  let earlyExitCount = 0;
+  let totalLateMinutes = 0;
+  let totalEarlyExitMinutes = 0;
   let totalWorkingMinutes = 0;
   let totalOvertimeMinutes = 0;
   let totalShortMinutes = 0;
@@ -480,7 +520,14 @@ export function calculateCompanyDashboardStats({
 
     if (r.isEarly) earlyCount += 1;
     if (r.isOnTime) onTimeCount += 1;
-    if (r.isLate || r.status === 'Late') lateCount += 1;
+    if (r.isLate || r.status === 'Late') {
+      lateCount += 1;
+      totalLateMinutes += r.lateByMinutes || 0;
+    }
+    if (r.isEarlyExit || (r.earlyCheckoutMinutes || 0) > 0) {
+      earlyExitCount += 1;
+      totalEarlyExitMinutes += r.earlyCheckoutMinutes || 0;
+    }
     totalWorkingMinutes += r.workingMinutes || 0;
     totalOvertimeMinutes += r.overtimeMinutes || 0;
     totalShortMinutes += r.shortMinutes || 0;
@@ -608,9 +655,14 @@ export function calculateCompanyDashboardStats({
       early: s.earlyCount,
       onTime: s.onTimeCount,
       late: s.lateCount,
+      earlyExit: s.earlyExitCount,
+      totalLateMinutes: s.totalLateMinutes,
+      totalEarlyExitMinutes: s.totalEarlyExitMinutes,
       workingMinutes: s.totalWorkingMinutes,
       overtimeMinutes: s.totalOvertimeMinutes,
       shortMinutes: s.totalShortMinutes,
+      workedDays: s.workedDays,
+      scheduledWorkingDays: s.scheduledWorkingDays,
       attendancePct: s.attendancePct,
     };
   });
@@ -654,6 +706,7 @@ export function calculateCompanyDashboardStats({
     let onTime = 0;
     let late = 0;
     let early = 0;
+    let earlyExit = 0;
     let mWorkMins = 0;
     let mOvertimeMins = 0;
     let mCountable = 0;
@@ -681,6 +734,7 @@ export function calculateCompanyDashboardStats({
       if (r.isOnTime) onTime += 1;
       if (r.isLate || r.status === 'Late') late += 1;
       if (r.isEarly) early += 1;
+      if (r.isEarlyExit || (r.earlyCheckoutMinutes || 0) > 0) earlyExit += 1;
       mWorkMins += r.workingMinutes || 0;
       mOvertimeMins += r.overtimeMinutes || 0;
     }
@@ -702,6 +756,7 @@ export function calculateCompanyDashboardStats({
       onTime,
       late,
       early,
+      earlyExit,
       workingHours: Math.round((mWorkMins / 60) * 10) / 10,
       overtimeHours: Math.round((mOvertimeMins / 60) * 10) / 10,
       attendancePct,
@@ -712,7 +767,29 @@ export function calculateCompanyDashboardStats({
   const currentMonthSalary =
     companyMonthlySalary > 0 ? companyMonthlySalary : expectedMonthlyPayroll;
   const remainingSalary = Math.max(0, Math.round(currentMonthSalary - totalSalaryPaid));
-  const totalWorkingDays = Number(company?.workingDaysPerMonth || 26);
+  const workedDays = Math.round((totalPresentDays + halfDayAttendance * 0.5) * 10) / 10;
+
+  let scheduledWorkingDays = Number(company?.workingDaysPerMonth || 26);
+  if (dateFilter?.mode === 'monthly' && dateFilter.year && dateFilter.month) {
+    const mk = `${dateFilter.year}-${dateFilter.month}`;
+    if (activeEmployees.length > 0) {
+      const sumDays = activeEmployees.reduce((acc, emp) => {
+        const sh = getEffectiveShiftForEmployee(emp, `${mk}-15`, shifts, activeShiftId) || fallbackShift;
+        return acc + getScheduledWorkingDaysForMonth(mk, sh?.weeklyOff || emp.weeklyOff || ['Sunday']);
+      }, 0);
+      scheduledWorkingDays = Math.round((sumDays / activeEmployees.length) * 10) / 10;
+    } else {
+      const effCompanyShift =
+        fallbackShift ||
+        (shifts || []).find((s) => s.shiftId === activeShiftId) ||
+        null;
+      scheduledWorkingDays = getScheduledWorkingDaysForMonth(
+        mk,
+        effCompanyShift?.weeklyOff || ['Sunday']
+      );
+    }
+  }
+  const totalWorkingDays = scheduledWorkingDays;
 
   return {
     totalEmployees: companyEmployees.length,
@@ -726,9 +803,14 @@ export function calculateCompanyDashboardStats({
     earlyCount,
     onTimeCount,
     lateCount,
+    earlyExitCount,
+    totalLateMinutes,
+    totalEarlyExitMinutes,
     totalWorkingMinutes,
     totalOvertimeMinutes,
     totalShortMinutes,
+    workedDays,
+    scheduledWorkingDays,
     attendancePercentage,
     totalWorkingDays,
     currentMonthSalary: Math.round(currentMonthSalary),

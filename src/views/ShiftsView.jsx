@@ -11,6 +11,7 @@ import {
   Moon,
   Plus,
   Power,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Sunrise,
@@ -19,7 +20,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { formatDisplayDate, formatTime12h } from '../utils/dateUtils';
+import { formatDisplayDate, formatMonthLabel, formatTime12h } from '../utils/dateUtils';
 import {
   SHIFT_TYPE_META,
   formatDurationHM,
@@ -36,12 +37,14 @@ const TYPE_ICONS = {
 
 export function ShiftsView({
   currentCompany,
+  employees = [],
   shifts = [],
   activeShift,
   shiftHistory = [],
   todayDate,
   onOpenAddShift,
   onOpenEditShift,
+  onOpenMonthShiftUpdate,
   onActivateShift,
   onToggleShiftStatus,
   onDeleteShift,
@@ -72,14 +75,36 @@ export function ShiftsView({
   }, [shifts, activeShift]);
 
   const sortedHistory = useMemo(() => {
-    return (shiftHistory || [])
-      .slice()
-      .sort((a, b) => {
-        const cmp = (b.changeDate || '').localeCompare(a.changeDate || '');
-        if (cmp !== 0) return cmp;
-        return (b.createdAt || '').localeCompare(a.createdAt || '');
-      });
-  }, [shiftHistory]);
+    const scopedEmployees = currentCompany?.companyId
+      ? (employees || []).filter((e) => e.companyId === currentCompany.companyId)
+      : employees || [];
+
+    const empEntries = scopedEmployees.flatMap((emp) =>
+      (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
+        ...h,
+        scope: h.isMonthRecalculation ? 'Month Update' : 'Employee',
+        employeeName: h.employeeName || emp.name,
+        employeeId: h.employeeId || emp.id,
+        effectiveDate: h.effectiveFrom || h.changeDate || '',
+      }))
+    );
+
+    const compEntries = (shiftHistory || []).map((h) => ({
+      ...h,
+      scope: 'Company Default',
+      employeeName: currentCompany?.name || 'Company',
+      employeeId: 'ALL',
+      effectiveDate: h.effectiveDate || h.changeDate || '',
+    }));
+
+    return [...empEntries, ...compEntries].sort((a, b) => {
+      const cmp = (b.changeDate || b.effectiveFrom || '').localeCompare(
+        a.changeDate || a.effectiveFrom || ''
+      );
+      if (cmp !== 0) return cmp;
+      return (b.createdAt || '').localeCompare(a.createdAt || '');
+    });
+  }, [shiftHistory, employees, currentCompany]);
 
   const activeBreakdown = useMemo(
     () => getShiftDurationBreakdown(activeShift),
@@ -139,6 +164,15 @@ export function ShiftsView({
               );
             })}
           </div>
+
+          <button
+            type="button"
+            onClick={() => onOpenMonthShiftUpdate?.()}
+            className="inline-flex items-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
+          >
+            <RefreshCw size={14} />
+            Update Month Shift
+          </button>
 
           <button
             type="button"
@@ -223,10 +257,20 @@ export function ShiftsView({
         </div>
       )}
 
-      {/* Short History Note */}
-      <div className="flex items-center gap-2 rounded-2xl border border-blue-200/70 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
-        <ShieldCheck size={15} className="shrink-0 text-blue-600 dark:text-blue-400" />
-        <span>Shift changes apply only to future attendance — past records stay locked.</span>
+      {/* Shift Update Action Notice */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl border border-blue-200/70 bg-blue-50/70 px-3.5 py-2.5 text-xs font-medium text-blue-800 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-200">
+        <div className="flex items-center gap-2">
+          <ShieldCheck size={15} className="shrink-0 text-blue-600 dark:text-blue-400" />
+          <span>Default shift changes apply to future attendance. Use <strong>Complete Shift Update</strong> to recalculate a previous month.</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenMonthShiftUpdate?.()}
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-3 py-1.5 text-[11px] font-extrabold text-white shadow-xs hover:bg-blue-700 active:scale-95 transition"
+        >
+          <RefreshCw size={12} />
+          Recalculate Month Shift
+        </button>
       </div>
 
       {subTab === 'shifts' ? (
@@ -441,7 +485,26 @@ export function ShiftsView({
                     key={h.historyId}
                     className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
                   >
-                    <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
+                      <span
+                        className={`rounded-full px-2 py-0.5 font-extrabold ${
+                          h.isMonthRecalculation
+                            ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
+                            : h.scope === 'Employee'
+                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+                            : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                        }`}
+                      >
+                        {h.scope || 'Company Default'}
+                      </span>
+                      <span className="font-bold text-slate-700 dark:text-slate-300">
+                        {h.employeeName || currentCompany?.name || 'All'}
+                        {h.isMonthRecalculation && h.targetMonth
+                          ? ` • ${formatMonthLabel(h.targetMonth)}`
+                          : ''}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
                       <span className="rounded-lg bg-slate-200/80 px-2 py-0.5 text-slate-700 dark:bg-slate-700 dark:text-slate-200">
                         {h.previousShiftName || 'None'}
                       </span>
@@ -450,7 +513,7 @@ export function ShiftsView({
                         {h.newShiftName}
                       </span>
                     </div>
-                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                       {h.previousShiftTiming ? `${h.previousShiftTiming} → ` : ''}
                       {h.newShiftTiming}
                     </div>
@@ -462,9 +525,13 @@ export function ShiftsView({
                         </div>
                       </div>
                       <div className="rounded-xl bg-white p-2 dark:bg-slate-900">
-                        <div className="text-slate-400">Effective Date</div>
+                        <div className="text-slate-400">
+                          {h.isMonthRecalculation ? 'Recalculated' : 'Effective Date'}
+                        </div>
                         <div className="font-bold text-emerald-700 dark:text-emerald-400">
-                          {formatDisplayDate(h.effectiveDate)}
+                          {h.isMonthRecalculation
+                            ? `${h.affectedRecordsCount ?? 0} records`
+                            : formatDisplayDate(h.effectiveDate)}
                         </div>
                       </div>
                     </div>
@@ -479,13 +546,14 @@ export function ShiftsView({
 
               {/* Desktop Table */}
               <div className="hidden md:block overflow-x-auto">
-                <table className="w-full min-w-[680px] text-left text-xs">
+                <table className="w-full min-w-[760px] text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                      <th className="py-2.5 pr-3">Previous Shift</th>
+                      <th className="py-2.5 pr-3">Scope / Employee</th>
+                      <th className="py-2.5 px-3">Previous Shift</th>
                       <th className="py-2.5 px-3">New Shift</th>
                       <th className="py-2.5 px-3">Change Date</th>
-                      <th className="py-2.5 px-3">Effective Date</th>
+                      <th className="py-2.5 px-3">Effective / Month</th>
                       <th className="py-2.5 pl-3">Notes</th>
                     </tr>
                   </thead>
@@ -496,6 +564,22 @@ export function ShiftsView({
                         className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                       >
                         <td className="py-3 pr-3">
+                          <span
+                            className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              h.isMonthRecalculation
+                                ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300'
+                                : h.scope === 'Employee'
+                                ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/70 dark:text-blue-300'
+                                : 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200'
+                            }`}
+                          >
+                            {h.scope || 'Company Default'}
+                          </span>
+                          <div className="mt-1 font-bold text-slate-900 dark:text-white">
+                            {h.employeeName || currentCompany?.name || 'All'}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3">
                           <div className="font-bold text-slate-800 dark:text-slate-200">
                             {h.previousShiftName || '—'}
                           </div>
@@ -511,12 +595,14 @@ export function ShiftsView({
                             {h.newShiftTiming || ''}
                           </div>
                         </td>
-                        <td className="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300">
+                        <td className="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                           {formatDisplayDate(h.changeDate)}
                         </td>
-                        <td className="py-3 px-3">
+                        <td className="py-3 px-3 whitespace-nowrap">
                           <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                            {formatDisplayDate(h.effectiveDate)}
+                            {h.isMonthRecalculation && h.targetMonth
+                              ? `${formatMonthLabel(h.targetMonth)} (${h.affectedRecordsCount ?? 0} rec)`
+                              : formatDisplayDate(h.effectiveDate)}
                           </span>
                         </td>
                         <td className="py-3 pl-3 text-slate-600 dark:text-slate-300">

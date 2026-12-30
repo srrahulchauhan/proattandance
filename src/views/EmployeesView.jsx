@@ -42,6 +42,7 @@ export function EmployeesView({
   onOpenAdd,
   onOpenEdit,
   onOpenEmployeeShiftModal,
+  onOpenMonthShiftUpdate,
   onExportAllEmployeeShiftsExcel,
   onExportEmployeeShiftExcel,
   onToggleEmployeeStatus,
@@ -88,6 +89,14 @@ export function EmployeesView({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenMonthShiftUpdate?.('', monthKey)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+          >
+            <RefreshCw size={14} />
+            <span>Update Month Shift</span>
+          </button>
           <button
             type="button"
             onClick={onExportAllEmployeeShiftsExcel}

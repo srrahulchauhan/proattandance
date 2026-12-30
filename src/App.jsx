@@ -4,7 +4,13 @@ import { BottomNav } from './components/BottomNav';
 import { MobileDrawer } from './components/MobileDrawer';
 import { SaaSHeader } from './components/SaaSHeader';
 import { Sidebar } from './components/Sidebar';
-import { formatTime12h, getCurrentMonthKey, getTodayISO } from './utils/dateUtils';
+import {
+  formatMonthLabel,
+  formatTime12h,
+  getCurrentMonthKey,
+  getTodayISO,
+  shiftMonth,
+} from './utils/dateUtils';
 import {
   exportEmployeeShiftReportExcel,
   exportShiftHistoryExcel,
@@ -17,6 +23,7 @@ import {
   generateNextCompanyId,
   generateNextEmployeeId,
   generateNextTransactionMeta,
+  getEffectiveDailyRate,
 } from './utils/salaryCalculations';
 import {
   buildEmployeeShiftAssignment,
@@ -26,6 +33,7 @@ import {
   generateNextShiftId,
   getActiveShiftForCompany,
   getEffectiveShiftForEmployee,
+  previewOrRecalculateMonthShift,
 } from './utils/shiftUtils';
 import {
   STORAGE_KEY,
@@ -87,6 +95,11 @@ const ShiftFormModal = lazy(() =>
 const EmployeeShiftModal = lazy(() =>
   import('./components/EmployeeShiftModal').then((m) => ({
     default: m.EmployeeShiftModal,
+  }))
+);
+const CompleteShiftUpdateModal = lazy(() =>
+  import('./components/CompleteShiftUpdateModal').then((m) => ({
+    default: m.CompleteShiftUpdateModal,
   }))
 );
 const CompanyFormModal = lazy(() =>
@@ -191,6 +204,11 @@ export function App() {
     isOpen: false,
     employee: null,
     mode: 'edit',
+  });
+  const [monthShiftUpdateModal, setMonthShiftUpdateModal] = useState({
+    isOpen: false,
+    employeeId: '',
+    monthKey: '',
   });
 
   // Toast
@@ -853,6 +871,190 @@ export function App() {
     showToast(`${targetEmp.name}'s shift marked ${nextStatus}`);
   };
 
+  const openMonthShiftUpdate = (employeeId = '', monthKey = '') => {
+    const resolvedMonth =
+      monthKey && /^\d{4}-\d{2}$/.test(monthKey)
+        ? monthKey
+        : shiftMonth(actualCurrentMonth, -1);
+    const resolvedEmpId =
+      employeeId ||
+      selectedEmployeeId ||
+      appStateRef.current.employees.find(
+        (e) => e.companyId === currentCompany?.companyId && e.status === 'Active'
+      )?.id ||
+      '';
+    setMonthShiftUpdateModal({
+      isOpen: true,
+      employeeId: resolvedEmpId,
+      monthKey: resolvedMonth,
+    });
+  };
+
+  // Complete Shift Update: recalculates all attendance records of a selected month for an employee
+  // while preserving original punch-in & punch-out times and logging audit history.
+  const handleApplyMonthShiftUpdate = ({
+    employeeId,
+    monthKey,
+    newShift,
+    recalculateStatus = true,
+    applyToCurrentShift = false,
+    notes = '',
+  }) => {
+    const stateSnapshot = appStateRef.current;
+    const targetEmp = stateSnapshot.employees.find((e) => e.id === employeeId);
+    if (!targetEmp || !monthKey || !newShift) return;
+
+    const nowIso = new Date().toISOString();
+    const initialFallbackShift = getEffectiveShiftForEmployee(
+      targetEmp,
+      `${monthKey}-15`,
+      stateSnapshot.shifts || [],
+      stateSnapshot.activeShiftId || ''
+    );
+    const initialCalc = previewOrRecalculateMonthShift({
+      employee: targetEmp,
+      monthKey,
+      newShift,
+      attendanceRecords: stateSnapshot.attendanceRecords,
+      policy: stateSnapshot.policy,
+      recalculateStatus,
+      fallbackShift: initialFallbackShift,
+      dailyRateFn: (dt) => getEffectiveDailyRate(targetEmp, dt),
+      timestampISO: nowIso,
+    });
+    const resultMeta = {
+      affectedCount: initialCalc.affectedCount,
+      changedCount: initialCalc.changedCount,
+      attendancePctBefore: initialCalc.before.attendancePct,
+      attendancePctAfter: initialCalc.after.attendancePct,
+      previousTiming: initialCalc.previousShift
+        ? formatShiftTimingLabel(initialCalc.previousShift)
+        : '—',
+      newTiming: formatShiftTimingLabel(initialCalc.newSnapshot),
+    };
+
+    commitAppState((prev) => {
+      const emp = prev.employees.find((e) => e.id === employeeId);
+      if (!emp) return prev;
+
+      const fallbackShift = getEffectiveShiftForEmployee(
+        emp,
+        `${monthKey}-15`,
+        prev.shifts || [],
+        prev.activeShiftId || ''
+      );
+
+      const calc = previewOrRecalculateMonthShift({
+        employee: emp,
+        monthKey,
+        newShift,
+        attendanceRecords: prev.attendanceRecords,
+        policy: prev.policy,
+        recalculateStatus,
+        fallbackShift,
+        dailyRateFn: (dt) => getEffectiveDailyRate(emp, dt),
+        timestampISO: nowIso,
+      });
+
+      const updatedById = new Map(calc.updatedRecords.map((r) => [r.id, r]));
+      const nextAttendanceRecords = deduplicateAttendance(
+        (prev.attendanceRecords || []).map((r) => updatedById.get(r.id) || r)
+      );
+
+      const prevShiftRef = calc.previousShift || emp.assignedShift || null;
+      const historyEntry = {
+        historyId: `ESH_MONTH_${emp.id}_${monthKey}_${Date.now()}`,
+        employeeId: emp.id,
+        employeeName: emp.name,
+        companyId: emp.companyId,
+        scope: 'Month Shift Update',
+        targetMonth: monthKey,
+        isMonthRecalculation: true,
+        affectedRecordsCount: calc.affectedCount,
+        changedRecordsCount: calc.changedCount,
+        changeDate: todayDate,
+        effectiveFrom: calc.monthBounds.startDate,
+        effectiveUntil: calc.monthBounds.endDate,
+        previousShiftId: prevShiftRef?.shiftId || '',
+        previousShiftName: prevShiftRef?.name || 'Default',
+        previousShiftType: prevShiftRef?.type || 'Custom Shift',
+        previousShiftStartTime: prevShiftRef?.startTime || '',
+        previousShiftEndTime: prevShiftRef?.endTime || '',
+        previousBreakDuration: prevShiftRef?.breakDuration ?? 60,
+        previousGracePeriod: prevShiftRef?.gracePeriod ?? 15,
+        previousWeeklyOff: Array.isArray(prevShiftRef?.weeklyOff)
+          ? prevShiftRef.weeklyOff
+          : ['Sunday'],
+        previousEffectiveFrom: prevShiftRef?.effectiveFrom || '',
+        previousStatus: prevShiftRef?.status || 'Active',
+        previousShiftTiming: prevShiftRef ? formatShiftTimingLabel(prevShiftRef) : '',
+        newShiftId: calc.newSnapshot.shiftId,
+        newShiftName: calc.newSnapshot.name,
+        newShiftType: calc.newSnapshot.type,
+        newShiftStartTime: calc.newSnapshot.startTime,
+        newShiftEndTime: calc.newSnapshot.endTime,
+        newShiftTiming: formatShiftTimingLabel(calc.newSnapshot),
+        breakDuration: calc.newSnapshot.breakDuration,
+        gracePeriod: calc.newSnapshot.gracePeriod,
+        weeklyOff: calc.newSnapshot.weeklyOff,
+        status: 'Active',
+        recalculatedSummary: {
+          before: calc.before,
+          after: calc.after,
+        },
+        notes:
+          notes ||
+          `Recalculated ${calc.affectedCount} records for ${formatMonthLabel(monthKey)} (${resultMeta.previousTiming} → ${resultMeta.newTiming})`,
+        createdAt: nowIso,
+      };
+
+      const nextEmployees = prev.employees.map((e) => {
+        if (e.id !== employeeId) return e;
+        const nextHistory = [
+          ...(Array.isArray(e.shiftHistory) ? e.shiftHistory : []),
+          historyEntry,
+        ];
+        const nextAssigned = applyToCurrentShift
+          ? buildEmployeeShiftAssignment(calc.newSnapshot, {
+              effectiveFrom: todayDate,
+              effectiveUntil: '',
+              notes: notes || `Updated via Complete Shift Update (${formatMonthLabel(monthKey)})`,
+            })
+          : e.assignedShift;
+        return {
+          ...e,
+          assignedShift: nextAssigned,
+          weeklyOff: applyToCurrentShift
+            ? calc.newSnapshot.weeklyOff?.[0] || e.weeklyOff || 'Sunday'
+            : e.weeklyOff,
+          shiftHistory: nextHistory,
+        };
+      });
+
+      return {
+        ...prev,
+        employees: nextEmployees,
+        attendanceRecords: nextAttendanceRecords,
+      };
+    });
+
+    // Keep views focused on the updated month & employee so changes are immediately visible everywhere
+    setSelectedEmployeeId(employeeId);
+    setAttendanceMonthKey(monthKey);
+    setSelectedDashboardMonth(monthKey);
+    setDateFilter((prev) => ({
+      ...prev,
+      mode: 'monthly',
+      year: monthKey.slice(0, 4),
+      month: monthKey.slice(5, 7),
+    }));
+    setMonthShiftUpdateModal({ isOpen: false, employeeId: '', monthKey: '' });
+
+    showToast(
+      `Updated ${formatMonthLabel(monthKey)} shift for ${targetEmp.name} — recalculated ${resultMeta.affectedCount} records (Attendance: ${resultMeta.attendancePctAfter}%)`
+    );
+  };
+
   const handleExportShiftHistoryExcel = () => {
     const companyEmps = appState.employees.filter(
       (e) => e.companyId === currentCompany?.companyId
@@ -1311,6 +1513,9 @@ export function App() {
                   onOpenAddCompany={() =>
                     setCompanyModal({ isOpen: true, mode: 'add', company: null })
                   }
+                  onOpenMonthShiftUpdate={(empId, mk) =>
+                    openMonthShiftUpdate(empId, mk || currentMonth)
+                  }
                   onNavigate={navigate}
                 />
               )}
@@ -1318,6 +1523,7 @@ export function App() {
               {currentView === 'shifts' && (
                 <ShiftsView
                   currentCompany={currentCompany}
+                  employees={appState.employees}
                   shifts={shiftsList}
                   activeShift={activeShift}
                   shiftHistory={appState.shiftHistory || []}
@@ -1327,6 +1533,9 @@ export function App() {
                   }
                   onOpenEditShift={(shift) =>
                     setShiftModal({ isOpen: true, mode: 'edit', shift })
+                  }
+                  onOpenMonthShiftUpdate={(empId, mk) =>
+                    openMonthShiftUpdate(empId, mk)
                   }
                   onActivateShift={handleActivateShift}
                   onToggleShiftStatus={handleToggleShiftStatus}
@@ -1378,6 +1587,9 @@ export function App() {
                   onOpenEmployeeShiftModal={(emp, mode = 'edit') =>
                     setEmployeeShiftModal({ isOpen: true, employee: emp, mode })
                   }
+                  onOpenMonthShiftUpdate={(empId, mk) =>
+                    openMonthShiftUpdate(empId, mk || `${dateFilter.year}-${dateFilter.month}`)
+                  }
                   onExportAllEmployeeShiftsExcel={handleExportAllEmployeeShiftsExcel}
                   onExportEmployeeShiftExcel={handleExportEmployeeShiftExcel}
                   onToggleEmployeeStatus={handleToggleEmployeeStatus}
@@ -1410,6 +1622,9 @@ export function App() {
                   }
                   onOpenEmployeeShiftModal={(emp, mode = 'edit') =>
                     setEmployeeShiftModal({ isOpen: true, employee: emp, mode })
+                  }
+                  onOpenMonthShiftUpdate={(empId, mk) =>
+                    openMonthShiftUpdate(empId, mk || attendanceMonthKey)
                   }
                   onToggleEmployeeShiftStatus={handleToggleEmployeeShiftStatus}
                   onExportEmployeeShiftExcel={handleExportEmployeeShiftExcel}
@@ -1455,6 +1670,9 @@ export function App() {
                   }
                   onBulkMark={handleBulkMark}
                   onOpenMarkModal={openMarkModalSafe}
+                  onOpenMonthShiftUpdate={(empId, mk) =>
+                    openMonthShiftUpdate(empId, mk || attendanceMonthKey)
+                  }
                   onDeleteAttendance={handleDeleteAttendance}
                   onNotify={showToast}
                 />
@@ -1684,7 +1902,30 @@ export function App() {
             onClose={() =>
               setEmployeeShiftModal({ isOpen: false, employee: null, mode: 'edit' })
             }
+            onOpenMonthShiftUpdate={(empId) => {
+              setEmployeeShiftModal({ isOpen: false, employee: null, mode: 'edit' });
+              openMonthShiftUpdate(empId, shiftMonth(actualCurrentMonth, -1));
+            }}
             onSaveEmployeeShift={handleSaveEmployeeShift}
+          />
+        )}
+
+        {monthShiftUpdateModal.isOpen && (
+          <CompleteShiftUpdateModal
+            isOpen={monthShiftUpdateModal.isOpen}
+            employees={appState.employees}
+            currentCompany={currentCompany}
+            attendanceRecords={appState.attendanceRecords}
+            shifts={shiftsList}
+            activeShiftId={appState.activeShiftId || ''}
+            policy={appState.policy}
+            todayDate={todayDate}
+            initialEmployeeId={monthShiftUpdateModal.employeeId}
+            initialMonthKey={monthShiftUpdateModal.monthKey}
+            onClose={() =>
+              setMonthShiftUpdateModal({ isOpen: false, employeeId: '', monthKey: '' })
+            }
+            onApplyMonthShiftUpdate={handleApplyMonthShiftUpdate}
           />
         )}
 

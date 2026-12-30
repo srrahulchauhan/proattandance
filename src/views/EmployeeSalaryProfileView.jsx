@@ -13,11 +13,13 @@ import {
   Flame,
   History,
   IndianRupee,
+  LogOut,
   Mail,
   Moon,
   Phone,
   PlusCircle,
   Power,
+  RefreshCw,
   SlidersHorizontal,
   Timer,
   Trash2,
@@ -59,6 +61,7 @@ export function EmployeeSalaryProfileView({
   onOpenAddEmployee,
   onEditEmployee,
   onOpenEmployeeShiftModal,
+  onOpenMonthShiftUpdate,
   onToggleEmployeeShiftStatus,
   onExportEmployeeShiftExcel,
   onOpenMarkModal,
@@ -464,8 +467,16 @@ export function EmployeeSalaryProfileView({
               <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  onClick={() => onOpenMonthShiftUpdate?.(employee.id, monthKey)}
+                  className="col-span-2 sm:col-span-1 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-3.5 py-2 text-xs font-extrabold text-white shadow-sm active:scale-[0.98] transition"
+                >
+                  <RefreshCw size={14} />
+                  Update Month Shift
+                </button>
+                <button
+                  type="button"
                   onClick={() => onOpenEmployeeShiftModal?.(employee, 'edit')}
-                  className="col-span-2 sm:col-span-1 inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-[0.98] transition"
+                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300"
                 >
                   <Edit3 size={14} />
                   Modify Timing
@@ -519,28 +530,30 @@ export function EmployeeSalaryProfileView({
             {/* Individual Employee Shift KPIs */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
               <div className="rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/70">
-                <div className="text-[10.5px] font-bold uppercase text-slate-400">Today</div>
-                <div className="mt-1 text-sm font-extrabold text-slate-900 dark:text-white">
-                  {todayRecord ? todayRecord.status : 'Not Marked'}
+                <div className="text-[10.5px] font-bold uppercase text-slate-400">Worked Days</div>
+                <div className="mt-1 text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
+                  {summary.workedDays ?? 0} / {summary.scheduledWorkingDays ?? 26}
                 </div>
-                {todayRecord?.punctualityStatus && (
-                  <div className="mt-0.5 text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                    {todayRecord.punctualityStatus}
-                    {todayRecord.isLate && todayRecord.lateByMinutes > 0
-                      ? ` +${todayRecord.lateByMinutes}m`
-                      : todayRecord.isEarly && todayRecord.earlyByMinutes > 0
-                      ? ` -${todayRecord.earlyByMinutes}m`
-                      : ''}
-                  </div>
-                )}
+                <div className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  {summary.attendancePct}% rate
+                </div>
               </div>
               <div className="rounded-2xl bg-orange-50 p-3 dark:bg-orange-950/40">
                 <div className="text-[10.5px] font-bold uppercase text-orange-600/80 dark:text-orange-400">
-                  Late Count
+                  Late Entry
                 </div>
                 <div className="mt-1 flex items-center justify-center gap-1 text-base font-extrabold text-orange-700 dark:text-orange-300">
                   <AlarmClock size={14} />
                   {summary.lateCount || 0}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-rose-50 p-3 dark:bg-rose-950/40">
+                <div className="text-[10.5px] font-bold uppercase text-rose-600/80 dark:text-rose-400">
+                  Early Exit
+                </div>
+                <div className="mt-1 flex items-center justify-center gap-1 text-base font-extrabold text-rose-700 dark:text-rose-300">
+                  <LogOut size={14} />
+                  {summary.earlyExitCount || 0}
                 </div>
               </div>
               <div className="rounded-2xl bg-blue-50 p-3 dark:bg-blue-950/40">
@@ -558,14 +571,6 @@ export function EmployeeSalaryProfileView({
                 <div className="mt-1 flex items-center justify-center gap-1 text-base font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">
                   <Flame size={14} />
                   {formatDurationHM(summary.totalOvertimeMinutes || 0)}
-                </div>
-              </div>
-              <div className="rounded-2xl bg-amber-50 p-3 dark:bg-amber-950/40">
-                <div className="text-[10.5px] font-bold uppercase text-amber-600/80 dark:text-amber-400">
-                  Short Hours
-                </div>
-                <div className="mt-1 text-base font-extrabold text-amber-700 dark:text-amber-300 tabular-nums">
-                  {formatDurationHM(summary.totalShortMinutes || 0)}
                 </div>
               </div>
               <div className="rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40">
@@ -700,6 +705,11 @@ export function EmployeeSalaryProfileView({
                           <div className="text-[10.5px] text-slate-500">
                             {row.shiftTiming || ''}
                           </div>
+                          {row.recalculatedAt && (
+                            <span className="mt-0.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                              Recalculated
+                            </span>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-xs">
                           <div className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
@@ -707,6 +717,12 @@ export function EmployeeSalaryProfileView({
                               ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
                               : row.markedTime || '—'}
                           </div>
+                          {(row.earlyCheckoutMinutes || 0) > 0 && (
+                            <div className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                              <LogOut size={9} />
+                              Early Exit -{row.earlyCheckoutMinutes}m
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-xs whitespace-nowrap">
                           <div className="font-bold text-slate-800 dark:text-slate-200">
@@ -783,13 +799,23 @@ export function EmployeeSalaryProfileView({
                       key={h.historyId}
                       className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
                     >
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-bold text-slate-900 dark:text-white">
-                          {formatDisplayDate(h.changeDate || h.effectiveFrom)}
-                        </span>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-900 dark:text-white">
+                            {formatDisplayDate(h.changeDate || h.effectiveFrom)}
+                          </span>
+                          {h.isMonthRecalculation && (
+                            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-extrabold text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
+                              Month Update ({h.affectedRecordsCount ?? 0} rec)
+                            </span>
+                          )}
+                        </div>
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          {formatDisplayDate(h.effectiveFrom || h.changeDate)}
-                          {h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'}
+                          {h.isMonthRecalculation && h.targetMonth
+                            ? formatMonthLabel(h.targetMonth)
+                            : `${formatDisplayDate(h.effectiveFrom || h.changeDate)}${
+                                h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'
+                              }`}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -818,10 +844,10 @@ export function EmployeeSalaryProfileView({
 
                 {/* Desktop Table */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full min-w-[620px] text-left text-xs">
+                  <table className="w-full min-w-[660px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                        <th className="py-2.5 pr-3">Date</th>
+                        <th className="py-2.5 pr-3">Date / Type</th>
                         <th className="py-2.5 px-3">Previous Shift</th>
                         <th className="py-2.5 px-3">New Shift</th>
                         <th className="py-2.5 px-3">Effective Period</th>
@@ -831,8 +857,15 @@ export function EmployeeSalaryProfileView({
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {sortedShiftHistory.map((h) => (
                         <tr key={h.historyId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                          <td className="py-3 pr-3 font-bold text-slate-900 dark:text-white whitespace-nowrap">
-                            {formatDisplayDate(h.changeDate || h.effectiveFrom)}
+                          <td className="py-3 pr-3 whitespace-nowrap">
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {formatDisplayDate(h.changeDate || h.effectiveFrom)}
+                            </div>
+                            {h.isMonthRecalculation && (
+                              <span className="mt-0.5 inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[9.5px] font-extrabold text-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
+                                Month Update ({h.affectedRecordsCount ?? 0} rec)
+                              </span>
+                            )}
                           </td>
                           <td className="py-3 px-3">
                             <div className="font-bold text-slate-700 dark:text-slate-300">
@@ -853,8 +886,11 @@ export function EmployeeSalaryProfileView({
                           </td>
                           <td className="py-3 px-3 whitespace-nowrap">
                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                              {formatDisplayDate(h.effectiveFrom || h.changeDate)}
-                              {h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'}
+                              {h.isMonthRecalculation && h.targetMonth
+                                ? formatMonthLabel(h.targetMonth)
+                                : `${formatDisplayDate(h.effectiveFrom || h.changeDate)}${
+                                    h.effectiveUntil ? ` → ${formatDisplayDate(h.effectiveUntil)}` : ' onwards'
+                                  }`}
                             </span>
                           </td>
                           <td className="py-3 pl-3 text-slate-600 dark:text-slate-300">

@@ -20,6 +20,7 @@ import {
   Percent,
   PieChart as PieChartIcon,
   Plus,
+  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   Timer,
@@ -198,6 +199,7 @@ export function DashboardView({
   onOpenMarkModal,
   onOpenAddEmployee,
   onOpenAddCompany,
+  onOpenMonthShiftUpdate,
   onNavigate,
 }) {
   const [salaryChartMode, setSalaryChartMode] = useState('all');
@@ -748,9 +750,19 @@ export function DashboardView({
               Smart Shift Attendance Overview
             </h2>
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-            {formatMonthLabel(currentMonthKey)}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenMonthShiftUpdate?.('', currentMonthKey)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
+            >
+              <RefreshCw size={12} />
+              Update Month Shift
+            </button>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+              {formatMonthLabel(currentMonthKey)}
+            </span>
+          </div>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
@@ -760,35 +772,35 @@ export function DashboardView({
               value: currentMonthStats.totalPresentDays || 0,
               icon: UserCheck,
               accent: 'from-emerald-500 to-emerald-600',
-              sub: 'Days marked present',
+              sub: `Worked: ${currentMonthStats.workedDays ?? 0} d`,
             },
             {
               label: 'Total Absent',
               value: currentMonthStats.totalAbsentDays || 0,
               icon: UserX,
               accent: 'from-red-500 to-rose-600',
-              sub: 'Unattended days',
+              sub: `Leave: ${currentMonthStats.leaveDays || 0} • Half: ${currentMonthStats.halfDayAttendance || 0}`,
             },
             {
               label: 'On Time',
               value: currentMonthStats.onTimeCount || 0,
               icon: CheckCircle2,
               accent: 'from-teal-500 to-emerald-600',
-              sub: 'Within grace period',
+              sub: `Early in: ${currentMonthStats.earlyCount || 0}`,
             },
             {
-              label: 'Late Attendance',
+              label: 'Late Entry',
               value: currentMonthStats.lateCount || 0,
               icon: AlarmClock,
               accent: 'from-orange-500 to-amber-600',
-              sub: 'After grace period',
+              sub: `${currentMonthStats.totalLateMinutes || 0}m total late`,
             },
             {
-              label: 'Early Check-in',
-              value: currentMonthStats.earlyCount || 0,
-              icon: Zap,
-              accent: 'from-cyan-500 to-blue-600',
-              sub: 'Before shift start',
+              label: 'Early Exit',
+              value: currentMonthStats.earlyExitCount || 0,
+              icon: LogOut,
+              accent: 'from-rose-500 to-pink-600',
+              sub: `${currentMonthStats.totalEarlyExitMinutes || 0}m left early`,
             },
             {
               label: 'Overtime',
@@ -810,7 +822,7 @@ export function DashboardView({
               suffix: '%',
               icon: Percent,
               accent: 'from-emerald-600 to-teal-700',
-              sub: 'Overall rate',
+              sub: `W.Days: ${currentMonthStats.totalWorkingDays || 26} d`,
             },
           ].map((card, idx) => {
             const Icon = card.icon;
@@ -1211,6 +1223,11 @@ export function DashboardView({
                           {(calc?.overtimeMinutes || 0) > 0 && (
                             <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
                               OT +{formatDurationHM(calc.overtimeMinutes)}
+                            </span>
+                          )}
+                          {(calc?.earlyCheckoutMinutes || 0) > 0 && (
+                            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                              Early Exit -{calc.earlyCheckoutMinutes}m
                             </span>
                           )}
                         </div>

@@ -4,6 +4,7 @@ import {
   Check,
   Clock,
   Moon,
+  RefreshCw,
   ShieldCheck,
   SlidersHorizontal,
   Sunrise,
@@ -46,6 +47,7 @@ export function EmployeeShiftModal({
   todayDate,
   initialMode = 'edit', // 'assign' | 'edit' | 'custom'
   onClose,
+  onOpenMonthShiftUpdate,
   onSaveEmployeeShift,
 }) {
   const [configMode, setConfigMode] = useState(initialMode); // 'template' | 'custom'
@@ -574,12 +576,24 @@ export function EmployeeShiftModal({
             </label>
           )}
 
-          <div className="flex items-start gap-2 rounded-2xl bg-slate-50 p-3 text-[11px] font-semibold text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
-            <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" />
-            <span>
-              Only affects <strong>{employee.name}</strong> and future attendance from{' '}
-              <strong>{effectiveFrom || todayDate}</strong>. All previous attendance records and other employees remain untouched.
-            </span>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-2xl bg-slate-50 p-3 text-[11px] font-semibold text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+            <div className="flex items-start gap-2">
+              <ShieldCheck size={15} className="mt-0.5 shrink-0 text-emerald-600" />
+              <span>
+                Only affects <strong>{employee.name}</strong> and future attendance from{' '}
+                <strong>{effectiveFrom || todayDate}</strong>.
+              </span>
+            </div>
+            {onOpenMonthShiftUpdate && (
+              <button
+                type="button"
+                onClick={() => onOpenMonthShiftUpdate(employee.id)}
+                className="inline-flex shrink-0 items-center justify-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-[11px] font-extrabold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
+              >
+                <RefreshCw size={11} />
+                Update Previous Month
+              </button>
+            )}
           </div>
 
           <div className="flex justify-end gap-2 pt-1">

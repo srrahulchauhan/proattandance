@@ -171,6 +171,16 @@ export function ReportsView({
       totalAbsentDays: 0,
       halfDayAttendance: 0,
       leaveDays: 0,
+      earlyCount: 0,
+      onTimeCount: 0,
+      lateCount: 0,
+      earlyExitCount: 0,
+      totalLateMinutes: 0,
+      totalEarlyExitMinutes: 0,
+      totalWorkingMinutes: 0,
+      totalOvertimeMinutes: 0,
+      totalShortMinutes: 0,
+      workedDays: 0,
       attendancePercentage: 0,
       totalSalaryEarned: 0,
       totalSalaryPaid: 0,
@@ -204,6 +214,16 @@ export function ReportsView({
       agg.totalAbsentDays += s.totalAbsentDays;
       agg.halfDayAttendance += s.halfDayAttendance;
       agg.leaveDays += s.leaveDays;
+      agg.earlyCount += s.earlyCount || 0;
+      agg.onTimeCount += s.onTimeCount || 0;
+      agg.lateCount += s.lateCount || 0;
+      agg.earlyExitCount += s.earlyExitCount || 0;
+      agg.totalLateMinutes += s.totalLateMinutes || 0;
+      agg.totalEarlyExitMinutes += s.totalEarlyExitMinutes || 0;
+      agg.totalWorkingMinutes += s.totalWorkingMinutes || 0;
+      agg.totalOvertimeMinutes += s.totalOvertimeMinutes || 0;
+      agg.totalShortMinutes += s.totalShortMinutes || 0;
+      agg.workedDays += s.workedDays || 0;
       agg.totalSalaryEarned += s.totalSalaryEarned;
       agg.totalSalaryPaid += s.totalSalaryPaid;
       agg.pendingSalary += s.pendingSalary;
@@ -236,6 +256,8 @@ export function ReportsView({
     transactions,
     dateFilter,
     policy,
+    shifts,
+    activeShiftId,
   ]);
 
   const companiesComp = useMemo(
@@ -386,16 +408,21 @@ export function ReportsView({
       const columns = [
         'ID',
         'Employee',
-        'Assigned Shift',
         'Shift Timing',
-        'Late',
+        'Late Entry',
+        'Early Exit',
         'Working Hours',
         'Overtime',
-        'Short Hours',
+        'Worked / Sched',
+        'Attendance %',
       ];
       let totalWork = 0;
       const rows = filteredEmployees.map((emp) => {
-        const sh = getEffectiveShiftForEmployee(emp, todayDate, shifts, activeShiftId);
+        const refDate =
+          dateFilter.mode === 'monthly' && dateFilter.year && dateFilter.month
+            ? `${dateFilter.year}-${dateFilter.month}-15`
+            : todayDate;
+        const sh = getEffectiveShiftForEmployee(emp, refDate, shifts, activeShiftId);
         const s = calculateEmployeeSummaryByFilter(
           emp,
           attendanceRecords,
@@ -410,12 +437,13 @@ export function ReportsView({
         return [
           emp.id,
           emp.name,
-          sh?.name || 'Not Assigned',
-          sh ? formatShiftTimingLabel(sh) : '—',
+          sh ? `${sh.name} (${formatShiftTimingLabel(sh)})` : 'Not Assigned',
           String(s.lateCount || 0),
+          String(s.earlyExitCount || 0),
           formatDurationHM(s.totalWorkingMinutes || 0),
           formatDurationHM(s.totalOvertimeMinutes || 0),
-          formatDurationHM(s.totalShortMinutes || 0),
+          `${s.workedDays ?? 0} / ${s.scheduledWorkingDays ?? 26}`,
+          `${s.attendancePct}%`,
         ];
       });
       return {
@@ -428,47 +456,56 @@ export function ReportsView({
 
     if (reportType === 'shiftHistory') {
       const columns = [
-        'ID',
+        'Scope',
         'Employee',
         'Change Date',
         'Previous Shift',
         'New Shift',
-        'Effective From',
+        'Month / Effective',
         'Notes',
       ];
       const combined = [
         ...allScopedEmployees.flatMap((emp) =>
           (Array.isArray(emp.shiftHistory) ? emp.shiftHistory : []).map((h) => ({
-            empId: emp.id,
-            name: emp.name,
+            scope: h.isMonthRecalculation ? 'Month Update' : 'Employee',
+            name: `${emp.name} (${emp.id})`,
             changeDate: h.changeDate || h.effectiveFrom || '',
-            prev: `${h.previousShiftName || '—'}`,
+            prev: `${h.previousShiftName || '—'} (${h.previousShiftTiming || ''})`,
             next: `${h.newShiftName || '—'} (${h.newShiftTiming || ''})`,
-            eff: h.effectiveFrom || h.changeDate || '',
+            eff:
+              h.isMonthRecalculation && h.targetMonth
+                ? `${h.targetMonth} (${h.affectedRecordsCount ?? 0} rec)`
+                : formatDisplayDate(h.effectiveFrom || h.changeDate || ''),
             notes: h.notes || '—',
+            createdAt: h.createdAt || '',
           }))
         ),
         ...(shiftHistory || []).map((h) => ({
-          empId: 'ALL',
+          scope: 'Company Default',
           name: compMap.get(h.companyId) || 'Company Default',
           changeDate: h.changeDate || '',
           prev: h.previousShiftName || '—',
           next: `${h.newShiftName || '—'} (${h.newShiftTiming || ''})`,
-          eff: h.effectiveDate || h.changeDate || '',
+          eff: formatDisplayDate(h.effectiveDate || h.changeDate || ''),
           notes: h.notes || '—',
+          createdAt: h.createdAt || '',
         })),
-      ].sort((a, b) => (b.changeDate || '').localeCompare(a.changeDate || ''));
+      ].sort((a, b) => {
+        const cmp = (b.changeDate || '').localeCompare(a.changeDate || '');
+        if (cmp !== 0) return cmp;
+        return (b.createdAt || '').localeCompare(a.createdAt || '');
+      });
 
       return {
         title: 'Shift Change History Report',
         columns,
         rows: combined.map((item) => [
-          item.empId,
+          item.scope,
           item.name,
           formatDisplayDate(item.changeDate),
           item.prev,
           item.next,
-          formatDisplayDate(item.eff),
+          item.eff,
           item.notes,
         ]),
         footerTotal: `${combined.length} Changes`,
@@ -479,11 +516,14 @@ export function ReportsView({
       const columns = [
         'ID',
         'Employee',
-        'Company',
         'Present',
         'Half Day',
         'Absent',
         'Leaves',
+        'Late / Exit',
+        'Working Hours',
+        'Overtime',
+        'Worked / Sched',
         'Attendance %',
       ];
       const rows = filteredEmployees.map((emp) => {
@@ -492,16 +532,22 @@ export function ReportsView({
           attendanceRecords,
           transactions,
           dateFilter,
-          policy
+          policy,
+          null,
+          shifts,
+          activeShiftId
         );
         return [
           emp.id,
           emp.name,
-          compMap.get(emp.companyId) || emp.company || '—',
           String(s.presentDays),
           String(s.halfDays),
           String(s.absentDays),
           String(s.leaveDays),
+          `${s.lateCount || 0}L / ${s.earlyExitCount || 0}E`,
+          formatDurationHM(s.totalWorkingMinutes || 0),
+          formatDurationHM(s.totalOvertimeMinutes || 0),
+          `${s.workedDays ?? 0} / ${s.scheduledWorkingDays ?? 26}`,
           `${s.attendancePct}%`,
         ];
       });
@@ -627,6 +673,7 @@ export function ReportsView({
       'Employee',
       'Daily Rate',
       'Present/Half/Abs',
+      'Attendance %',
       'Earned',
       'Paid + Adv',
       'Pending',
@@ -639,7 +686,10 @@ export function ReportsView({
           attendanceRecords,
           transactions,
           dateFilter,
-          policy
+          policy,
+          null,
+          shifts,
+          activeShiftId
         ),
       }))
       .filter(({ s }) => {
@@ -653,6 +703,7 @@ export function ReportsView({
       emp.name,
       formatCurrency(emp.dailyRate),
       `${s.presentDays}P / ${s.halfDays}H / ${s.absentDays}A`,
+      `${s.attendancePct}%`,
       formatCurrency(s.totalEarnedSalary),
       formatCurrency(s.alreadyPaidAmount + s.advanceAmount),
       formatCurrency(s.remainingPayableAmount),
@@ -673,11 +724,15 @@ export function ReportsView({
   }, [
     reportType,
     filteredEmployees,
+    allScopedEmployees,
     companies,
     companiesComp,
     curStats,
     attendanceRecords,
     transactions,
+    shifts,
+    shiftHistory,
+    activeShiftId,
     dateFilter,
     todayDate,
     policy,

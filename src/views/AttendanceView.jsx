@@ -12,6 +12,7 @@ import {
   LogOut,
   Moon,
   Plus,
+  RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
@@ -47,6 +48,7 @@ import {
 } from '../utils/salaryCalculations';
 import {
   PUNCTUALITY_META,
+  evaluateAttendanceAgainstShift,
   formatDurationHM,
   formatShiftTimingLabel,
   getEffectiveShiftForEmployee,
@@ -75,6 +77,7 @@ export function AttendanceView({
   onCheckOut,
   onBulkMark,
   onOpenMarkModal,
+  onOpenMonthShiftUpdate,
   onDeleteAttendance,
   onNotify,
 }) {
@@ -372,6 +375,14 @@ export function AttendanceView({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => onOpenMonthShiftUpdate?.(selectedEmployee?.id || '', monthKey)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
+          >
+            <RefreshCw size={13} />
+            Update Month Shift
+          </button>
           {[
             { id: 'calendar', label: 'Calendar & Roster' },
             { id: 'history', label: 'History', icon: History },
@@ -655,6 +666,14 @@ export function AttendanceView({
                           <span className="text-slate-500">Check In / Out</span>
                           <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
                             {rec.checkIn || '—'} / {rec.checkOut || '—'}
+                          </span>
+                        </div>
+                      )}
+                      {(rec.earlyCheckoutMinutes || 0) > 0 && (
+                        <div className="flex justify-between text-xs">
+                          <span className="text-slate-500">Early Exit</span>
+                          <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                            -{rec.earlyCheckoutMinutes}m
                           </span>
                         </div>
                       )}
@@ -1059,29 +1078,69 @@ export function AttendanceView({
                           </span>
                         </div>
 
-                        {(rec.checkIn || rec.checkOut) && (
-                          <div className="flex flex-wrap gap-2 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-                            {rec.checkIn && (
-                              <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
-                                In: <strong>{rec.checkIn}</strong>
-                              </span>
-                            )}
-                            {rec.checkOut && (
-                              <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
-                                Out: <strong>{rec.checkOut}</strong>
-                              </span>
-                            )}
-                          </div>
-                        )}
-
-                        {rec.shiftSnapshot?.name && (
-                          <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
-                            {rec.shiftSnapshot.name}
-                            {rec.shiftSnapshot.start12h && rec.shiftSnapshot.end12h
-                              ? ` • ${rec.shiftSnapshot.start12h} – ${rec.shiftSnapshot.end12h}`
-                              : ''}
-                          </div>
-                        )}
+                        {(() => {
+                          const eff = rec.shiftSnapshot || getEffectiveShiftForEmployee(emp, rec.date, shifts, activeShiftId);
+                          const ev = evaluateAttendanceAgainstShift(rec, eff);
+                          const pMeta = ev.punctualityStatus
+                            ? PUNCTUALITY_META[ev.punctualityStatus] || PUNCTUALITY_META['On Time']
+                            : null;
+                          return (
+                            <>
+                              {(rec.checkIn || rec.checkOut) && (
+                                <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                                  {rec.checkIn && (
+                                    <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
+                                      In: <strong>{rec.checkIn}</strong>
+                                    </span>
+                                  )}
+                                  {rec.checkOut && (
+                                    <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
+                                      Out: <strong>{rec.checkOut}</strong>
+                                    </span>
+                                  )}
+                                  {ev.workingMinutes > 0 && (
+                                    <span className="rounded-lg bg-blue-50 px-2 py-1 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                                      {formatDurationHM(ev.workingMinutes)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+                              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                                {pMeta && (
+                                  <span className={`rounded-full border px-2 py-0.5 ${pMeta.badge}`}>
+                                    {ev.punctualityStatus}
+                                    {ev.isLate && ev.lateByMinutes > 0
+                                      ? ` +${ev.lateByMinutes}m`
+                                      : ev.isEarly && ev.earlyByMinutes > 0
+                                      ? ` -${ev.earlyByMinutes}m`
+                                      : ''}
+                                  </span>
+                                )}
+                                {ev.earlyCheckoutMinutes > 0 && (
+                                  <span className="rounded-full bg-rose-50 px-2 py-0.5 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                    Early Exit -{ev.earlyCheckoutMinutes}m
+                                  </span>
+                                )}
+                                {ev.overtimeMinutes > 0 && (
+                                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                                    OT +{formatDurationHM(ev.overtimeMinutes)}
+                                  </span>
+                                )}
+                                {rec.recalculatedAt && (
+                                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                    Recalculated
+                                  </span>
+                                )}
+                              </div>
+                              {ev.shiftName && (
+                                <div className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+                                  {ev.shiftName}
+                                  {ev.shiftTiming ? ` • ${ev.shiftTiming}` : ''}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
 
                         <div className="flex items-center justify-between gap-2 pt-1">
                           <span className="truncate text-[11px] text-slate-500">
@@ -1113,15 +1172,15 @@ export function AttendanceView({
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full min-w-[760px] text-left text-xs">
+                  <table className="w-full min-w-[820px] text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-100 text-[10.5px] font-bold uppercase text-slate-400 dark:border-slate-800">
                         <th className="py-2.5 pr-3">Date &amp; Time</th>
                         <th className="py-2.5 px-3">Employee</th>
                         <th className="py-2.5 px-3">Status</th>
                         <th className="py-2.5 px-3">Check In / Out</th>
+                        <th className="py-2.5 px-3">Hours / OT / Exit</th>
                         <th className="py-2.5 px-3">Saved Shift</th>
-                        <th className="py-2.5 px-3">Notes</th>
                         <th className="py-2.5 pl-3 text-right">Actions</th>
                       </tr>
                     </thead>
@@ -1129,6 +1188,11 @@ export function AttendanceView({
                       {filteredHistory.map((rec) => {
                         const emp = empMap.get(rec.employeeId);
                         const meta = STATUS_META[rec.status] || STATUS_META.Present;
+                        const eff = rec.shiftSnapshot || getEffectiveShiftForEmployee(emp, rec.date, shifts, activeShiftId);
+                        const ev = evaluateAttendanceAgainstShift(rec, eff);
+                        const pMeta = ev.punctualityStatus
+                          ? PUNCTUALITY_META[ev.punctualityStatus] || PUNCTUALITY_META['On Time']
+                          : null;
                         return (
                           <tr key={rec.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 align-top">
                             <td className="py-3 pr-3 whitespace-nowrap">
@@ -1145,12 +1209,24 @@ export function AttendanceView({
                               </div>
                               <div className="text-[11px] text-slate-500">{rec.employeeId}</div>
                             </td>
-                            <td className="py-3 px-3">
+                            <td className="py-3 px-3 space-y-1">
                               <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10.5px] font-bold whitespace-nowrap ${meta.badge}`}>
                                 {rec.status}
                               </span>
+                              {pMeta && (
+                                <div>
+                                  <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${pMeta.badge}`}>
+                                    {ev.punctualityStatus}
+                                    {ev.isLate && ev.lateByMinutes > 0
+                                      ? ` +${ev.lateByMinutes}m`
+                                      : ev.isEarly && ev.earlyByMinutes > 0
+                                      ? ` -${ev.earlyByMinutes}m`
+                                      : ''}
+                                  </span>
+                                </div>
+                              )}
                             </td>
-                            <td className="py-3 px-3 whitespace-nowrap space-y-0.5">
+                            <td className="py-3 px-3 whitespace-nowrap space-y-0.5 tabular-nums">
                               <div className="text-slate-700 dark:text-slate-300">
                                 In: <strong>{rec.checkIn || '—'}</strong>
                               </div>
@@ -1158,18 +1234,33 @@ export function AttendanceView({
                                 Out: <strong>{rec.checkOut || '—'}</strong>
                               </div>
                             </td>
+                            <td className="py-3 px-3 whitespace-nowrap space-y-0.5 tabular-nums">
+                              <div className="font-bold text-slate-800 dark:text-slate-200">
+                                {ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '—'}
+                              </div>
+                              {ev.overtimeMinutes > 0 && (
+                                <div className="text-[10.5px] font-bold text-emerald-600">
+                                  OT +{formatDurationHM(ev.overtimeMinutes)}
+                                </div>
+                              )}
+                              {ev.earlyCheckoutMinutes > 0 && (
+                                <div className="text-[10.5px] font-bold text-rose-600">
+                                  Early Exit -{ev.earlyCheckoutMinutes}m
+                                </div>
+                              )}
+                            </td>
                             <td className="py-3 px-3 whitespace-nowrap">
                               <div className="font-bold text-slate-800 dark:text-slate-200">
-                                {rec.shiftSnapshot?.name || '—'}
+                                {ev.shiftName || '—'}
                               </div>
                               <div className="text-[11px] text-slate-500">
-                                {rec.shiftSnapshot?.start12h && rec.shiftSnapshot?.end12h
-                                  ? `${rec.shiftSnapshot.start12h} – ${rec.shiftSnapshot.end12h}`
-                                  : ''}
+                                {ev.shiftTiming || ''}
                               </div>
-                            </td>
-                            <td className="py-3 px-3 max-w-xs text-slate-600 dark:text-slate-300">
-                              {rec.notes || '—'}
+                              {rec.recalculatedAt && (
+                                <span className="mt-0.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                  Recalculated
+                                </span>
+                              )}
                             </td>
                             <td className="py-3 pl-3 text-right whitespace-nowrap">
                               <div className="inline-flex gap-1.5">

@@ -399,8 +399,12 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     isLate: false,
     isEarly: false,
     isOnTime: false,
+    isEarlyExit: false,
+    isLateExit: false,
     isOvertime: false,
     isShortHours: false,
+    suggestedStatus: record?.status || '',
+    workingStatusLabel: record?.status || '',
   };
 
   if (!record) return base;
@@ -472,9 +476,38 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     const deltaOut = wrappedDeltaMinutes(checkOutMins, breakdown.endMinutes);
     if (deltaOut < 0) {
       base.earlyCheckoutMinutes = Math.abs(deltaOut);
+      base.isEarlyExit = base.earlyCheckoutMinutes > 0;
     } else if (deltaOut > 0) {
       base.lateCheckoutMinutes = deltaOut;
+      base.isLateExit = base.lateCheckoutMinutes > 0;
     }
+
+    // Suggest working status from actual worked minutes vs shift expected duration
+    if (breakdown.expectedWorkMinutes > 0) {
+      if (net >= Math.round(breakdown.expectedWorkMinutes * 0.75)) {
+        base.suggestedStatus = 'Present';
+      } else if (net >= Math.round(breakdown.expectedWorkMinutes * 0.3)) {
+        base.suggestedStatus = 'Half Day';
+      } else {
+        base.suggestedStatus = 'Absent';
+      }
+    }
+  }
+
+  // Human-readable working status tag
+  const statusFlags = [];
+  if (base.isLate) statusFlags.push('Late Entry');
+  if (base.isEarlyExit) statusFlags.push('Early Exit');
+  if (statusFlags.length > 0) {
+    base.workingStatusLabel = statusFlags.join(' + ');
+  } else if (base.isOvertime) {
+    base.workingStatusLabel = 'Overtime';
+  } else if (base.isEarly) {
+    base.workingStatusLabel = 'Early Entry';
+  } else if (base.isOnTime) {
+    base.workingStatusLabel = 'On Time';
+  } else {
+    base.workingStatusLabel = record.status || '';
   }
 
   return base;
@@ -663,6 +696,38 @@ export function getEffectiveShiftForEmployee(
   globalShifts = [],
   activeShiftId = ''
 ) {
+  const history = Array.isArray(employee?.shiftHistory) ? employee.shiftHistory : [];
+
+  // 0. Explicit month-wide shift recalculation entry takes highest priority for dates inside that month
+  if (dateISO && history.length > 0) {
+    const monthOverride = history
+      .filter((h) => h && h.isMonthRecalculation && h.newShiftStartTime && h.newShiftEndTime)
+      .filter((h) =>
+        isDateInShiftRange(dateISO, {
+          effectiveFrom: h.effectiveFrom || h.changeDate,
+          effectiveUntil: h.effectiveUntil || '',
+        })
+      )
+      .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+    if (monthOverride.length > 0) {
+      const hit = monthOverride[0];
+      return buildEmployeeShiftAssignment({
+        shiftId: hit.newShiftId || '',
+        name: hit.newShiftName || 'Updated Month Shift',
+        type: hit.newShiftType || 'Custom Shift',
+        startTime: hit.newShiftStartTime,
+        endTime: hit.newShiftEndTime,
+        breakDuration: hit.breakDuration ?? 60,
+        gracePeriod: hit.gracePeriod ?? 15,
+        weeklyOff: hit.weeklyOff || ['Sunday'],
+        effectiveFrom: hit.effectiveFrom || hit.changeDate,
+        effectiveUntil: hit.effectiveUntil || '',
+        status: hit.status || 'Active',
+      });
+    }
+  }
+
   const assigned = employee?.assignedShift;
   if (assigned) {
     if (!dateISO || isDateInShiftRange(dateISO, assigned)) {
@@ -670,7 +735,6 @@ export function getEffectiveShiftForEmployee(
     }
   }
 
-  const history = Array.isArray(employee?.shiftHistory) ? employee.shiftHistory : [];
   if (dateISO && history.length > 0) {
     const matchingNew = history
       .filter((h) => h && h.newShiftStartTime && h.newShiftEndTime)
@@ -762,4 +826,383 @@ export function validateEmployeeShiftInput(data) {
     errors,
   };
 }
+
+/**
+ * Returns ISO start/end dates and calendar day count for a "YYYY-MM" month key.
+ */
+export function getMonthDateBounds(monthKey) {
+  const match = String(monthKey || '').match(/^(\d{4})-(\d{2})$/);
+  if (!match) {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const days = new Date(y, m, 0).getDate();
+    const mk = `${y}-${String(m).padStart(2, '0')}`;
+    return {
+      monthKey: mk,
+      year: y,
+      month: m,
+      daysInMonth: days,
+      startDate: `${mk}-01`,
+      endDate: `${mk}-${String(days).padStart(2, '0')}`,
+    };
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const daysInMonth = new Date(year, month, 0).getDate();
+  const mk = `${year}-${String(month).padStart(2, '0')}`;
+  return {
+    monthKey: mk,
+    year,
+    month,
+    daysInMonth,
+    startDate: `${mk}-01`,
+    endDate: `${mk}-${String(daysInMonth).padStart(2, '0')}`,
+  };
+}
+
+/**
+ * Computes actual working days in a calendar month excluding weekly off days.
+ */
+export function getScheduledWorkingDaysForMonth(monthKey, weeklyOff = ['Sunday']) {
+  const bounds = getMonthDateBounds(monthKey);
+  const offSet = new Set(normalizeWeeklyOff(weeklyOff));
+  let workingDays = 0;
+  for (let d = 1; d <= bounds.daysInMonth; d += 1) {
+    const dt = new Date(bounds.year, bounds.month - 1, d);
+    const weekday = dt.toLocaleDateString('en-US', { weekday: 'long' });
+    if (!offSet.has(weekday)) {
+      workingDays += 1;
+    }
+  }
+  return workingDays;
+}
+
+function summarizeMonthBucket(evalList, policy, dailyRateFn, scheduledWorkingDays) {
+  let presentDays = 0;
+  let halfDays = 0;
+  let absentDays = 0;
+  let leaveDays = 0;
+  let paidLeaves = 0;
+  let unpaidLeaves = 0;
+  let weeklyOffDays = 0;
+  let holidayDays = 0;
+  let earlyCount = 0;
+  let onTimeCount = 0;
+  let lateCount = 0;
+  let earlyExitCount = 0;
+  let totalLateMinutes = 0;
+  let totalEarlyExitMinutes = 0;
+  let totalWorkingMinutes = 0;
+  let totalOvertimeMinutes = 0;
+  let totalShortMinutes = 0;
+  let countableAttendanceDays = 0;
+  let attendedUnits = 0;
+  let totalEarnedSalary = 0;
+
+  for (const item of evalList) {
+    const { status, date, ev } = item;
+    const rate = typeof dailyRateFn === 'function' ? Number(dailyRateFn(date) || 0) : 0;
+    let dayUnits = 0;
+
+    if (status === 'Present' || status === 'Late') {
+      presentDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 1;
+      dayUnits = 1;
+    } else if (status === 'Half Day') {
+      halfDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 0.5;
+      dayUnits = 0.5;
+    } else if (status === 'Absent') {
+      absentDays += 1;
+      countableAttendanceDays += 1;
+      dayUnits = 0;
+    } else if (status === 'Leave') {
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+      if (policy?.leavePaid) {
+        attendedUnits += 1;
+        dayUnits = 1;
+      }
+    } else if (status === 'Paid Leave') {
+      paidLeaves += 1;
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+      attendedUnits += 1;
+      dayUnits = 1;
+    } else if (status === 'Unpaid Leave') {
+      unpaidLeaves += 1;
+      leaveDays += 1;
+      countableAttendanceDays += 1;
+      dayUnits = 0;
+    } else if (status === 'Weekly Off') {
+      weeklyOffDays += 1;
+      dayUnits = policy?.weeklyOffPaid ? 1 : 0;
+    } else if (status === 'Holiday') {
+      holidayDays += 1;
+      dayUnits = policy?.holidayPaid ? 1 : 0;
+    }
+
+    if (ev.isEarly) earlyCount += 1;
+    if (ev.isOnTime) onTimeCount += 1;
+    if (ev.isLate || status === 'Late') {
+      lateCount += 1;
+      totalLateMinutes += ev.lateByMinutes || 0;
+    }
+    if (ev.isEarlyExit || (ev.earlyCheckoutMinutes || 0) > 0) {
+      earlyExitCount += 1;
+      totalEarlyExitMinutes += ev.earlyCheckoutMinutes || 0;
+    }
+    totalWorkingMinutes += ev.workingMinutes || 0;
+    totalOvertimeMinutes += ev.overtimeMinutes || 0;
+    totalShortMinutes += ev.shortMinutes || 0;
+    totalEarnedSalary += Math.round(rate * dayUnits * 100) / 100;
+  }
+
+  const attendancePct =
+    countableAttendanceDays > 0
+      ? Math.round((attendedUnits / countableAttendanceDays) * 100)
+      : 0;
+  const workedDays = Math.round((presentDays + halfDays * 0.5) * 10) / 10;
+
+  return {
+    recordCount: evalList.length,
+    presentDays,
+    halfDays,
+    absentDays,
+    leaveDays,
+    paidLeaves,
+    unpaidLeaves,
+    weeklyOffDays,
+    holidayDays,
+    earlyCount,
+    onTimeCount,
+    lateCount,
+    earlyExitCount,
+    totalLateMinutes,
+    totalEarlyExitMinutes,
+    totalWorkingMinutes,
+    totalOvertimeMinutes,
+    totalShortMinutes,
+    scheduledWorkingDays,
+    workedDays,
+    attendancePct,
+    totalEarnedSalary: Math.round(totalEarnedSalary),
+  };
+}
+
+/**
+ * Pure engine used by BOTH the Complete Shift Update confirmation preview and commit handler.
+ * Recalculates an entire month's attendance records for an employee against a new shift timing
+ * while strictly keeping original punch-in (checkIn) and punch-out (checkOut) times unchanged
+ * and never deleting any records.
+ */
+export function previewOrRecalculateMonthShift({
+  employee,
+  monthKey,
+  newShift,
+  attendanceRecords = [],
+  policy = {},
+  recalculateStatus = true,
+  fallbackShift = null,
+  dailyRateFn = null,
+  timestampISO = '',
+}) {
+  const monthBounds = getMonthDateBounds(monthKey);
+  const nowIso = timestampISO || new Date().toISOString();
+  const newSnapshot = createShiftSnapshot({
+    ...newShift,
+    capturedAt: nowIso,
+  });
+
+  const targetRecords = (attendanceRecords || [])
+    .filter(
+      (r) =>
+        r &&
+        employee &&
+        r.employeeId === employee.id &&
+        (!r.companyId || !employee.companyId || r.companyId === employee.companyId) &&
+        String(r.date || '').startsWith(`${monthBounds.monthKey}-`)
+    )
+    .slice()
+    .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+  const beforeEvalList = [];
+  const afterEvalList = [];
+  const updatedRecords = [];
+  const changedRecords = [];
+
+  const getRate =
+    typeof dailyRateFn === 'function'
+      ? dailyRateFn
+      : () => Number(employee?.dailyRate || 0);
+
+  const prevShiftForOff =
+    targetRecords.find((r) => r.shiftSnapshot)?.shiftSnapshot ||
+    fallbackShift ||
+    employee?.assignedShift ||
+    null;
+
+  for (const rec of targetRecords) {
+    const beforeShift = rec.shiftSnapshot || fallbackShift || employee?.assignedShift || null;
+    const beforeEv = evaluateAttendanceAgainstShift(rec, beforeShift);
+
+    const hasBothPunches =
+      parseTimeToMinutes(rec.checkIn) !== null && parseTimeToMinutes(rec.checkOut) !== null;
+    const canRecalcStatus =
+      recalculateStatus &&
+      hasBothPunches &&
+      (rec.status === 'Present' ||
+        rec.status === 'Half Day' ||
+        rec.status === 'Late' ||
+        (rec.status === 'Absent' && Boolean(rec.recalculatedFromStatus)));
+
+    // First pass against new shift to determine suggestedStatus
+    const trialBase = {
+      ...rec,
+      shiftSnapshot: { ...newSnapshot },
+      status: canRecalcStatus && rec.status === 'Absent' ? 'Present' : rec.status,
+    };
+    const trialEv = evaluateAttendanceAgainstShift(trialBase, newSnapshot);
+    const nextStatus =
+      canRecalcStatus && trialEv.suggestedStatus ? trialEv.suggestedStatus : rec.status;
+
+    // Final evaluation with the resolved working status so OT/Short target minutes match exactly
+    const finalCandidate = {
+      ...rec,
+      status: nextStatus,
+      shiftSnapshot: { ...newSnapshot },
+    };
+    const afterEv = evaluateAttendanceAgainstShift(finalCandidate, newSnapshot);
+
+    const updatedRec = {
+      ...rec,
+      // Strictly preserve original identity, dates, punch-in, punch-out, markedTime, notes
+      id: rec.id,
+      attendanceId: rec.attendanceId,
+      companyId: rec.companyId,
+      employeeId: rec.employeeId,
+      date: rec.date,
+      checkIn: rec.checkIn,
+      checkOut: rec.checkOut,
+      markedTime: rec.markedTime,
+      markedAt: rec.markedAt,
+      createdAt: rec.createdAt,
+      notes: rec.notes,
+      // Updated calculated attributes
+      status: nextStatus,
+      shiftSnapshot: { ...newSnapshot },
+      originalShiftSnapshot: rec.originalShiftSnapshot || rec.shiftSnapshot || null,
+      originalStatus: rec.originalStatus || rec.status,
+      recalculatedFromShift: beforeShift?.name || 'Default',
+      recalculatedFromStatus: rec.status,
+      recalculatedAt: nowIso,
+      punctualityStatus: afterEv.punctualityStatus,
+      earlyByMinutes: afterEv.earlyByMinutes,
+      lateByMinutes: afterEv.lateByMinutes,
+      earlyCheckoutMinutes: afterEv.earlyCheckoutMinutes,
+      lateCheckoutMinutes: afterEv.lateCheckoutMinutes,
+      isEarlyExit: afterEv.isEarlyExit,
+      workingMinutes: afterEv.workingMinutes,
+      workingHours: afterEv.workingHours,
+      overtimeMinutes: afterEv.overtimeMinutes,
+      shortMinutes: afterEv.shortMinutes,
+      updatedAt: nowIso,
+    };
+
+    beforeEvalList.push({ status: rec.status, date: rec.date, ev: beforeEv });
+    afterEvalList.push({ status: nextStatus, date: rec.date, ev: afterEv });
+    updatedRecords.push(updatedRec);
+
+    const statusChanged = rec.status !== nextStatus;
+    const punctualityChanged =
+      beforeEv.punctualityStatus !== afterEv.punctualityStatus ||
+      beforeEv.lateByMinutes !== afterEv.lateByMinutes ||
+      beforeEv.earlyByMinutes !== afterEv.earlyByMinutes;
+    const earlyExitChanged = beforeEv.earlyCheckoutMinutes !== afterEv.earlyCheckoutMinutes;
+    const overtimeChanged = beforeEv.overtimeMinutes !== afterEv.overtimeMinutes;
+    const shortChanged = beforeEv.shortMinutes !== afterEv.shortMinutes;
+    const hoursChanged = beforeEv.workingMinutes !== afterEv.workingMinutes;
+    const shiftChanged =
+      beforeShift?.startTime !== newSnapshot.startTime ||
+      beforeShift?.endTime !== newSnapshot.endTime ||
+      Number(beforeShift?.breakDuration ?? 60) !== Number(newSnapshot.breakDuration) ||
+      Number(beforeShift?.gracePeriod ?? 15) !== Number(newSnapshot.gracePeriod);
+
+    changedRecords.push({
+      id: rec.id,
+      date: rec.date,
+      checkIn: rec.checkIn,
+      checkOut: rec.checkOut,
+      before: {
+        status: rec.status,
+        shiftName: beforeEv.shiftName,
+        shiftTiming: beforeEv.shiftTiming,
+        punctualityStatus: beforeEv.punctualityStatus,
+        lateByMinutes: beforeEv.lateByMinutes,
+        earlyByMinutes: beforeEv.earlyByMinutes,
+        earlyCheckoutMinutes: beforeEv.earlyCheckoutMinutes,
+        isEarlyExit: beforeEv.isEarlyExit,
+        workingMinutes: beforeEv.workingMinutes,
+        overtimeMinutes: beforeEv.overtimeMinutes,
+        shortMinutes: beforeEv.shortMinutes,
+      },
+      after: {
+        status: nextStatus,
+        shiftName: afterEv.shiftName,
+        shiftTiming: afterEv.shiftTiming,
+        punctualityStatus: afterEv.punctualityStatus,
+        lateByMinutes: afterEv.lateByMinutes,
+        earlyByMinutes: afterEv.earlyByMinutes,
+        earlyCheckoutMinutes: afterEv.earlyCheckoutMinutes,
+        isEarlyExit: afterEv.isEarlyExit,
+        workingMinutes: afterEv.workingMinutes,
+        overtimeMinutes: afterEv.overtimeMinutes,
+        shortMinutes: afterEv.shortMinutes,
+      },
+      statusChanged,
+      punctualityChanged,
+      earlyExitChanged,
+      overtimeChanged,
+      shortChanged,
+      hoursChanged,
+      shiftChanged,
+      hasChange:
+        statusChanged ||
+        punctualityChanged ||
+        earlyExitChanged ||
+        overtimeChanged ||
+        shortChanged ||
+        hoursChanged ||
+        shiftChanged,
+    });
+  }
+
+  const prevScheduledDays = getScheduledWorkingDaysForMonth(
+    monthBounds.monthKey,
+    prevShiftForOff?.weeklyOff || ['Sunday']
+  );
+  const nextScheduledDays = getScheduledWorkingDaysForMonth(
+    monthBounds.monthKey,
+    newSnapshot.weeklyOff
+  );
+
+  const before = summarizeMonthBucket(beforeEvalList, policy, getRate, prevScheduledDays);
+  const after = summarizeMonthBucket(afterEvalList, policy, getRate, nextScheduledDays);
+
+  return {
+    monthBounds,
+    newSnapshot,
+    previousShift: prevShiftForOff,
+    updatedRecords,
+    changedRecords,
+    before,
+    after,
+    affectedCount: updatedRecords.length,
+    changedCount: changedRecords.filter((c) => c.hasChange).length,
+  };
+}
+
 
