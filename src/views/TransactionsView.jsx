@@ -207,82 +207,146 @@ export function TransactionsView({
         </div>
       </div>
 
-      {/* Table */}
-      <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      {/* Transactions: Mobile Cards + Desktop Table */}
+      <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         {filtered.length === 0 ? (
           <div className="py-10 text-center text-xs font-semibold text-slate-400">
             No transactions match the current filters.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[780px] text-left text-xs sm:text-sm">
-              <thead>
-                <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                  <th className="py-2.5 pr-3">Txn Number</th>
-                  <th className="py-2.5 px-3">Date</th>
-                  <th className="py-2.5 px-3">Type</th>
-                  <th className="py-2.5 px-3">Company / Employee</th>
-                  <th className="py-2.5 px-3">Method</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Amount</th>
-                  <th className="py-2.5 pl-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filtered.map((tx) => (
-                  <tr key={tx.transactionId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="py-3 pr-3 font-extrabold text-blue-600">
-                      <div>{tx.transactionNumber}</div>
-                      <div className="text-[10px] font-medium text-slate-400">
-                        {tx.transactionId}
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300">
-                      {formatDisplayDate(tx.date)}
-                    </td>
-                    <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
-                      {tx.type}
-                    </td>
-                    <td className="py-3 px-3">
-                      <div className="font-bold text-slate-900 dark:text-white">
+          <>
+            {/* Mobile Cards (< md) */}
+            <div className="space-y-2.5 md:hidden">
+              {filtered.map((tx) => (
+                <div
+                  key={tx.transactionId}
+                  className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
                         {employeeMap.get(tx.employeeId) || 'Company Expense'}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        {companyMap.get(tx.companyId) || tx.companyId} • {tx.description}
+                      <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        {tx.type} • {formatDisplayDate(tx.date)}
                       </div>
-                    </td>
-                    <td className="py-3 px-3 font-semibold">{tx.paymentMethod}</td>
-                    <td className="py-3 px-3">
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
-                        {tx.status || 'Paid'}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white">
+                    </div>
+                    <span className="shrink-0 text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
                       {formatCurrency(tx.amount)}
-                    </td>
-                    <td className="py-3 pl-3 text-right">
-                      <div className="inline-flex gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => onOpenEditTransaction(tx)}
-                          className="rounded-lg border border-slate-200 p-1.5 text-blue-600 dark:border-slate-700"
-                        >
-                          <Edit3 size={13} />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(tx)}
-                          className="rounded-lg border border-red-200 p-1.5 text-red-600"
-                        >
-                          <Trash2 size={13} />
-                        </button>
-                      </div>
-                    </td>
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-bold">
+                    <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      {tx.transactionNumber}
+                    </span>
+                    <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                      {tx.paymentMethod}
+                    </span>
+                    <span className="rounded-full bg-green-50 px-2 py-0.5 text-green-700 dark:bg-green-950/60 dark:text-green-300">
+                      {tx.status || 'Paid'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-700">
+                    <span className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      {companyMap.get(tx.companyId) || tx.companyId}
+                      {tx.description ? ` • ${tx.description}` : ''}
+                    </span>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => onOpenEditTransaction(tx)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 dark:border-slate-700 dark:bg-slate-900"
+                        aria-label="Edit transaction"
+                      >
+                        <Edit3 size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(tx)}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 dark:border-red-900 dark:bg-slate-900"
+                        aria-label="Delete transaction"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
+                    <th className="py-2.5 pr-3">Txn Number</th>
+                    <th className="py-2.5 px-3">Date</th>
+                    <th className="py-2.5 px-3">Type</th>
+                    <th className="py-2.5 px-3">Company / Employee</th>
+                    <th className="py-2.5 px-3">Method</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3">Amount</th>
+                    <th className="py-2.5 pl-3 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filtered.map((tx) => (
+                    <tr key={tx.transactionId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="py-3 pr-3 font-extrabold text-blue-600">
+                        <div>{tx.transactionNumber}</div>
+                        <div className="text-[10px] font-medium text-slate-400">
+                          {tx.transactionId}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-slate-700 dark:text-slate-300">
+                        {formatDisplayDate(tx.date)}
+                      </td>
+                      <td className="py-3 px-3 font-bold text-slate-900 dark:text-white">
+                        {tx.type}
+                      </td>
+                      <td className="py-3 px-3">
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {employeeMap.get(tx.employeeId) || 'Company Expense'}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {companyMap.get(tx.companyId) || tx.companyId} • {tx.description}
+                        </div>
+                      </td>
+                      <td className="py-3 px-3 font-semibold">{tx.paymentMethod}</td>
+                      <td className="py-3 px-3">
+                        <span className="rounded-full bg-green-50 px-2.5 py-0.5 text-[11px] font-bold text-green-700 dark:bg-green-950/60 dark:text-green-300">
+                          {tx.status || 'Paid'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 font-extrabold text-slate-900 dark:text-white tabular-nums">
+                        {formatCurrency(tx.amount)}
+                      </td>
+                      <td className="py-3 pl-3 text-right">
+                        <div className="inline-flex gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpenEditTransaction(tx)}
+                            className="rounded-lg border border-slate-200 p-1.5 text-blue-600 dark:border-slate-700"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(tx)}
+                            className="rounded-lg border border-red-200 p-1.5 text-red-600"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
 

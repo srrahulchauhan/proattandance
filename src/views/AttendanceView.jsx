@@ -1140,7 +1140,13 @@ export function AttendanceView({
                 <div className="grid grid-cols-2 gap-2">
                   <select
                     value={historyMonth}
-                    onChange={(e) => setHistoryMonth(e.target.value)}
+                    onChange={(e) => {
+                      const nextM = e.target.value;
+                      setHistoryMonth(nextM);
+                      const nextKey = `${historyYear}-${nextM}`;
+                      onChangeMonth(nextKey);
+                      setSelectedDate(nextKey === (todayDate || '').slice(0, 7) ? todayDate : `${nextKey}-01`);
+                    }}
                     className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {MONTH_NAMES.map((mName, idx) => {
@@ -1154,7 +1160,13 @@ export function AttendanceView({
                   </select>
                   <select
                     value={historyYear}
-                    onChange={(e) => setHistoryYear(e.target.value)}
+                    onChange={(e) => {
+                      const nextY = e.target.value;
+                      setHistoryYear(nextY);
+                      const nextKey = `${nextY}-${historyMonth}`;
+                      onChangeMonth(nextKey);
+                      setSelectedDate(nextKey === (todayDate || '').slice(0, 7) ? todayDate : `${nextKey}-01`);
+                    }}
                     className="rounded-xl border border-slate-200 bg-slate-50/70 px-2.5 py-2 text-xs font-bold text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                   >
                     {YEARS.map((y) => (
@@ -1234,8 +1246,8 @@ export function AttendanceView({
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Records</div>
               </div>
-              <div className="animate-fade-up rounded-2xl bg-emerald-50 p-3 dark:bg-emerald-950/40" style={{ animationDelay: '40ms' }}>
-                <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+              <div className="animate-fade-up rounded-2xl bg-green-50 p-3 dark:bg-green-950/40" style={{ animationDelay: '40ms' }}>
+                <div className="text-lg font-extrabold text-green-700 dark:text-green-300">
                   {historyStats.present}
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Present</div>

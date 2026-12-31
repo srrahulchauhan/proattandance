@@ -1439,7 +1439,7 @@ export function DashboardView({
                         onClick={() => setAttendanceChartMode(tab.id)}
                         className={`rounded-lg px-2.5 py-1 transition ${
                           attendanceChartMode === tab.id
-                            ? 'bg-white text-emerald-700 shadow-2xs dark:bg-slate-700 dark:text-emerald-300'
+                            ? 'bg-white text-green-700 shadow-2xs dark:bg-slate-700 dark:text-green-300'
                             : 'text-slate-500 hover:text-slate-800 dark:text-slate-400'
                         }`}
                       >
@@ -1457,8 +1457,8 @@ export function DashboardView({
                       >
                         <defs>
                           <linearGradient id="attPresentBar" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#10B981" />
-                            <stop offset="100%" stopColor="#059669" />
+                            <stop offset="0%" stopColor="#22C55E" />
+                            <stop offset="100%" stopColor="#16A34A" />
                           </linearGradient>
                           <linearGradient id="attHalfBar" x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" stopColor="#FBBF24" />

@@ -547,7 +547,7 @@ export function EmployeeSalaryProfileView({
                 <div className="mt-1 text-base font-extrabold text-slate-900 dark:text-white tabular-nums">
                   {summary.workedDays ?? 0} / {summary.scheduledWorkingDays ?? 26}
                 </div>
-                <div className="mt-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                <div className="mt-0.5 text-[10px] font-bold text-green-600 dark:text-green-400">
                   {summary.attendancePct}% rate
                 </div>
               </div>

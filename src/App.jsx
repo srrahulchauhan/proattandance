@@ -127,6 +127,50 @@ function ViewFallback() {
   );
 }
 
+class ViewErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center shadow-xs dark:border-amber-900/60 dark:bg-slate-900">
+          <AlertCircle size={26} className="mx-auto text-amber-500" />
+          <h2 className="mt-2 text-base font-extrabold text-slate-900 dark:text-white">
+            Screen could not load
+          </h2>
+          <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Please check your connection and try reloading.
+          </p>
+          <div className="mt-4 flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false })}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200"
+            >
+              Retry
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white"
+            >
+              Reload App
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export function App() {
   const todayDate = getTodayISO();
   const actualCurrentMonth = getCurrentMonthKey();
@@ -1444,6 +1488,7 @@ export function App() {
         )}
 
         <main className="mx-auto w-full max-w-7xl flex-1 px-3.5 pt-4 pb-32 sm:px-6 sm:pt-6 lg:px-8 lg:pb-12">
+          <ViewErrorBoundary key={currentView}>
           <Suspense fallback={<ViewFallback />}>
             <div>
               {currentView === 'dashboard' && (
@@ -1764,6 +1809,7 @@ export function App() {
               )}
             </div>
           </Suspense>
+          </ViewErrorBoundary>
         </main>
 
         <BottomNav currentView={currentView} onNavigate={(view) => navigate(view)} />
