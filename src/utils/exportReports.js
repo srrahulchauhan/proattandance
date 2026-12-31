@@ -5,6 +5,8 @@ import {
   calculateDurationFromDates,
   formatDDMMYYYY,
   formatDisplayDate,
+  formatMonthLabel,
+  getFilterLabel,
 } from './dateUtils';
 import {
   calculateCompanyDashboardStats,
@@ -21,6 +23,13 @@ import {
 
 function formatPDFCurrency(amount) {
   return formatCurrency(amount, 'Rs. ');
+}
+
+function getAttendanceMonthName(isoDate) {
+  if (!isoDate || typeof isoDate !== 'string') return '';
+  const monthKey = isoDate.slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) return '';
+  return formatMonthLabel(monthKey);
 }
 
 export function buildAllWorkbookSheets({
@@ -50,12 +59,13 @@ export function buildAllWorkbookSheets({
     : null;
 
   const targetMonth = `${dateFilter.year}-${dateFilter.month}`;
+  const filterPeriodText = getFilterLabel(dateFilter) || formatMonthLabel(targetMonth) || targetMonth;
 
   // 1. Dashboard Summary
   const sheet1 = [
     ['Attendance Pro — Dashboard Summary', '', '', ''],
     ['Company Name', currentCompany?.name || 'All Companies', 'Generated On', formatDDMMYYYY(todayDate)],
-    ['Filter Period', `${dateFilter.mode.toUpperCase()} (${targetMonth})`, 'Status', currentCompany?.status || '—'],
+    ['Filter Period', `${dateFilter.mode.toUpperCase()} (${filterPeriodText})`, 'Status', currentCompany?.status || '—'],
     [],
     ['Metric', 'Value'],
     ['Total Active Employees', curStats?.totalActiveEmployees || 0],
@@ -175,6 +185,7 @@ export function buildAllWorkbookSheets({
     [
       'Attendance ID',
       'Date',
+      'Month',
       'Marked Time',
       'Company',
       'Employee ID',
@@ -198,6 +209,7 @@ export function buildAllWorkbookSheets({
       return [
         r.attendanceId || r.id,
         formatDDMMYYYY(r.date),
+        getAttendanceMonthName(r.date),
         r.markedTime || '',
         companyMap.get(r.companyId) || '',
         r.employeeId,
@@ -364,7 +376,7 @@ export function buildAllWorkbookSheets({
       'Attendance %',
     ],
     ...(curStats?.yearlyOverview || []).map((m) => [
-      m.monthKey,
+      formatMonthLabel(m.monthKey) || m.monthKey,
       m.earned,
       m.paid,
       m.pending,
@@ -570,7 +582,15 @@ export function exportCompleteExcelWorkbook(params) {
   const fileCompany = (params.currentCompany?.name || 'Payroll')
     .replace(/[^a-z0-9]+/gi, '_')
     .toLowerCase();
-  const filename = `${fileCompany}_complete_report_${params.dateFilter.year}_${params.dateFilter.month}.xlsx`;
+  const periodLabel = (
+    getFilterLabel(params.dateFilter) ||
+    formatMonthLabel(`${params.dateFilter.year}-${params.dateFilter.month}`) ||
+    `${params.dateFilter.year}_${params.dateFilter.month}`
+  )
+    .replace(/[^a-z0-9]+/gi, '_')
+    .replace(/^_+|_+$/g, '')
+    .toLowerCase();
+  const filename = `${fileCompany}_complete_report_${periodLabel}.xlsx`;
   XLSX.writeFile(workbook, filename);
   return filename;
 }
@@ -597,6 +617,7 @@ export function exportAttendanceHistoryExcel({
 
   const headers = [
     'Date',
+    'Month',
     'Marked Time',
     'Employee ID',
     'Employee Name',
@@ -621,6 +642,7 @@ export function exportAttendanceHistoryExcel({
 
     return [
       formatDDMMYYYY(r.date),
+      getAttendanceMonthName(r.date),
       r.markedTime || '',
       r.employeeId,
       emp?.name || r.employeeId,
@@ -1139,6 +1161,7 @@ export function exportEmployeeShiftReportExcel({
   const empIdSet = new Set((employees || []).map((e) => e.id));
   const attHeaders = [
     'Date',
+    'Month',
     'Employee ID',
     'Employee Name',
     'Status',
@@ -1162,6 +1185,7 @@ export function exportEmployeeShiftReportExcel({
       const ev = evaluateAttendanceAgainstShift(r, eff);
       return [
         formatDDMMYYYY(r.date),
+        getAttendanceMonthName(r.date),
         r.employeeId,
         emp?.name || r.employeeId,
         r.status === 'Late' ? 'Present' : r.status,

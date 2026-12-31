@@ -38,6 +38,7 @@ import { DateFilterBar } from '../components/DateFilterBar';
 import {
   calculateDurationFromDates,
   formatDisplayDate,
+  formatMonthLabel,
   getFilterLabel,
 } from '../utils/dateUtils';
 import {
@@ -349,7 +350,7 @@ export function ReportsView({
     if (reportType === 'yearly') {
       const columns = ['Month', 'Earned Salary', 'Paid Salary', 'Pending Salary', 'Expenses'];
       const rows = (curStats?.yearlyOverview || []).map((m) => [
-        m.monthKey,
+        formatMonthLabel(m.monthKey) || m.monthKey,
         formatCurrency(m.earned),
         formatCurrency(m.paid),
         formatCurrency(m.pending),
