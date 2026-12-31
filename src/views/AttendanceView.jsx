@@ -13,9 +13,11 @@ import {
   Moon,
   Plus,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Trash2,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -425,6 +427,173 @@ export function AttendanceView({
         </div>
       )}
 
+      {/* Month-wise Amount & Balance Bar (updates live for previous / next month) */}
+      {(() => {
+        const currentActualMonth = (todayDate || '').slice(0, 7);
+        const isCurrentMonth = monthKey === currentActualMonth;
+        const goToMonth = (nextKey) => {
+          onChangeMonth(nextKey);
+          setSelectedDate(nextKey === currentActualMonth ? todayDate : `${nextKey}-01`);
+          setHistoryYear(nextKey.slice(0, 4));
+          setHistoryMonth(nextKey.slice(5, 7));
+        };
+        const isFull = (companyMonthStats.attendancePercentage || 0) >= 100;
+        const isSettled = (companyMonthStats.pendingSalary || 0) === 0;
+        const hasAdjustments = (companyMonthStats.totalSalaryEarned || 0) > 0 &&
+          companyMonthStats.totalSalaryPaid + companyMonthStats.pendingSalary !== companyMonthStats.totalSalaryEarned;
+        return (
+          <section className="rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400">
+                  <Wallet size={16} />
+                </span>
+                <div className="min-w-0">
+                  <h2 className="truncate text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                    {currentCompany?.name} — {formatMonthLabel(monthKey)} Balance
+                  </h2>
+                  <p className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400">
+                    Month-wise Earned, Paid &amp; Balance Amount
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {!isCurrentMonth && currentActualMonth && (
+                  <button
+                    type="button"
+                    onClick={() => goToMonth(currentActualMonth)}
+                    className="inline-flex min-h-[34px] items-center gap-1 rounded-xl border border-green-200 bg-green-50 px-2.5 py-1 text-[11px] font-bold text-green-700 hover:bg-green-100 active:scale-95 transition dark:border-green-800 dark:bg-green-950/50 dark:text-green-300"
+                    title="Jump to Current Month"
+                  >
+                    <RotateCcw size={12} />
+                    <span>Now</span>
+                  </button>
+                )}
+                <div className="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                  <button
+                    type="button"
+                    onClick={() => goToMonth(shiftMonth(monthKey, -1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-white hover:shadow-2xs active:scale-90 transition dark:text-slate-200 dark:hover:bg-slate-700"
+                    aria-label="Previous Month Balance"
+                    title="Previous Month"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <span className="px-2 text-[11px] sm:text-xs font-extrabold text-slate-900 dark:text-white whitespace-nowrap tabular-nums">
+                    {formatMonthLabel(monthKey)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToMonth(shiftMonth(monthKey, 1))}
+                    className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-700 hover:bg-white hover:shadow-2xs active:scale-90 transition dark:text-slate-200 dark:hover:bg-slate-700"
+                    aria-label="Next Month Balance"
+                    title="Next Month"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-2.5">
+              <div className="min-w-0 rounded-2xl border border-blue-100 bg-blue-50/70 p-2.5 sm:p-3 dark:border-blue-900/50 dark:bg-blue-950/30">
+                <div className="text-[10.5px] font-bold uppercase text-blue-700/80 dark:text-blue-400">
+                  Earned
+                </div>
+                <div className="mt-0.5 truncate text-base sm:text-lg font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">
+                  {formatCurrency(companyMonthStats.totalSalaryEarned || 0)}
+                </div>
+                <div className="truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  {companyMonthStats.totalPresentDays || 0}P • {companyMonthStats.halfDayAttendance || 0}H
+                </div>
+              </div>
+
+              <div className="min-w-0 rounded-2xl border border-green-100 bg-green-50/70 p-2.5 sm:p-3 dark:border-green-900/50 dark:bg-green-950/30">
+                <div className="text-[10.5px] font-bold uppercase text-green-700/80 dark:text-green-400">
+                  Paid / Adv
+                </div>
+                <div className="mt-0.5 truncate text-base sm:text-lg font-extrabold text-green-700 dark:text-green-300 tabular-nums">
+                  {formatCurrency(companyMonthStats.totalSalaryPaid || 0)}
+                </div>
+                <div className="truncate text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                  {hasAdjustments ? 'Includes adj.' : `${companyMonthStats.totalTransactions || 0} txns`}
+                </div>
+              </div>
+
+              <div
+                className={`min-w-0 rounded-2xl border p-2.5 sm:p-3 ${
+                  isSettled
+                    ? 'border-green-200 bg-green-50/70 dark:border-green-900/50 dark:bg-green-950/30'
+                    : 'border-orange-200/80 bg-orange-50/80 dark:border-orange-900/50 dark:bg-orange-950/30'
+                }`}
+              >
+                <div
+                  className={`text-[10.5px] font-bold uppercase ${
+                    isSettled
+                      ? 'text-green-700/80 dark:text-green-400'
+                      : 'text-orange-700/80 dark:text-orange-400'
+                  }`}
+                >
+                  Balance
+                </div>
+                <div
+                  className={`mt-0.5 truncate text-base sm:text-lg font-extrabold tabular-nums ${
+                    isSettled
+                      ? 'text-green-700 dark:text-green-300'
+                      : 'text-orange-700 dark:text-orange-300'
+                  }`}
+                >
+                  {formatCurrency(companyMonthStats.pendingSalary || 0)}
+                </div>
+                <div
+                  className={`truncate text-[10px] font-semibold ${
+                    isSettled ? 'text-green-600 dark:text-green-400' : 'text-orange-600/80 dark:text-orange-400/80'
+                  }`}
+                >
+                  {isSettled ? 'All Settled' : 'Pending Due'}
+                </div>
+              </div>
+
+              <div
+                className={`min-w-0 rounded-2xl border p-2.5 sm:p-3 ${
+                  isFull
+                    ? 'border-green-600 bg-green-600 text-white shadow-xs'
+                    : 'border-green-100 bg-green-50/70 dark:border-green-900/50 dark:bg-green-950/30'
+                }`}
+              >
+                <div
+                  className={`text-[10.5px] font-bold uppercase ${
+                    isFull ? 'text-green-100' : 'text-green-700/80 dark:text-green-400'
+                  }`}
+                >
+                  Attendance
+                </div>
+                <div
+                  className={`mt-0.5 truncate text-base sm:text-lg font-extrabold tabular-nums ${
+                    isFull ? 'text-white' : 'text-green-700 dark:text-green-300'
+                  }`}
+                >
+                  {companyMonthStats.attendancePercentage || 0}%{isFull ? ' Full' : ''}
+                </div>
+                <div
+                  className={`mt-1 h-1.5 w-full overflow-hidden rounded-full ${
+                    isFull ? 'bg-white/25' : 'bg-green-200/70 dark:bg-green-900/50'
+                  }`}
+                >
+                  <div
+                    style={{ width: `${Math.min(100, companyMonthStats.attendancePercentage || 0)}%` }}
+                    className={`h-full rounded-full transition-[width] duration-500 ${
+                      isFull ? 'bg-white' : 'bg-green-600'
+                    }`}
+                  />
+                </div>
+              </div>
+            </div>
+          </section>
+        );
+      })()}
+
       {subTab === 'calendar' && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -448,7 +617,9 @@ export function AttendanceView({
                     onClick={() => {
                       const next = shiftMonth(monthKey, -1);
                       onChangeMonth(next);
-                      setSelectedDate(`${next}-01`);
+                      setSelectedDate(next === (todayDate || '').slice(0, 7) ? todayDate : `${next}-01`);
+                      setHistoryYear(next.slice(0, 4));
+                      setHistoryMonth(next.slice(5, 7));
                     }}
                     className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     aria-label="Previous Month"
@@ -463,7 +634,9 @@ export function AttendanceView({
                     onClick={() => {
                       const next = shiftMonth(monthKey, 1);
                       onChangeMonth(next);
-                      setSelectedDate(`${next}-01`);
+                      setSelectedDate(next === (todayDate || '').slice(0, 7) ? todayDate : `${next}-01`);
+                      setHistoryYear(next.slice(0, 4));
+                      setHistoryMonth(next.slice(5, 7));
                     }}
                     className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     aria-label="Next Month"
@@ -752,6 +925,42 @@ export function AttendanceView({
                       {monthSummary.absentDays}
                     </div>
                     <div className="text-[11px] font-bold text-slate-500">Absent</div>
+                  </div>
+                </div>
+
+                {/* Selected Employee Month-wise Amount & Balance */}
+                <div className="grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center dark:border-slate-800">
+                  <div className="min-w-0 rounded-xl bg-blue-50/70 p-2.5 dark:bg-blue-950/30">
+                    <div className="truncate text-xs sm:text-sm font-extrabold text-blue-700 dark:text-blue-300 tabular-nums">
+                      {formatCurrency(monthSummary.totalEarnedSalary || 0)}
+                    </div>
+                    <div className="text-[10.5px] font-bold text-slate-500">Earned</div>
+                  </div>
+                  <div className="min-w-0 rounded-xl bg-green-50/70 p-2.5 dark:bg-green-950/30">
+                    <div className="truncate text-xs sm:text-sm font-extrabold text-green-700 dark:text-green-300 tabular-nums">
+                      {formatCurrency(
+                        (monthSummary.alreadyPaidAmount || 0) + (monthSummary.advanceAmount || 0)
+                      )}
+                    </div>
+                    <div className="text-[10.5px] font-bold text-slate-500">Paid + Adv</div>
+                  </div>
+                  <div
+                    className={`min-w-0 rounded-xl p-2.5 ${
+                      (monthSummary.remainingPayableAmount || 0) === 0
+                        ? 'bg-green-50/70 dark:bg-green-950/30'
+                        : 'bg-orange-50/80 dark:bg-orange-950/30'
+                    }`}
+                  >
+                    <div
+                      className={`truncate text-xs sm:text-sm font-extrabold tabular-nums ${
+                        (monthSummary.remainingPayableAmount || 0) === 0
+                          ? 'text-green-700 dark:text-green-300'
+                          : 'text-orange-700 dark:text-orange-300'
+                      }`}
+                    >
+                      {formatCurrency(monthSummary.remainingPayableAmount || 0)}
+                    </div>
+                    <div className="text-[10.5px] font-bold text-slate-500">Balance</div>
                   </div>
                 </div>
               </div>
