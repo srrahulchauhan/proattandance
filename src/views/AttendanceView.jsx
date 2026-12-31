@@ -450,7 +450,7 @@ export function AttendanceView({
                       onChangeMonth(next);
                       setSelectedDate(`${next}-01`);
                     }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     aria-label="Previous Month"
                   >
                     <ChevronLeft size={16} />
@@ -465,7 +465,7 @@ export function AttendanceView({
                       onChangeMonth(next);
                       setSelectedDate(`${next}-01`);
                     }}
-                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                     aria-label="Next Month"
                   >
                     <ChevronRight size={16} />
@@ -1068,11 +1068,30 @@ export function AttendanceView({
                 </div>
                 <div className="text-[11px] font-bold text-slate-500">Absent</div>
               </div>
-              <div className="animate-fade-up col-span-2 sm:col-span-1 rounded-2xl bg-indigo-50 p-3 dark:bg-indigo-950/40" style={{ animationDelay: '160ms' }}>
-                <div className="text-lg font-extrabold text-indigo-700 dark:text-indigo-300">
+              <div
+                className={`animate-fade-up col-span-2 sm:col-span-1 rounded-2xl p-3 ${
+                  historyStats.pct >= 100
+                    ? 'bg-green-600 text-white shadow-xs'
+                    : 'bg-green-50 dark:bg-green-950/40'
+                }`}
+                style={{ animationDelay: '160ms' }}
+              >
+                <div
+                  className={`text-lg font-extrabold ${
+                    historyStats.pct >= 100
+                      ? 'text-white'
+                      : 'text-green-700 dark:text-green-300'
+                  }`}
+                >
                   {historyStats.pct}%
                 </div>
-                <div className="text-[11px] font-bold text-slate-500">Attendance</div>
+                <div
+                  className={`text-[11px] font-bold ${
+                    historyStats.pct >= 100 ? 'text-green-100' : 'text-slate-500'
+                  }`}
+                >
+                  Attendance
+                </div>
               </div>
             </div>
           </div>

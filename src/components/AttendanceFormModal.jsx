@@ -196,12 +196,12 @@ export function AttendanceFormModal({
       onClick={onClose}
     >
       <div
-        className="animate-sheet-up w-full max-w-lg max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-2xl bg-white p-5 pb-[max(20px,env(safe-area-inset-bottom))] sm:p-6 shadow-2xl dark:bg-slate-900 dark:border dark:border-slate-800"
+        className="animate-sheet-up flex w-full max-w-lg max-h-[90dvh] flex-col rounded-t-3xl sm:rounded-2xl bg-white shadow-2xl dark:bg-slate-900 dark:border dark:border-slate-800"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden" />
+        <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-slate-300 dark:bg-slate-700 sm:hidden shrink-0" />
 
-        <div className="mb-4 flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 sm:px-6 dark:border-slate-800 shrink-0">
           <div>
             <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
               {existingRecord ? 'Edit Attendance' : 'Mark Attendance'}
@@ -219,7 +219,7 @@ export function AttendanceFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form id="attendance-entry-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto overscroll-contain space-y-4 px-5 py-4 sm:px-6">
           {blocked && (
             <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2.5 text-xs font-bold text-red-700">
               <AlertCircle size={15} className="mt-0.5 shrink-0" />
@@ -463,38 +463,40 @@ export function AttendanceFormModal({
             />
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            {existingRecord ? (
-              <button
-                type="button"
-                onClick={() => onDelete(existingRecord.id)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-bold text-red-700 hover:bg-red-100"
-              >
-                <Trash2 size={14} />
-                Delete
-              </button>
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={blocked}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-5 py-2.5 text-sm font-bold text-white shadow-md shadow-blue-600/25 disabled:opacity-50"
-              >
-                {existingRecord ? 'Update' : 'Save Attendance'}
-              </button>
-            </div>
-          </div>
         </form>
+
+        <div className="flex items-center justify-between gap-2 border-t border-slate-100 px-5 py-3.5 pb-[max(14px,env(safe-area-inset-bottom))] sm:px-6 dark:border-slate-800 shrink-0 bg-white sm:rounded-b-2xl dark:bg-slate-900">
+          {existingRecord ? (
+            <button
+              type="button"
+              onClick={() => onDelete(existingRecord.id)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700 hover:bg-red-100 dark:border-red-900 dark:bg-red-950/50 dark:text-red-300"
+            >
+              <Trash2 size={14} />
+              Delete
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              form="attendance-entry-form"
+              disabled={blocked}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-5 py-2 text-sm font-bold text-white shadow-md shadow-blue-600/25 disabled:opacity-50"
+            >
+              {existingRecord ? 'Update' : 'Save Attendance'}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );

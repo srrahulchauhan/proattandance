@@ -174,8 +174,11 @@ export function EmployeeSalaryProfileView({
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
               {employee.name}
             </h1>
-            <p className="text-xs font-semibold text-blue-600 dark:text-blue-400">
-              {employee.id} • {currentCompany?.name} • Attendance {summary.attendancePct}%
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              {employee.id} • {currentCompany?.name} •{' '}
+              <span className="font-bold text-green-600 dark:text-green-400">
+                Attendance {summary.attendancePct}%
+              </span>
             </p>
           </div>
         </div>
@@ -424,7 +427,7 @@ export function EmployeeSalaryProfileView({
         const isInactiveShift = assignedShift?.status === 'Inactive';
         return (
           <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-4">
-            <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
+            <div className="flex flex-col gap-3 border-b border-slate-100 pb-3.5 dark:border-slate-800">
               <div className="flex items-start gap-3 min-w-0">
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm ${
@@ -435,7 +438,7 @@ export function EmployeeSalaryProfileView({
                 >
                   {shiftBreakdown.isOvernight ? <Moon size={20} /> : <Timer size={20} />}
                 </div>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-base font-extrabold text-slate-900 dark:text-white">
                       Shift Settings — {displayShift?.name || 'Not Assigned'}
@@ -444,7 +447,7 @@ export function EmployeeSalaryProfileView({
                       className={`rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold ${
                         isInactiveShift
                           ? 'border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                          : 'border-green-200 bg-green-50 text-green-700 dark:border-green-800 dark:bg-green-950/60 dark:text-green-300'
                       }`}
                     >
                       {isInactiveShift ? 'Inactive' : 'Active'}
@@ -474,7 +477,7 @@ export function EmployeeSalaryProfileView({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onOpenMonthShiftUpdate?.(employee.id, monthKey)}

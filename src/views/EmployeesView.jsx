@@ -337,67 +337,71 @@ export function EmployeesView({
               </div>
 
               <div
-                className="mt-3.5 flex items-center justify-between gap-1.5 border-t border-slate-100 pt-3 dark:border-slate-800"
+                className="mt-3.5 space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800"
                 onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  onClick={() => onViewProfile(emp.id)}
-                  className="inline-flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-50 text-xs font-bold text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
-                >
-                  <Eye size={14} />
-                  Profile
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenEmployeeShiftModal?.(emp, 'edit')}
-                  className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
-                  title="Configure Individual Shift"
-                >
-                  <SlidersHorizontal size={14} />
-                  Shift
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onExportEmployeeShiftExcel?.(emp)}
-                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
-                  title="Export Shift Report (.xlsx)"
-                  aria-label={`Export ${emp.name} shift report`}
-                >
-                  <FileSpreadsheet size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onOpenEdit(emp)}
-                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                  title="Edit Employee"
-                  aria-label={`Edit ${emp.name}`}
-                >
-                  <Edit3 size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onToggleEmployeeStatus(
-                      emp.id,
-                      emp.status === 'Active' ? 'Inactive' : 'Active'
-                    )
-                  }
-                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
-                  title={emp.status === 'Active' ? 'Deactivate' : 'Reactivate'}
-                  aria-label={`Toggle ${emp.name} status`}
-                >
-                  <RefreshCw size={15} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteEmp(emp)}
-                  className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50"
-                  title="Delete Employee"
-                  aria-label={`Delete ${emp.name}`}
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onViewProfile(emp.id)}
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl bg-blue-50 px-2.5 text-xs font-bold text-blue-700 hover:bg-blue-100 active:scale-[0.98] transition dark:bg-blue-950/60 dark:text-blue-300"
+                  >
+                    <Eye size={14} className="shrink-0" />
+                    <span className="truncate">Profile</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenEmployeeShiftModal?.(emp, 'edit')}
+                    className="inline-flex min-h-[38px] items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 active:scale-[0.98] transition dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"
+                    title="Configure Individual Shift"
+                  >
+                    <SlidersHorizontal size={14} className="shrink-0" />
+                    <span className="truncate">Shift</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onExportEmployeeShiftExcel?.(emp)}
+                    className="flex min-h-[36px] items-center justify-center rounded-xl border border-green-200 bg-green-50 text-green-700 hover:bg-green-100 active:scale-95 transition dark:border-green-900 dark:bg-green-950/50 dark:text-green-300"
+                    title="Export Shift Report (.xlsx)"
+                    aria-label={`Export ${emp.name} shift report`}
+                  >
+                    <FileSpreadsheet size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenEdit(emp)}
+                    className="flex min-h-[36px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 transition dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    title="Edit Employee"
+                    aria-label={`Edit ${emp.name}`}
+                  >
+                    <Edit3 size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onToggleEmployeeStatus(
+                        emp.id,
+                        emp.status === 'Active' ? 'Inactive' : 'Active'
+                      )
+                    }
+                    className="flex min-h-[36px] items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 active:scale-95 transition dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                    title={emp.status === 'Active' ? 'Deactivate' : 'Reactivate'}
+                    aria-label={`Toggle ${emp.name} status`}
+                  >
+                    <RefreshCw size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteEmp(emp)}
+                    className="flex min-h-[36px] items-center justify-center rounded-xl border border-red-200 text-red-600 hover:bg-red-50 active:scale-95 transition dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/40"
+                    title="Delete Employee"
+                    aria-label={`Delete ${emp.name}`}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             </div>
           );
