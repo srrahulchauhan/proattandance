@@ -1138,7 +1138,7 @@ export function App() {
       id: key,
       attendanceId: key,
       shiftSnapshot: lockedShiftSnapshot,
-      markedTime: payload.markedTime || existing?.markedTime || payload.checkIn || payload.checkOut || formatTime12h(now),
+      markedTime: payload.markedTime || existing?.markedTime || formatTime12h(now),
       markedAt: payload.markedAt || existing?.markedAt || nowIso,
       createdAt: existing?.createdAt || nowIso,
       updatedAt: nowIso,
@@ -1191,8 +1191,8 @@ export function App() {
     }
   };
 
-  // One-click Mark / Check-In / Check-Out
-  const handleQuickMark = (empId, dt, status, action = 'mark') => {
+  // One-click attendance marking
+  const handleQuickMark = (empId, dt, status) => {
     const stateNow = appStateRef.current;
     const comp = stateNow.companies.find((c) => c.companyId === currentCompany?.companyId);
     const emp = stateNow.employees.find((e) => e.id === empId);
@@ -1211,34 +1211,8 @@ export function App() {
     const now = new Date();
     const timeNow = formatTime12h(now);
     const nowIso = now.toISOString();
-
-    let nextStatus = status || existing?.status || 'Present';
-    let nextCheckIn = existing?.checkIn || '';
-    let nextCheckOut = existing?.checkOut || '';
-    let toastLabel = '';
-
-    if (action === 'check-in') {
-      nextStatus = 'Present';
-      nextCheckIn = timeNow;
-      toastLabel = `Checked in ${emp.name} at ${timeNow}`;
-    } else if (action === 'check-out') {
-      nextStatus =
-        existing?.status === 'Half Day' || existing?.status === 'Present'
-          ? existing.status
-          : 'Present';
-      nextCheckIn = existing?.checkIn || timeNow;
-      nextCheckOut = timeNow;
-      toastLabel = `Checked out ${emp.name} at ${timeNow}`;
-    } else {
-      if (nextStatus === 'Present' || nextStatus === 'Half Day') {
-        nextCheckIn = existing?.checkIn || timeNow;
-        nextCheckOut = existing?.checkOut || '';
-      } else {
-        nextCheckIn = '';
-        nextCheckOut = '';
-      }
-      toastLabel = `Marked ${nextStatus} for ${emp.name} at ${timeNow}`;
-    }
+    const nextStatus = status || existing?.status || 'Present';
+    const toastLabel = `Marked ${nextStatus} for ${emp.name} at ${timeNow}`;
 
     handleSaveAttendance(
       {
@@ -1246,8 +1220,6 @@ export function App() {
         employeeId: empId,
         date: dt,
         status: nextStatus,
-        checkIn: nextCheckIn,
-        checkOut: nextCheckOut,
         markedTime: timeNow,
         markedAt: nowIso,
         notes: existing?.notes || '',
@@ -1275,7 +1247,6 @@ export function App() {
             const key = `${entry.companyId}_${entry.employeeId}_${entry.date}`;
             const existing = existingMap.get(key);
             const emp = empMap.get(entry.employeeId);
-            const isWorking = entry.status === 'Present' || entry.status === 'Half Day';
             const resolvedShift = emp
               ? getEffectiveShiftForEmployee(emp, entry.date, prev.shifts || [], prev.activeShiftId || '')
               : null;
@@ -1289,8 +1260,6 @@ export function App() {
               id: key,
               attendanceId: key,
               shiftSnapshot: lockedShiftSnapshot,
-              checkIn: isWorking ? existing?.checkIn || timeNow : '',
-              checkOut: isWorking ? existing?.checkOut || '' : '',
               markedTime: existing?.markedTime || timeNow,
               markedAt: existing?.markedAt || nowIso,
               createdAt: existing?.createdAt || nowIso,
@@ -1495,15 +1464,7 @@ export function App() {
                   isTransitioning={isTransitioning}
                   onSelectCompany={handleSelectCompany}
                   onChangeDashboardMonth={handleChangeDashboardMonth}
-                  onQuickMark={(empId, dt, st) =>
-                    handleQuickMark(empId, dt, st, 'mark')
-                  }
-                  onCheckIn={(empId, dt) =>
-                    handleQuickMark(empId, dt, 'Present', 'check-in')
-                  }
-                  onCheckOut={(empId, dt) =>
-                    handleQuickMark(empId, dt, 'Present', 'check-out')
-                  }
+                  onQuickMark={(empId, dt, st) => handleQuickMark(empId, dt, st)}
                   onOpenMarkModal={openMarkModalSafe}
                   onOpenAddEmployee={() =>
                     setEmployeeModal({ isOpen: true, mode: 'add', employee: null })
@@ -1657,15 +1618,7 @@ export function App() {
                   onChangeMonth={setAttendanceMonthKey}
                   todayDate={todayDate}
                   policy={appState.policy}
-                  onQuickMark={(empId, dt, st) =>
-                    handleQuickMark(empId, dt, st, 'mark')
-                  }
-                  onCheckIn={(empId, dt) =>
-                    handleQuickMark(empId, dt, 'Present', 'check-in')
-                  }
-                  onCheckOut={(empId, dt) =>
-                    handleQuickMark(empId, dt, 'Present', 'check-out')
-                  }
+                  onQuickMark={(empId, dt, st) => handleQuickMark(empId, dt, st)}
                   onBulkMark={handleBulkMark}
                   onOpenMarkModal={openMarkModalSafe}
                   onOpenMonthShiftUpdate={(empId, mk) =>

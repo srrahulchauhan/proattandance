@@ -8,8 +8,6 @@ import {
   Edit3,
   FileSpreadsheet,
   History,
-  LogIn,
-  LogOut,
   Moon,
   Plus,
   RefreshCw,
@@ -75,8 +73,6 @@ export function AttendanceView({
   todayDate,
   policy,
   onQuickMark,
-  onCheckIn,
-  onCheckOut,
   onBulkMark,
   onOpenMarkModal,
   onOpenMonthShiftUpdate,
@@ -837,11 +833,11 @@ export function AttendanceView({
                         </div>
                       </div>
 
-                      {(rec.checkIn || rec.checkOut) && (
+                      {rec.markedTime && (
                         <div className="flex justify-between text-xs">
-                          <span className="text-slate-500">Check In / Out</span>
+                          <span className="text-slate-500">Marked Time</span>
                           <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                            {rec.checkIn || '—'} / {rec.checkOut || '—'}
+                            {rec.markedTime}
                           </span>
                         </div>
                       )}
@@ -1025,12 +1021,10 @@ export function AttendanceView({
                       </div>
                     </div>
 
-                    {(record?.checkIn || record?.checkOut) && (
+                    {record?.markedTime && (
                       <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl bg-white px-2.5 py-1.5 text-[10.5px] font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">
                         <span className="truncate">
-                          {record?.checkIn ? `In: ${record.checkIn}` : ''}
-                          {record?.checkIn && record?.checkOut ? ' • ' : ''}
-                          {record?.checkOut ? `Out: ${record.checkOut}` : ''}
+                          Marked: {record.markedTime}
                           {record?.punctualityStatus ? ` • ${record.punctualityStatus}` : ''}
                         </span>
                       </div>
@@ -1038,25 +1032,6 @@ export function AttendanceView({
 
                     {!isCompanyInactive && employee.status === 'Active' && (
                       <>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onCheckIn?.(employee.id, selectedDate)}
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 py-1.5 text-[10.5px] font-extrabold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          >
-                            <LogIn size={11} />
-                            Check In
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => onCheckOut?.(employee.id, selectedDate)}
-                            className="inline-flex items-center justify-center gap-1 rounded-lg border border-blue-200 bg-blue-50 py-1.5 text-[10.5px] font-extrabold text-blue-700 dark:border-blue-800 dark:bg-blue-950/50 dark:text-blue-300"
-                          >
-                            <LogOut size={11} />
-                            Check Out
-                          </button>
-                        </div>
-
                         <div className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700">
                           {CORE_ATTENDANCE_STATUSES.map((st) => {
                             const active = record?.status === st;
@@ -1104,7 +1079,7 @@ export function AttendanceView({
                   Attendance History
                 </h2>
                 <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                  Check-in/out times, saved shifts, status &amp; notes
+                  Marked times, saved shifts, status &amp; notes
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -1346,16 +1321,11 @@ export function AttendanceView({
                             : null;
                           return (
                             <>
-                              {(rec.checkIn || rec.checkOut) && (
+                              {(rec.markedTime || ev.workingMinutes > 0) && (
                                 <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
-                                  {rec.checkIn && (
+                                  {rec.markedTime && (
                                     <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
-                                      In: <strong>{rec.checkIn}</strong>
-                                    </span>
-                                  )}
-                                  {rec.checkOut && (
-                                    <span className="rounded-lg bg-white px-2 py-1 dark:bg-slate-900">
-                                      Out: <strong>{rec.checkOut}</strong>
+                                      Marked: <strong>{rec.markedTime}</strong>
                                     </span>
                                   )}
                                   {ev.workingMinutes > 0 && (
@@ -1436,7 +1406,6 @@ export function AttendanceView({
                         <th className="py-2.5 pr-3">Date &amp; Time</th>
                         <th className="py-2.5 px-3">Employee</th>
                         <th className="py-2.5 px-3">Status</th>
-                        <th className="py-2.5 px-3">Check In / Out</th>
                         <th className="py-2.5 px-3">Hours / OT / Exit</th>
                         <th className="py-2.5 px-3">Saved Shift</th>
                         <th className="py-2.5 pl-3 text-right">Actions</th>
@@ -1458,7 +1427,7 @@ export function AttendanceView({
                                 {formatDisplayDate(rec.date)}
                               </div>
                               <div className="text-[11px] text-slate-500">
-                                {rec.markedTime || rec.checkIn || rec.checkOut || '—'}
+                                {rec.markedTime || '—'}
                               </div>
                             </td>
                             <td className="py-3 px-3">
@@ -1481,14 +1450,6 @@ export function AttendanceView({
                                   </span>
                                 </div>
                               )}
-                            </td>
-                            <td className="py-3 px-3 whitespace-nowrap space-y-0.5 tabular-nums">
-                              <div className="text-slate-700 dark:text-slate-300">
-                                In: <strong>{rec.checkIn || '—'}</strong>
-                              </div>
-                              <div className="text-slate-700 dark:text-slate-300">
-                                Out: <strong>{rec.checkOut || '—'}</strong>
-                              </div>
                             </td>
                             <td className="py-3 px-3 whitespace-nowrap space-y-0.5 tabular-nums">
                               <div className="font-bold text-slate-800 dark:text-slate-200">

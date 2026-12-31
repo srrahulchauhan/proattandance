@@ -532,7 +532,7 @@ export function buildInitialSaaSPreview() {
     (e) => e.companyId === 'COMP001' && e.status === 'Active'
   );
 
-  const buildSeededRecord = (companyId, empId, dateStr, status, checkIn, checkOut, shiftSnap, notes = '') => {
+  const buildSeededRecord = (companyId, empId, dateStr, status, shiftSnap, notes = '') => {
     const base = {
       id: `${companyId}_${empId}_${dateStr}`,
       attendanceId: `${companyId}_${empId}_${dateStr}`,
@@ -540,8 +540,6 @@ export function buildInitialSaaSPreview() {
       employeeId: empId,
       date: dateStr,
       status,
-      checkIn,
-      checkOut,
       shiftSnapshot: { ...shiftSnap },
       notes,
       createdAt: `${dateStr}T09:00:00`,
@@ -557,36 +555,6 @@ export function buildInitialSaaSPreview() {
       overtimeMinutes: ev.overtimeMinutes,
       shortMinutes: ev.shortMinutes,
     };
-  };
-
-  const getTimesForShift = (snap, d, idx, status) => {
-    if (status !== 'Present' && status !== 'Half Day') return { checkIn: '', checkOut: '' };
-    if (snap.shiftId === 'SHIFT002') {
-      // Evening: 02:00 PM – 11:00 PM
-      if (status === 'Half Day') return { checkIn: '02:08 PM', checkOut: '06:30 PM' };
-      if ((d + idx) % 5 === 0) return { checkIn: '02:28 PM', checkOut: '11:10 PM' };
-      if ((d + idx) % 4 === 0) return { checkIn: '01:50 PM', checkOut: '11:55 PM' };
-      return { checkIn: '02:05 PM', checkOut: (d + idx) % 7 === 0 ? '12:05 AM' : '11:05 PM' };
-    }
-    if (snap.shiftId === 'SHIFT003') {
-      // Night (Overnight): 10:00 PM – 07:00 AM
-      if (status === 'Half Day') return { checkIn: '10:05 PM', checkOut: '02:30 AM' };
-      if ((d + idx) % 5 === 0) return { checkIn: '10:30 PM', checkOut: '07:10 AM' };
-      if ((d + idx) % 4 === 0) return { checkIn: '09:48 PM', checkOut: '07:45 AM' };
-      return { checkIn: '10:04 PM', checkOut: (d + idx) % 6 === 0 ? '08:05 AM' : '07:05 AM' };
-    }
-    if (snap.shiftId === 'CSH_EMP004') {
-      // Custom: 10:00 AM – 07:00 PM
-      if (status === 'Half Day') return { checkIn: '10:05 AM', checkOut: '02:30 PM' };
-      if ((d + idx) % 5 === 0) return { checkIn: '10:22 AM', checkOut: '07:00 PM' };
-      if ((d + idx) % 3 === 0) return { checkIn: '09:50 AM', checkOut: '07:50 PM' };
-      return { checkIn: '10:04 AM', checkOut: '07:05 PM' };
-    }
-    // Morning: 09:00 AM – 06:00 PM
-    if (status === 'Half Day') return { checkIn: '09:08 AM', checkOut: '01:35 PM' };
-    if ((d + idx) % 5 === 0) return { checkIn: '09:32 AM', checkOut: '06:00 PM' };
-    if ((d + idx) % 3 === 0) return { checkIn: '08:50 AM', checkOut: d % 2 === 0 ? '07:05 PM' : '06:10 PM' };
-    return { checkIn: '09:06 AM', checkOut: (d + idx) % 6 === 0 ? '07:30 PM' : '06:05 PM' };
   };
 
   // Seed previous month historical attendance for Aptara active employees
@@ -605,8 +573,7 @@ export function buildInitialSaaSPreview() {
       else if (d === 26 && idx === 0) status = 'Holiday';
 
       const snap = emp.id === 'EMP001' && d >= 15 && d <= 28 ? createShiftSnapshot(eveningShift) : empSnap;
-      const { checkIn, checkOut } = getTimesForShift(snap, d, idx, status);
-      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, checkIn, checkOut, snap));
+      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, snap));
     }
   });
 
@@ -627,8 +594,7 @@ export function buildInitialSaaSPreview() {
       else if ((d + idx) % 15 === 0) status = 'Absent';
       else if (d === 4 && idx === 0) status = 'Leave';
 
-      const { checkIn, checkOut } = getTimesForShift(empSnap, d, idx, status);
-      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, checkIn, checkOut, empSnap));
+      attendanceRecords.push(buildSeededRecord('COMP001', emp.id, dateStr, status, empSnap));
     }
   });
 
@@ -910,6 +876,8 @@ export function loadSaaSState() {
           locationCapturedAt: _locAt,
           locationStatus: _locSt,
           locationError: _locErr,
+          checkIn: _checkIn,
+          checkOut: _checkOut,
           checkInLocation: _inLoc,
           checkOutLocation: _outLoc,
           lateByMinutes: _lateBy,

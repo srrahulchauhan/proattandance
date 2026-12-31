@@ -6,8 +6,7 @@ Mobile-responsive Attendance & Daily Salary Management web app built with **Reac
 
 - **One-Click Attendance Marking**: Quickly mark `Present`, `Half Day`, `Absent`, or `Leave` directly from the Dashboard or Attendance Calendar/Roster.
 - **Individual Shift Management**: Configure Morning, Evening, Night (overnight), or Custom shifts independently per employee with Effective From/Until dates and permanent shift change history.
-- **Check-In & Check-Out**: Stamp exact check-in and check-out times with automatic Early / On Time / Late, working hours, overtime, and short working hours calculations.
-- **Attendance History**: Dedicated **History** tab with daily, monthly, yearly, and all-time filters, saved shift snapshots, check-in/out times, and search.
+- **Attendance History**: Dedicated **History** tab with daily, monthly, yearly, and all-time filters, saved shift snapshots, marked times, and search.
 - **Daily, Monthly, Yearly & All-Time Filters**: Filter history and dashboard KPIs effortlessly across any period.
 - **Excel Export (`.xlsx`)**: Export filtered, complete, or employee-wise shift & attendance reports, plus full 13-sheet payroll & attendance workbooks.
 - **Permanent `localStorage` Persistence**: Auto-saves all companies, employees, shifts, attendance records, transactions, and settings across reloads while preserving historical records.

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   Check,
-  Clock,
   Moon,
   Timer,
   Trash2,
@@ -36,8 +35,6 @@ export function AttendanceFormModal({
   const [employeeId, setEmployeeId] = useState(initialEmployeeId || '');
   const [date, setDate] = useState(initialDate || '');
   const [status, setStatus] = useState('Present');
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedShiftId, setSelectedShiftId] = useState('');
   const [lockedSnapshot, setLockedSnapshot] = useState(null);
@@ -62,15 +59,11 @@ export function AttendanceFormModal({
     );
     if (match) {
       setStatus(match.status);
-      setCheckIn(match.checkIn || '');
-      setCheckOut(match.checkOut || '');
       setNotes(match.notes || '');
       setLockedSnapshot(match.shiftSnapshot || null);
       setSelectedShiftId(match.shiftSnapshot?.shiftId || empShift?.shiftId || activeShift?.shiftId || '');
     } else {
       setStatus('Present');
-      setCheckIn(formatTime12h(new Date()));
-      setCheckOut('');
       setNotes('');
       setLockedSnapshot(null);
       setSelectedShiftId(empShift?.shiftId || activeShift?.shiftId || shifts[0]?.shiftId || '');
@@ -122,10 +115,10 @@ export function AttendanceFormModal({
   const liveEval = useMemo(
     () =>
       evaluateAttendanceAgainstShift(
-        { status, checkIn, checkOut, shiftSnapshot: lockedSnapshot },
+        { status, shiftSnapshot: lockedSnapshot },
         effectiveShiftForCalc
       ),
-    [status, checkIn, checkOut, lockedSnapshot, effectiveShiftForCalc]
+    [status, lockedSnapshot, effectiveShiftForCalc]
   );
 
   if (!isOpen) return null;
@@ -148,12 +141,6 @@ export function AttendanceFormModal({
     loadRecordIntoForm(nextEmpId, nextDate);
   };
 
-  const handleStampNow = (field) => {
-    const nowTime = formatTime12h(new Date());
-    if (field === 'checkIn') setCheckIn(nowTime);
-    else setCheckOut(nowTime);
-  };
-
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!employeeId || !date || blocked) return;
@@ -161,10 +148,6 @@ export function AttendanceFormModal({
     const now = new Date();
     const nowIso = now.toISOString();
     const timeNow = formatTime12h(now);
-    const nextCheckIn =
-      status === 'Present' || status === 'Half Day' ? checkIn || timeNow : '';
-    const nextCheckOut =
-      status === 'Present' || status === 'Half Day' ? checkOut : '';
 
     const snapToSave =
       lockedSnapshot ||
@@ -175,8 +158,6 @@ export function AttendanceFormModal({
       employeeId,
       date,
       status,
-      checkIn: nextCheckIn,
-      checkOut: nextCheckOut,
       shiftSnapshot: snapToSave,
       punctualityStatus: liveEval.punctualityStatus,
       earlyByMinutes: liveEval.earlyByMinutes,
@@ -184,8 +165,8 @@ export function AttendanceFormModal({
       workingHours: liveEval.workingHours,
       overtimeMinutes: liveEval.overtimeMinutes,
       shortMinutes: liveEval.shortMinutes,
-      markedTime: nextCheckIn || nextCheckOut || timeNow,
-      markedAt: nowIso,
+      markedTime: existingRecord?.markedTime || timeNow,
+      markedAt: existingRecord?.markedAt || nowIso,
       notes,
     });
   };
@@ -207,7 +188,7 @@ export function AttendanceFormModal({
               {existingRecord ? 'Edit Attendance' : 'Mark Attendance'}
             </h2>
             <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              Saves date, status, shift timing &amp; check-in/out
+              Saves date, status, shift timing &amp; notes
             </p>
           </div>
           <button
@@ -364,55 +345,6 @@ export function AttendanceFormModal({
                     {liveEval.shiftName} • Break: {liveEval.breakDuration}m • Grace: {liveEval.gracePeriod}m (locked to preserve history)
                   </div>
                 )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Check In
-                    </label>
-                    <button
-                      type="button"
-                      disabled={blocked}
-                      onClick={() => handleStampNow('checkIn')}
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-extrabold text-emerald-700 hover:bg-emerald-100 disabled:opacity-50 dark:bg-emerald-950/60 dark:text-emerald-300"
-                    >
-                      <Clock size={10} />
-                      Now
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={checkIn}
-                    onChange={(e) => setCheckIn(e.target.value)}
-                    placeholder="e.g. 09:15 AM"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <div className="mb-1 flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      Check Out
-                    </label>
-                    <button
-                      type="button"
-                      disabled={blocked}
-                      onClick={() => handleStampNow('checkOut')}
-                      className="inline-flex items-center gap-1 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 hover:bg-blue-100 disabled:opacity-50 dark:bg-blue-950/60 dark:text-blue-300"
-                    >
-                      <Clock size={10} />
-                      Now
-                    </button>
-                  </div>
-                  <input
-                    type="text"
-                    value={checkOut}
-                    onChange={(e) => setCheckOut(e.target.value)}
-                    placeholder="e.g. 06:00 PM"
-                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                  />
-                </div>
               </div>
 
               {/* Live Shift Auto-Calculation Summary */}

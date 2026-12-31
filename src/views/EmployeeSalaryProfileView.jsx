@@ -719,11 +719,9 @@ export function EmployeeSalaryProfileView({
                       </div>
 
                       <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums">
-                        {(row.checkIn || row.checkOut || row.markedTime) && (
+                        {row.markedTime && (
                           <span className="rounded-lg bg-white px-2 py-1 text-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                            {row.checkIn || row.checkOut
-                              ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
-                              : row.markedTime}
+                            Marked: {row.markedTime}
                           </span>
                         )}
                         {pMeta && (
@@ -780,7 +778,7 @@ export function EmployeeSalaryProfileView({
                       <th className="py-2.5 pr-3">Date</th>
                       <th className="py-2.5 px-3">Status</th>
                       <th className="py-2.5 px-3">Saved Shift</th>
-                      <th className="py-2.5 px-3">Check In / Out</th>
+                      <th className="py-2.5 px-3">Marked Time</th>
                       <th className="py-2.5 px-3">Hours / OT</th>
                       <th className="py-2.5 px-3">Earned</th>
                       <th className="py-2.5 px-3">Payment</th>
@@ -833,9 +831,7 @@ export function EmployeeSalaryProfileView({
                           </td>
                           <td className="py-3 px-3 text-xs">
                             <div className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                              {row.checkIn || row.checkOut
-                                ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
-                                : row.markedTime || '—'}
+                              {row.markedTime || '—'}
                             </div>
                             {(row.earlyCheckoutMinutes || 0) > 0 && (
                               <div className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">

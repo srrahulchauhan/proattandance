@@ -744,7 +744,7 @@ export function CompleteShiftUpdateModal({
               <div className="flex items-start gap-2 rounded-2xl bg-slate-50 p-3 text-[11px] font-semibold text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
                 <Lock size={14} className="mt-0.5 shrink-0 text-emerald-600" />
                 <span>
-                  Original <strong>punch-in &amp; punch-out times remain unchanged</strong>. No existing attendance records will be deleted. You will confirm all recalculated numbers on the next step.
+                  Original <strong>marked times &amp; notes remain unchanged</strong>. No existing attendance records will be deleted. You will confirm all recalculated numbers on the next step.
                 </span>
               </div>
             </form>
@@ -939,17 +939,14 @@ export function CompleteShiftUpdateModal({
                                       : row.after.status}
                                   </span>
                                 </div>
-                                <div className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 tabular-nums">
-                                  <Lock size={10} className="text-emerald-600 shrink-0" />
-                                  <span>
-                                    {row.checkIn || '—'} → {row.checkOut || '—'}
-                                  </span>
-                                  <span className="ml-auto font-bold text-slate-800 dark:text-slate-200">
-                                    {row.after.workingMinutes > 0
-                                      ? formatDurationHM(row.after.workingMinutes)
-                                      : '—'}
-                                  </span>
-                                </div>
+                                {row.after.workingMinutes > 0 && (
+                                  <div className="flex items-center justify-between text-slate-600 dark:text-slate-300 tabular-nums">
+                                    <span>Worked Hours</span>
+                                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                                      {formatDurationHM(row.after.workingMinutes)}
+                                    </span>
+                                  </div>
+                                )}
                                 <div className="flex flex-wrap gap-1.5">
                                   {row.after.punctualityStatus && (
                                     <span className="rounded bg-white px-1.5 py-0.5 font-bold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
@@ -981,11 +978,10 @@ export function CompleteShiftUpdateModal({
 
                         {/* Desktop Table */}
                         <div className="hidden md:block max-h-64 overflow-auto rounded-2xl border border-slate-200/80 dark:border-slate-800">
-                          <table className="w-full min-w-[660px] text-left text-[11.5px]">
+                          <table className="w-full min-w-[560px] text-left text-[11.5px]">
                             <thead className="sticky top-0 bg-slate-100 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                               <tr>
                                 <th className="py-2 px-3">Date</th>
-                                <th className="py-2 px-3">Original Punch (Locked)</th>
                                 <th className="py-2 px-3">Status</th>
                                 <th className="py-2 px-3">Arrival</th>
                                 <th className="py-2 px-3">Early Exit</th>
@@ -997,12 +993,6 @@ export function CompleteShiftUpdateModal({
                                 <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                                   <td className="py-2 px-3 font-bold text-slate-800 dark:text-white whitespace-nowrap">
                                     {formatDisplayDate(row.date)}
-                                  </td>
-                                  <td className="py-2 px-3 whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">
-                                    <span className="inline-flex items-center gap-1">
-                                      <Lock size={11} className="text-emerald-600 shrink-0" />
-                                      {row.checkIn || '—'} → {row.checkOut || '—'}
-                                    </span>
                                   </td>
                                   <td className="py-2 px-3 whitespace-nowrap">
                                     {row.statusChanged ? (
@@ -1097,7 +1087,7 @@ export function CompleteShiftUpdateModal({
                     <ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />
                     <div>
                       Confirming will immediately apply these recalculated values across{' '}
-                      <strong>Dashboard cards, Charts, Attendance Ledger, Reports &amp; Excel Exports</strong>, preserve all original punch-in/out times, keep all records intact, and log this change in Shift History.
+                      <strong>Dashboard cards, Charts, Attendance Ledger, Reports &amp; Excel Exports</strong>, preserve all marked times, keep all records intact, and log this change in Shift History.
                     </div>
                   </div>
                 </>

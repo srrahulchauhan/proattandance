@@ -1023,11 +1023,8 @@ export function previewOrRecalculateMonthShift({
     const beforeShift = rec.shiftSnapshot || fallbackShift || employee?.assignedShift || null;
     const beforeEv = evaluateAttendanceAgainstShift(rec, beforeShift);
 
-    const hasBothPunches =
-      parseTimeToMinutes(rec.checkIn) !== null && parseTimeToMinutes(rec.checkOut) !== null;
     const canRecalcStatus =
       recalculateStatus &&
-      hasBothPunches &&
       (rec.status === 'Present' ||
         rec.status === 'Half Day' ||
         rec.status === 'Late' ||
@@ -1053,14 +1050,12 @@ export function previewOrRecalculateMonthShift({
 
     const updatedRec = {
       ...rec,
-      // Strictly preserve original identity, dates, punch-in, punch-out, markedTime, notes
+      // Strictly preserve original identity, dates, markedTime, notes
       id: rec.id,
       attendanceId: rec.attendanceId,
       companyId: rec.companyId,
       employeeId: rec.employeeId,
       date: rec.date,
-      checkIn: rec.checkIn,
-      checkOut: rec.checkOut,
       markedTime: rec.markedTime,
       markedAt: rec.markedAt,
       createdAt: rec.createdAt,
@@ -1105,8 +1100,6 @@ export function previewOrRecalculateMonthShift({
     changedRecords.push({
       id: rec.id,
       date: rec.date,
-      checkIn: rec.checkIn,
-      checkOut: rec.checkOut,
       before: {
         status: rec.status === 'Late' ? 'Present' : rec.status,
         shiftName: beforeEv.shiftName,
