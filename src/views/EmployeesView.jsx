@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
-  AlarmClock,
+  CheckCircle2,
   Clock,
   Edit3,
   Eye,
@@ -234,7 +234,13 @@ export function EmployeesView({
                     </div>
                     <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                       Today:{' '}
-                      <strong className="text-slate-900 dark:text-white">
+                      <strong
+                        className={
+                          todayRec?.status === 'Present'
+                            ? 'text-green-600 dark:text-green-400'
+                            : 'text-slate-900 dark:text-white'
+                        }
+                      >
                         {todayRec ? todayRec.status : 'Unmarked'}
                       </strong>
                     </span>
@@ -256,15 +262,38 @@ export function EmployeesView({
                   </div>
                 </div>
 
+                {/* Attendance Percentage Progress Strip */}
+                <div className="mt-2.5 rounded-xl bg-green-50/70 px-2.5 py-2 border border-green-100 dark:border-green-900/50 dark:bg-green-950/30">
+                  <div className="mb-1 flex items-center justify-between gap-2 text-[10.5px] font-bold">
+                    <span className="text-green-800 dark:text-green-300">Attendance</span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
+                        (monthSummary.attendancePct || 0) >= 100
+                          ? 'bg-green-600 text-white'
+                          : 'text-green-700 dark:text-green-300'
+                      }`}
+                    >
+                      {monthSummary.attendancePct || 0}%
+                      {(monthSummary.attendancePct || 0) >= 100 ? ' Full' : ''}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-green-200/60 dark:bg-green-900/50">
+                    <div
+                      style={{ width: `${Math.min(100, monthSummary.attendancePct || 0)}%` }}
+                      className="h-full rounded-full bg-green-600 transition-[width] duration-500 ease-out"
+                    />
+                  </div>
+                </div>
+
                 {/* Shift Attendance Metrics */}
-                <div className="mt-2.5 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
+                <div className="mt-2 grid grid-cols-3 gap-1.5 rounded-xl bg-slate-50 p-2 text-center border border-slate-100 dark:border-slate-800 dark:bg-slate-800/70">
                   <div>
-                    <div className="text-[10.5px] font-medium text-orange-600 dark:text-orange-400">
-                      Late
+                    <div className="text-[10.5px] font-medium text-green-600 dark:text-green-400">
+                      Present
                     </div>
-                    <div className="inline-flex items-center gap-0.5 text-xs font-extrabold text-slate-900 dark:text-white">
-                      <AlarmClock size={12} className="text-orange-500" />
-                      {monthSummary.lateCount || 0}
+                    <div className="inline-flex items-center gap-0.5 text-xs font-extrabold text-green-700 dark:text-green-300">
+                      <CheckCircle2 size={12} className="text-green-600 dark:text-green-400" />
+                      {monthSummary.presentDays || 0}
                     </div>
                   </div>
                   <div className="border-x border-slate-200 dark:border-slate-700">
@@ -279,7 +308,7 @@ export function EmployeesView({
                     <div className="text-[10.5px] font-medium text-indigo-600 dark:text-indigo-400">
                       Overtime
                     </div>
-                    <div className="text-xs font-extrabold text-emerald-600 tabular-nums">
+                    <div className="text-xs font-extrabold text-green-600 dark:text-green-400 tabular-nums">
                       {formatDurationHM(monthSummary.totalOvertimeMinutes || 0)}
                     </div>
                   </div>

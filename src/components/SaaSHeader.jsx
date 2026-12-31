@@ -60,7 +60,7 @@ export function SaaSHeader({
           <button
             type="button"
             onClick={onToggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700 active:scale-95"
+            className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-300 dark:hover:bg-slate-700 active:scale-95"
             aria-label="Toggle Light/Dark Mode"
             title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
@@ -74,7 +74,7 @@ export function SaaSHeader({
                 setNotifOpen((n) => !n);
                 onClearNotifications?.();
               }}
-              className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 active:scale-95"
+              className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 active:scale-95"
               aria-label="Notifications"
             >
               <Bell size={16} />
@@ -86,7 +86,7 @@ export function SaaSHeader({
             </button>
 
             {notifOpen && (
-              <div className="absolute right-0 mt-2 w-72 z-50 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
+              <div className="absolute right-0 mt-2 w-[min(90vw,18rem)] z-50 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xl dark:border-slate-700 dark:bg-slate-800">
                 <div className="mb-2 flex items-center justify-between text-xs font-extrabold text-slate-900 dark:text-white">
                   <span>Live Payroll Alerts</span>
                   <button
@@ -113,7 +113,7 @@ export function SaaSHeader({
           <button
             type="button"
             onClick={() => onNavigate('settings')}
-            className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 active:scale-95"
+            className="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 active:scale-95"
             aria-label="Settings"
           >
             <Settings size={16} />
@@ -122,7 +122,7 @@ export function SaaSHeader({
           <button
             type="button"
             onClick={() => onNavigate('companies')}
-            className="flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-2.5 sm:px-3 text-xs font-extrabold text-white shadow-sm active:scale-95"
+            className="flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-3 text-xs font-extrabold text-white shadow-sm active:scale-95"
           >
             <User size={14} />
             <span className="hidden sm:inline">Profile</span>

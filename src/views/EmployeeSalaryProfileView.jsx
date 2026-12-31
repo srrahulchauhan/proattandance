@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlarmClock,
   ArrowLeft,
   ArrowRight,
   Calendar,
@@ -368,8 +367,19 @@ export function EmployeeSalaryProfileView({
               </div>
               <div>
                 <div className="text-[11px] text-blue-100">Attendance %</div>
-                <div className="text-sm sm:text-base font-extrabold">
-                  {summary.attendancePct}%
+                <div className="mt-0.5 flex items-center gap-1.5 text-sm sm:text-base font-extrabold text-green-300">
+                  <span>{summary.attendancePct}%</span>
+                  {(summary.attendancePct || 0) >= 100 && (
+                    <span className="rounded-full bg-green-500 px-1.5 py-0.5 text-[9.5px] font-extrabold text-white">
+                      Full
+                    </span>
+                  )}
+                </div>
+                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/20">
+                  <div
+                    style={{ width: `${Math.min(100, summary.attendancePct || 0)}%` }}
+                    className="h-full rounded-full bg-green-400 transition-[width] duration-500"
+                  />
                 </div>
               </div>
             </div>
@@ -377,7 +387,7 @@ export function EmployeeSalaryProfileView({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
             {[
-              { status: 'Present', count: summary.presentDays, label: 'Present', icon: CheckCircle2, cls: 'border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:border-emerald-900 dark:text-emerald-300' },
+              { status: 'Present', count: summary.presentDays, label: 'Present', icon: CheckCircle2, cls: 'border-green-200/80 bg-green-50 text-green-700 dark:bg-green-950/40 dark:border-green-800 dark:text-green-300' },
               { status: 'Half Day', count: summary.halfDays, label: 'Half Day', icon: Clock, cls: 'border-amber-200/70 bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-300' },
               { status: 'Absent', count: summary.absentDays, label: 'Absent', icon: UserX, cls: 'border-red-200/70 bg-red-50 text-red-700 dark:bg-red-950/40 dark:border-red-900 dark:text-red-300' },
               { status: 'Leave', count: summary.leaveDays, label: 'Leaves', icon: CalendarCheck, cls: 'border-violet-200/70 bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:border-violet-900 dark:text-violet-300' },
@@ -538,13 +548,39 @@ export function EmployeeSalaryProfileView({
                   {summary.attendancePct}% rate
                 </div>
               </div>
-              <div className="rounded-2xl bg-orange-50 p-3 dark:bg-orange-950/40">
-                <div className="text-[10.5px] font-bold uppercase text-orange-600/80 dark:text-orange-400">
-                  Late Entry
+              <div
+                className={`rounded-2xl p-3 ${
+                  (summary.attendancePct || 0) >= 100
+                    ? 'bg-green-600 text-white shadow-xs'
+                    : 'bg-green-50 dark:bg-green-950/40'
+                }`}
+              >
+                <div
+                  className={`text-[10.5px] font-bold uppercase ${
+                    (summary.attendancePct || 0) >= 100
+                      ? 'text-green-100'
+                      : 'text-green-700/80 dark:text-green-400'
+                  }`}
+                >
+                  Attendance %
                 </div>
-                <div className="mt-1 flex items-center justify-center gap-1 text-base font-extrabold text-orange-700 dark:text-orange-300">
-                  <AlarmClock size={14} />
-                  {summary.lateCount || 0}
+                <div
+                  className={`mt-1 flex items-center justify-center gap-1 text-base font-extrabold tabular-nums ${
+                    (summary.attendancePct || 0) >= 100
+                      ? 'text-white'
+                      : 'text-green-700 dark:text-green-300'
+                  }`}
+                >
+                  <CheckCircle2 size={14} />
+                  {summary.attendancePct || 0}%
+                </div>
+                <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
+                  <div
+                    style={{ width: `${Math.min(100, summary.attendancePct || 0)}%` }}
+                    className={`h-full rounded-full ${
+                      (summary.attendancePct || 0) >= 100 ? 'bg-white' : 'bg-green-600'
+                    }`}
+                  />
                 </div>
               </div>
               <div className="rounded-2xl bg-rose-50 p-3 dark:bg-rose-950/40">
@@ -651,122 +687,204 @@ export function EmployeeSalaryProfileView({
               No attendance records for {formatMonthLabel(monthKey)}.
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
-                <thead>
-                  <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
-                    <th className="py-2.5 pr-3">Date</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Saved Shift</th>
-                    <th className="py-2.5 px-3">Check In / Out</th>
-                    <th className="py-2.5 px-3">Hours / OT</th>
-                    <th className="py-2.5 px-3">Earned</th>
-                    <th className="py-2.5 px-3">Payment</th>
-                    <th className="py-2.5 pl-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {rows.map((row) => {
-                    const meta = STATUS_META[row.status] || STATUS_META.Present;
-                    const pMeta = row.punctualityStatus
-                      ? PUNCTUALITY_META[row.punctualityStatus] || PUNCTUALITY_META['On Time']
-                      : null;
-                    return (
-                      <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="py-3 pr-3 font-bold text-slate-800 dark:text-white whitespace-nowrap">
-                          {formatDisplayDate(row.date)}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap space-y-1">
-                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}>
-                            {row.status}
-                          </span>
-                          {pMeta && (
-                            <div>
-                              <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>
-                                {row.punctualityStatus}
-                                {row.isLate && row.lateByMinutes > 0
-                                  ? ` +${row.lateByMinutes}m`
-                                  : row.isEarly && row.earlyByMinutes > 0
-                                  ? ` -${row.earlyByMinutes}m`
-                                  : ''}
-                              </span>
-                            </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 whitespace-nowrap text-xs">
-                          <div className="font-bold text-slate-800 dark:text-slate-200">
+            <>
+              {/* Mobile Ledger Cards (< md) */}
+              <div className="space-y-2.5 md:hidden">
+                {rows.map((row) => {
+                  const meta = STATUS_META[row.status] || STATUS_META.Present;
+                  const pMeta = row.punctualityStatus
+                    ? PUNCTUALITY_META[row.punctualityStatus] || PUNCTUALITY_META['On Time']
+                    : null;
+                  return (
+                    <div
+                      key={row.id}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2 dark:border-slate-800 dark:bg-slate-800/60"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-sm font-extrabold text-slate-900 dark:text-white">
+                            {formatDisplayDate(row.date)}
+                          </div>
+                          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
                             {row.shiftName || 'Standard Shift'}
-                            {row.isOvernight && (
-                              <span className="ml-1 rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                                Night
-                              </span>
-                            )}
+                            {row.shiftTiming ? ` • ${row.shiftTiming}` : ''}
                           </div>
-                          <div className="text-[10.5px] text-slate-500">
-                            {row.shiftTiming || ''}
-                          </div>
-                          {row.recalculatedAt && (
-                            <span className="mt-0.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-                              Recalculated
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-xs">
-                          <div className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        </div>
+                        <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-extrabold ${meta.badge}`}>
+                          {row.status}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tabular-nums">
+                        {(row.checkIn || row.checkOut || row.markedTime) && (
+                          <span className="rounded-lg bg-white px-2 py-1 text-slate-700 dark:bg-slate-900 dark:text-slate-300">
                             {row.checkIn || row.checkOut
                               ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
-                              : row.markedTime || '—'}
-                          </div>
-                          {(row.earlyCheckoutMinutes || 0) > 0 && (
-                            <div className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
-                              <LogOut size={9} />
-                              Early Exit -{row.earlyCheckoutMinutes}m
+                              : row.markedTime}
+                          </span>
+                        )}
+                        {pMeta && (
+                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>
+                            {row.punctualityStatus}
+                            {row.isEarly && row.earlyByMinutes > 0
+                              ? ` -${row.earlyByMinutes}m`
+                              : ''}
+                          </span>
+                        )}
+                        {row.workingMinutes > 0 && (
+                          <span className="rounded-lg bg-blue-50 px-2 py-0.5 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                            {formatDurationHM(row.workingMinutes)}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 border-t border-slate-200/70 pt-2 dark:border-slate-700">
+                        <div className="text-xs font-extrabold text-green-600 dark:text-green-400">
+                          {formatCurrency(row.earnedAmount)}{' '}
+                          <span className="text-[11px] font-semibold text-slate-500">
+                            • {row.paymentStatus}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => onOpenMarkModal(employee.id, row.date)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600 dark:border-slate-700 dark:bg-slate-900"
+                            aria-label="Edit attendance"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteAttendance(row.id)}
+                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 bg-white text-red-600 dark:bg-slate-900"
+                            aria-label="Delete attendance"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table (>= md) */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full min-w-[820px] text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
+                      <th className="py-2.5 pr-3">Date</th>
+                      <th className="py-2.5 px-3">Status</th>
+                      <th className="py-2.5 px-3">Saved Shift</th>
+                      <th className="py-2.5 px-3">Check In / Out</th>
+                      <th className="py-2.5 px-3">Hours / OT</th>
+                      <th className="py-2.5 px-3">Earned</th>
+                      <th className="py-2.5 px-3">Payment</th>
+                      <th className="py-2.5 pl-3 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {rows.map((row) => {
+                      const meta = STATUS_META[row.status] || STATUS_META.Present;
+                      const pMeta = row.punctualityStatus
+                        ? PUNCTUALITY_META[row.punctualityStatus] || PUNCTUALITY_META['On Time']
+                        : null;
+                      return (
+                        <tr key={row.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="py-3 pr-3 font-bold text-slate-800 dark:text-white whitespace-nowrap">
+                            {formatDisplayDate(row.date)}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap space-y-1">
+                            <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${meta.badge}`}>
+                              {row.status}
+                            </span>
+                            {pMeta && (
+                              <div>
+                                <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>
+                                  {row.punctualityStatus}
+                                  {row.isEarly && row.earlyByMinutes > 0
+                                    ? ` -${row.earlyByMinutes}m`
+                                    : ''}
+                                </span>
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 whitespace-nowrap text-xs">
+                            <div className="font-bold text-slate-800 dark:text-slate-200">
+                              {row.shiftName || 'Standard Shift'}
+                              {row.isOvernight && (
+                                <span className="ml-1 rounded bg-indigo-50 px-1 py-0.5 text-[9px] font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                  Night
+                                </span>
+                              )}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 text-xs whitespace-nowrap">
-                          <div className="font-bold text-slate-800 dark:text-slate-200">
-                            {row.workingMinutes > 0 ? formatDurationHM(row.workingMinutes) : '—'}
-                          </div>
-                          {row.overtimeMinutes > 0 && (
-                            <div className="text-[10.5px] font-bold text-emerald-600">
-                              OT +{formatDurationHM(row.overtimeMinutes)}
+                            <div className="text-[10.5px] text-slate-500">
+                              {row.shiftTiming || ''}
                             </div>
-                          )}
-                          {row.shortMinutes > 0 && (
-                            <div className="text-[10.5px] font-bold text-amber-600">
-                              Short -{formatDurationHM(row.shortMinutes)}
+                            {row.recalculatedAt && (
+                              <span className="mt-0.5 inline-block rounded bg-indigo-50 px-1.5 py-0.5 text-[9.5px] font-bold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                Recalculated
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-xs">
+                            <div className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                              {row.checkIn || row.checkOut
+                                ? `${row.checkIn || '—'} → ${row.checkOut || '—'}`
+                                : row.markedTime || '—'}
                             </div>
-                          )}
-                        </td>
-                        <td className="py-3 px-3 font-extrabold text-emerald-600 whitespace-nowrap">
-                          {formatCurrency(row.earnedAmount)}
-                        </td>
-                        <td className="py-3 px-3 font-bold text-xs whitespace-nowrap">{row.paymentStatus}</td>
-                        <td className="py-3 pl-3 text-right whitespace-nowrap">
-                          <div className="inline-flex gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => onOpenMarkModal(employee.id, row.date)}
-                              className="rounded-lg border border-slate-200 p-1.5 text-blue-600 dark:border-slate-700"
-                            >
-                              <Edit3 size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onDeleteAttendance(row.id)}
-                              className="rounded-lg border border-red-200 p-1.5 text-red-600"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                            {(row.earlyCheckoutMinutes || 0) > 0 && (
+                              <div className="mt-0.5 inline-flex items-center gap-0.5 rounded bg-rose-50 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">
+                                <LogOut size={9} />
+                                Early Exit -{row.earlyCheckoutMinutes}m
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 text-xs whitespace-nowrap">
+                            <div className="font-bold text-slate-800 dark:text-slate-200">
+                              {row.workingMinutes > 0 ? formatDurationHM(row.workingMinutes) : '—'}
+                            </div>
+                            {row.overtimeMinutes > 0 && (
+                              <div className="text-[10.5px] font-bold text-green-600 dark:text-green-400">
+                                OT +{formatDurationHM(row.overtimeMinutes)}
+                              </div>
+                            )}
+                            {row.shortMinutes > 0 && (
+                              <div className="text-[10.5px] font-bold text-amber-600">
+                                Short -{formatDurationHM(row.shortMinutes)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3 px-3 font-extrabold text-green-600 dark:text-green-400 whitespace-nowrap">
+                            {formatCurrency(row.earnedAmount)}
+                          </td>
+                          <td className="py-3 px-3 font-bold text-xs whitespace-nowrap">{row.paymentStatus}</td>
+                          <td className="py-3 pl-3 text-right whitespace-nowrap">
+                            <div className="inline-flex gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => onOpenMarkModal(employee.id, row.date)}
+                                className="rounded-lg border border-slate-200 p-1.5 text-blue-600 dark:border-slate-700"
+                              >
+                                <Edit3 size={13} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onDeleteAttendance(row.id)}
+                                className="rounded-lg border border-red-200 p-1.5 text-red-600"
+                              >
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           );
         })()}
 

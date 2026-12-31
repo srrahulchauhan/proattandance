@@ -788,15 +788,8 @@ export function CompleteShiftUpdateModal({
                   </div>
 
                   {/* Before vs After KPI Comparison Grid */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {[
-                      {
-                        label: 'Late Entry',
-                        before: recalcPreview.before.lateCount,
-                        after: recalcPreview.after.lateCount,
-                        higherIsGood: false,
-                        sub: `${recalcPreview.after.totalLateMinutes}m total`,
-                      },
                       {
                         label: 'Early Exit',
                         before: recalcPreview.before.earlyExitCount,
@@ -963,7 +956,6 @@ export function CompleteShiftUpdateModal({
                                       In: {row.before.punctualityStatus || '—'} →{' '}
                                       <strong>
                                         {row.after.punctualityStatus}
-                                        {row.after.lateByMinutes > 0 ? ` +${row.after.lateByMinutes}m` : ''}
                                       </strong>
                                     </span>
                                   )}
@@ -995,7 +987,7 @@ export function CompleteShiftUpdateModal({
                                 <th className="py-2 px-3">Date</th>
                                 <th className="py-2 px-3">Original Punch (Locked)</th>
                                 <th className="py-2 px-3">Status</th>
-                                <th className="py-2 px-3">Late Entry</th>
+                                <th className="py-2 px-3">Arrival</th>
                                 <th className="py-2 px-3">Early Exit</th>
                                 <th className="py-2 px-3">Hours / OT</th>
                               </tr>
@@ -1032,28 +1024,15 @@ export function CompleteShiftUpdateModal({
                                       <span className="inline-flex items-center gap-1 font-bold">
                                         <span className="text-slate-400 line-through">
                                           {row.before.punctualityStatus || '—'}
-                                          {row.before.lateByMinutes > 0
-                                            ? ` +${row.before.lateByMinutes}m`
-                                            : ''}
                                         </span>
                                         <ArrowRight size={10} className="text-slate-400" />
-                                        <span
-                                          className={
-                                            row.after.punctualityStatus === 'Late'
-                                              ? 'text-orange-600'
-                                              : 'text-emerald-600'
-                                          }
-                                        >
+                                        <span className="text-green-600">
                                           {row.after.punctualityStatus || '—'}
-                                          {row.after.lateByMinutes > 0
-                                            ? ` +${row.after.lateByMinutes}m`
-                                            : ''}
                                         </span>
                                       </span>
                                     ) : (
                                       <span className="text-slate-500">
                                         {row.after.punctualityStatus || '—'}
-                                        {row.after.lateByMinutes > 0 ? ` +${row.after.lateByMinutes}m` : ''}
                                       </span>
                                     )}
                                   </td>

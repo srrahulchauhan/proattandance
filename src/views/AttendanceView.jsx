@@ -366,28 +366,34 @@ export function AttendanceView({
           <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
             Attendance Management — {currentCompany?.name}
           </h1>
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-            Month: {companyMonthStats.attendancePercentage}% • Year {year}:{' '}
-            {companyYearStats.attendancePercentage}% ({companyYearStats.totalPresentDays}{' '}
-            Present, {companyYearStats.halfDayAttendance} Half,{' '}
+          <p className="mt-0.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            Month:{' '}
+            <strong className="text-green-600 dark:text-green-400">
+              {companyMonthStats.attendancePercentage}%
+            </strong>{' '}
+            • Year {year}:{' '}
+            <strong className="text-green-600 dark:text-green-400">
+              {companyYearStats.attendancePercentage}%
+            </strong>{' '}
+            ({companyYearStats.totalPresentDays} Present, {companyYearStats.halfDayAttendance} Half,{' '}
             {companyYearStats.totalAbsentDays} Absent)
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full sm:w-auto items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
           <button
             type="button"
             onClick={() => onOpenMonthShiftUpdate?.(selectedEmployee?.id || '', monthKey)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
+            className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-300"
           >
             <RefreshCw size={13} />
-            Update Month Shift
+            Update Shift
           </button>
           {[
-            { id: 'calendar', label: 'Calendar & Roster' },
+            { id: 'calendar', label: 'Calendar' },
             { id: 'history', label: 'History', icon: History },
             { id: 'bulk', label: 'Bulk Mark' },
-            { id: 'analytics', label: 'Employee Chart' },
+            { id: 'analytics', label: 'Chart' },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -395,7 +401,7 @@ export function AttendanceView({
                 key={t.id}
                 type="button"
                 onClick={() => setSubTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition ${
+                className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition active:scale-95 ${
                   subTab === t.id
                     ? 'bg-blue-600 text-white shadow-sm'
                     : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
@@ -422,12 +428,12 @@ export function AttendanceView({
       {subTab === 'calendar' && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-7 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="lg:col-span-7 rounded-3xl border border-slate-200/80 bg-white p-3.5 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                 <select
                   value={selectedEmployee?.id || ''}
                   onChange={(e) => onSelectEmployeeId(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                  className="min-h-[40px] max-w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:text-sm font-bold dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                 >
                   {companyEmployees.map((emp) => (
                     <option key={emp.id} value={emp.id}>
@@ -444,11 +450,12 @@ export function AttendanceView({
                       onChangeMonth(next);
                       setSelectedDate(`${next}-01`);
                     }}
-                    className="rounded-xl border border-slate-200 p-2 dark:border-slate-700"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+                    aria-label="Previous Month"
                   >
                     <ChevronLeft size={16} />
                   </button>
-                  <span className="px-2 text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">
+                  <span className="px-2 text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white whitespace-nowrap">
                     {formatMonthLabel(monthKey)}
                   </span>
                   <button
@@ -458,16 +465,17 @@ export function AttendanceView({
                       onChangeMonth(next);
                       setSelectedDate(`${next}-01`);
                     }}
-                    className="rounded-xl border border-slate-200 p-2 dark:border-slate-700"
+                    className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700"
+                    aria-label="Next Month"
                   >
                     <ChevronRight size={16} />
                   </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center">
+              <div className="grid grid-cols-7 gap-1 sm:gap-2 text-center">
                 {WEEKDAYS.map((wd) => (
-                  <div key={wd} className="pb-1 text-[11px] font-bold uppercase text-slate-400">
+                  <div key={wd} className="pb-1 text-[10px] sm:text-[11px] font-bold uppercase text-slate-400">
                     {wd}
                   </div>
                 ))}
@@ -482,8 +490,7 @@ export function AttendanceView({
                     cell.inCurrentMonth && !rec && isDateWeeklyOffForShift(weekdayName, cellShift);
                   const isSel = cell.date === selectedDate;
 
-                  // Exact requested color coding:
-                  // Green = Present, Red = Absent, Orange = Late, Blue = Weekly Off, Purple = Holiday, Grey = Not Marked
+                  // Green = Present, Amber = Half Day, Red = Absent, Blue = Weekly Off, Purple = Holiday, Grey = Not Marked
                   let tileCls =
                     'bg-slate-100/80 text-slate-600 border-slate-200/70 hover:bg-slate-200/70 dark:bg-slate-800/70 dark:text-slate-300 dark:border-slate-700';
                   let dotColor = '#94A3B8';
@@ -501,12 +508,9 @@ export function AttendanceView({
                     } else if (rec.status === 'Weekly Off') {
                       tileCls = 'bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-900';
                       dotColor = '#3B82F6';
-                    } else if (rec.isLate || rec.status === 'Late') {
-                      tileCls = 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-900';
-                      dotColor = '#F97316';
-                    } else if (rec.status === 'Present') {
-                      tileCls = 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900';
-                      dotColor = '#10B981';
+                    } else if (rec.status === 'Present' || rec.status === 'Late') {
+                      tileCls = 'bg-green-50 text-green-700 border-green-200 hover:bg-green-100 dark:bg-green-950/50 dark:text-green-300 dark:border-green-800';
+                      dotColor = '#16A34A';
                     } else if (rec.status === 'Half Day') {
                       tileCls = 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900';
                       dotColor = '#F59E0B';
@@ -525,7 +529,7 @@ export function AttendanceView({
                       type="button"
                       disabled={!cell.inCurrentMonth}
                       onClick={() => cell.inCurrentMonth && setSelectedDate(cell.date)}
-                      className={`flex flex-col items-center justify-center rounded-2xl border py-2 sm:py-2.5 text-xs sm:text-sm font-extrabold transition active:scale-95 ${tileCls} ${
+                      className={`flex min-h-[42px] sm:min-h-[48px] flex-col items-center justify-center rounded-xl sm:rounded-2xl border py-1.5 sm:py-2.5 text-xs sm:text-sm font-extrabold transition active:scale-95 ${tileCls} ${
                         isSel ? 'ring-2 ring-blue-600 ring-offset-1 dark:ring-offset-slate-900 shadow-sm' : ''
                       }`}
                     >
@@ -542,9 +546,9 @@ export function AttendanceView({
               {/* Color Legend */}
               <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5 border-t border-slate-100 pt-3 text-[11px] font-bold text-slate-600 dark:border-slate-800 dark:text-slate-300">
                 {[
-                  { label: 'Present', color: '#10B981' },
+                  { label: 'Present', color: '#16A34A' },
+                  { label: 'Half Day', color: '#F59E0B' },
                   { label: 'Absent', color: '#EF4444' },
-                  { label: 'Late', color: '#F97316' },
                   { label: 'Weekly Off', color: '#3B82F6' },
                   { label: 'Holiday', color: '#9333EA' },
                   { label: 'Not Marked', color: '#94A3B8' },
@@ -561,7 +565,7 @@ export function AttendanceView({
             </div>
 
             <div className="lg:col-span-5 space-y-4">
-              <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="text-xs font-bold uppercase text-blue-600">
@@ -575,7 +579,7 @@ export function AttendanceView({
                     <button
                       type="button"
                       onClick={() => onOpenMarkModal(selectedEmployee?.id, selectedDate)}
-                      className="inline-flex items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white"
+                      className="inline-flex min-h-[38px] items-center gap-1 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white active:scale-95 transition"
                     >
                       <Plus size={14} />
                       Mark / Edit
@@ -623,20 +627,19 @@ export function AttendanceView({
                   const pMeta = rec.punctualityStatus
                     ? PUNCTUALITY_META[rec.punctualityStatus] || PUNCTUALITY_META['On Time']
                     : null;
+                  const statusMeta = STATUS_META[rec.status] || STATUS_META.Present;
                   return (
                     <div className="mt-4 space-y-2 rounded-2xl bg-slate-50 p-3.5 dark:bg-slate-800/70">
-                      <div className="flex items-center justify-between text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="text-slate-500">Status</span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-extrabold text-slate-900 dark:text-white">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold ${statusMeta.badge}`}>
                             {rec.status}
                           </span>
                           {pMeta && (
                             <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${pMeta.badge}`}>
                               {rec.punctualityStatus}
-                              {rec.isLate && rec.lateByMinutes > 0
-                                ? ` +${rec.lateByMinutes}m`
-                                : rec.isEarly && rec.earlyByMinutes > 0
+                              {rec.isEarly && rec.earlyByMinutes > 0
                                 ? ` -${rec.earlyByMinutes}m`
                                 : ''}
                             </span>
@@ -692,14 +695,14 @@ export function AttendanceView({
                       )}
                       <div className="flex justify-between text-xs">
                         <span className="text-slate-500">Earned</span>
-                        <span className="font-extrabold text-emerald-600">
+                        <span className="font-extrabold text-green-600 dark:text-green-400">
                           {formatCurrency(rec.earnedAmount)}
                         </span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setDeleteTargetId(rec.id)}
-                        className="mt-1 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600 dark:bg-slate-900"
+                        className="mt-1 inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white py-2 text-xs font-bold text-red-600 dark:bg-slate-900"
                       >
                         <Trash2 size={13} />
                         Delete Record
@@ -709,22 +712,40 @@ export function AttendanceView({
                 })()}
               </div>
 
-              <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <h3 className="mb-3 text-sm font-extrabold text-slate-900 dark:text-white">
-                  Monthly Summary ({monthSummary.attendancePct}%)
-                </h3>
+              <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Monthly Summary
+                  </h3>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold tabular-nums ${
+                      (monthSummary.attendancePct || 0) >= 100
+                        ? 'bg-green-600 text-white'
+                        : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                    }`}
+                  >
+                    {monthSummary.attendancePct}%
+                    {(monthSummary.attendancePct || 0) >= 100 ? ' Full' : ''}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                  <div
+                    style={{ width: `${Math.min(100, monthSummary.attendancePct || 0)}%` }}
+                    className="h-full rounded-full bg-gradient-to-r from-green-500 to-green-600 transition-[width] duration-500 ease-out"
+                  />
+                </div>
                 <div className="grid grid-cols-3 gap-2 text-center">
-                  <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-950/40">
-                    <div className="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
+                  <div className="rounded-xl bg-green-50 p-3 dark:bg-green-950/40">
+                    <div className="text-lg font-extrabold text-green-700 dark:text-green-300">
                       {monthSummary.presentDays}
                     </div>
                     <div className="text-[11px] font-bold text-slate-500">Present</div>
                   </div>
-                  <div className="rounded-xl bg-orange-50 p-3 dark:bg-orange-950/40">
-                    <div className="text-lg font-extrabold text-orange-700 dark:text-orange-300">
-                      {monthSummary.lateCount || 0}
+                  <div className="rounded-xl bg-amber-50 p-3 dark:bg-amber-950/40">
+                    <div className="text-lg font-extrabold text-amber-700 dark:text-amber-300">
+                      {monthSummary.halfDays}
                     </div>
-                    <div className="text-[11px] font-bold text-slate-500">Late</div>
+                    <div className="text-[11px] font-bold text-slate-500">Half Day</div>
                   </div>
                   <div className="rounded-xl bg-red-50 p-3 dark:bg-red-950/40">
                     <div className="text-lg font-extrabold text-red-700 dark:text-red-300">
@@ -828,20 +849,31 @@ export function AttendanceView({
                         </div>
 
                         <div className="grid grid-cols-4 gap-1.5 border-t border-slate-200/70 pt-2 dark:border-slate-700">
-                          {CORE_ATTENDANCE_STATUSES.map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => onQuickMark(employee.id, selectedDate, st)}
-                              className={`rounded-lg border py-1 text-[10.5px] font-extrabold transition ${
-                                record?.status === st
-                                  ? 'border-blue-600 bg-blue-600 text-white'
-                                  : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
-                              }`}
-                            >
-                              {st === 'Half Day' ? 'Half' : st}
-                            </button>
-                          ))}
+                          {CORE_ATTENDANCE_STATUSES.map((st) => {
+                            const active = record?.status === st;
+                            const activeCls =
+                              st === 'Present'
+                                ? 'border-green-600 bg-green-600 text-white'
+                                : st === 'Half Day'
+                                ? 'border-amber-500 bg-amber-500 text-white'
+                                : st === 'Absent'
+                                ? 'border-red-600 bg-red-600 text-white'
+                                : 'border-violet-600 bg-violet-600 text-white';
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() => onQuickMark(employee.id, selectedDate, st)}
+                                className={`min-h-[36px] rounded-lg border py-1 text-[10.5px] font-extrabold transition active:scale-95 ${
+                                  active
+                                    ? activeCls
+                                    : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                                }`}
+                              >
+                                {st === 'Half Day' ? 'Half' : st}
+                              </button>
+                            );
+                          })}
                         </div>
                       </>
                     )}
@@ -1109,9 +1141,7 @@ export function AttendanceView({
                                 {pMeta && (
                                   <span className={`rounded-full border px-2 py-0.5 ${pMeta.badge}`}>
                                     {ev.punctualityStatus}
-                                    {ev.isLate && ev.lateByMinutes > 0
-                                      ? ` +${ev.lateByMinutes}m`
-                                      : ev.isEarly && ev.earlyByMinutes > 0
+                                    {ev.isEarly && ev.earlyByMinutes > 0
                                       ? ` -${ev.earlyByMinutes}m`
                                       : ''}
                                   </span>
@@ -1217,9 +1247,7 @@ export function AttendanceView({
                                 <div>
                                   <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold whitespace-nowrap ${pMeta.badge}`}>
                                     {ev.punctualityStatus}
-                                    {ev.isLate && ev.lateByMinutes > 0
-                                      ? ` +${ev.lateByMinutes}m`
-                                      : ev.isEarly && ev.earlyByMinutes > 0
+                                    {ev.isEarly && ev.earlyByMinutes > 0
                                       ? ` -${ev.earlyByMinutes}m`
                                       : ''}
                                   </span>
@@ -1370,9 +1398,15 @@ export function AttendanceView({
                         key={st}
                         type="button"
                         onClick={() => setBulkStatuses((p) => ({ ...p, [emp.id]: st }))}
-                        className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                        className={`min-h-[34px] rounded-lg border px-2.5 py-1 text-[11px] font-bold transition ${
                           cur === st
-                            ? 'border-blue-600 bg-blue-600 text-white'
+                            ? st === 'Present'
+                              ? 'border-green-600 bg-green-600 text-white'
+                              : st === 'Half Day'
+                              ? 'border-amber-500 bg-amber-500 text-white'
+                              : st === 'Absent'
+                              ? 'border-red-600 bg-red-600 text-white'
+                              : 'border-violet-600 bg-violet-600 text-white'
                             : 'border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
                         }`}
                       >
@@ -1400,7 +1434,7 @@ export function AttendanceView({
                 <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
                 <Tooltip />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="present" name="Present" fill="#10B981" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="present" name="Present" fill="#16A34A" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="halfDay" name="Half Day" fill="#F59E0B" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="absent" name="Absent" fill="#EF4444" radius={[4, 4, 0, 0]} />
               </BarChart>

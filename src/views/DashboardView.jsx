@@ -147,8 +147,14 @@ function DashboardChartTooltip({ active, payload, label, mode = 'currency' }) {
       <div className="mb-1.5 flex items-center justify-between gap-4 border-b border-slate-100 pb-1 font-extrabold text-slate-900 dark:border-slate-800 dark:text-white">
         <span>{label}</span>
         {typeof row?.attendancePct === 'number' && (
-          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
-            {row.attendancePct}% Rate
+          <span
+            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+              row.attendancePct >= 100
+                ? 'bg-green-600 text-white'
+                : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+            }`}
+          >
+            {row.attendancePct}% {row.attendancePct >= 100 ? 'Full' : 'Rate'}
           </span>
         )}
       </div>
@@ -296,7 +302,7 @@ export function DashboardView({
 
   const attendanceMixData = useMemo(() => {
     const items = [
-      { name: 'Present', value: currentMonthStats.totalPresentDays || 0, color: '#10B981' },
+      { name: 'Present', value: currentMonthStats.totalPresentDays || 0, color: '#16A34A' },
       { name: 'Half Day', value: currentMonthStats.halfDayAttendance || 0, color: '#F59E0B' },
       { name: 'Absent', value: currentMonthStats.totalAbsentDays || 0, color: '#EF4444' },
       { name: 'Leave', value: currentMonthStats.leaveDays || 0, color: '#8B5CF6' },
@@ -307,8 +313,7 @@ export function DashboardView({
   const punctualityMixData = useMemo(() => {
     return [
       { name: 'Early', value: currentMonthStats.earlyCount || 0, color: '#06B6D4' },
-      { name: 'On Time', value: currentMonthStats.onTimeCount || 0, color: '#10B981' },
-      { name: 'Late', value: currentMonthStats.lateCount || 0, color: '#F97316' },
+      { name: 'On Time', value: currentMonthStats.onTimeCount || 0, color: '#16A34A' },
       { name: 'Absent', value: currentMonthStats.totalAbsentDays || 0, color: '#EF4444' },
     ].filter((item) => item.value > 0);
   }, [currentMonthStats]);
@@ -789,11 +794,11 @@ export function DashboardView({
               sub: `Early in: ${currentMonthStats.earlyCount || 0}`,
             },
             {
-              label: 'Late Entry',
-              value: currentMonthStats.lateCount || 0,
-              icon: AlarmClock,
-              accent: 'from-orange-500 to-amber-600',
-              sub: `${currentMonthStats.totalLateMinutes || 0}m total late`,
+              label: 'Half Day',
+              value: currentMonthStats.halfDayAttendance || 0,
+              icon: Clock,
+              accent: 'from-amber-500 to-amber-600',
+              sub: `Leave: ${currentMonthStats.leaveDays || 0} d`,
             },
             {
               label: 'Early Exit',
@@ -821,8 +826,12 @@ export function DashboardView({
               value: currentMonthStats.attendancePercentage || 0,
               suffix: '%',
               icon: Percent,
-              accent: 'from-emerald-600 to-teal-700',
-              sub: `W.Days: ${currentMonthStats.totalWorkingDays || 26} d`,
+              accent: 'from-green-500 to-green-600',
+              isGreen: true,
+              sub:
+                (currentMonthStats.attendancePercentage || 0) >= 100
+                  ? 'Full Attendance'
+                  : `W.Days: ${currentMonthStats.totalWorkingDays || 26} d`,
             },
           ].map((card, idx) => {
             const Icon = card.icon;
@@ -844,14 +853,26 @@ export function DashboardView({
                     <Icon size={15} />
                   </div>
                 </div>
-                <div className="mt-2 truncate text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900 tabular-nums dark:text-white">
+                <div
+                  className={`mt-2 truncate text-lg sm:text-2xl font-extrabold tracking-tight tabular-nums ${
+                    card.isGreen
+                      ? 'text-green-600 dark:text-green-400'
+                      : 'text-slate-900 dark:text-white'
+                  }`}
+                >
                   {card.display !== undefined ? (
                     card.display
                   ) : (
                     <AnimatedCounter value={card.value} suffix={card.suffix || ''} />
                   )}
                 </div>
-                <div className="mt-1 truncate text-[10.5px] font-semibold text-slate-400">
+                <div
+                  className={`mt-1 truncate text-[10.5px] font-semibold ${
+                    card.isGreen && (currentMonthStats.attendancePercentage || 0) >= 100
+                      ? 'text-green-600 dark:text-green-400'
+                      : 'text-slate-400'
+                  }`}
+                >
                   {card.sub}
                 </div>
               </button>
@@ -926,19 +947,28 @@ export function DashboardView({
         {/* Progress Bars (Attendance % & Monthly Salary Earned) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <div className="rounded-2xl border border-slate-200/80 bg-white/95 p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/95">
-            <div className="mb-2 flex items-center justify-between text-xs font-bold">
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs font-bold">
               <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200">
-                <Percent size={14} className="text-emerald-600" />
+                <Percent size={14} className="text-green-600 dark:text-green-400" />
                 Current Month Attendance Rate
               </span>
-              <span className="font-extrabold text-emerald-600">
+              <span
+                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-extrabold ${
+                  (currentMonthStats.attendancePercentage || 0) >= 100
+                    ? 'bg-green-600 text-white'
+                    : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                }`}
+              >
                 <AnimatedCounter value={currentMonthStats.attendancePercentage} suffix="%" />
+                {(currentMonthStats.attendancePercentage || 0) >= 100 && (
+                  <span className="text-[10px]">Full</span>
+                )}
               </span>
             </div>
             <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-800/70">
               <div
-                style={{ width: `${currentMonthStats.attendancePercentage}%` }}
-                className="h-full rounded-full bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 transition-[width] duration-500 ease-out"
+                style={{ width: `${Math.min(100, currentMonthStats.attendancePercentage || 0)}%` }}
+                className="h-full rounded-full bg-gradient-to-r from-green-500 to-green-600 transition-[width] duration-500 ease-out"
               />
             </div>
           </div>
@@ -1016,13 +1046,29 @@ export function DashboardView({
                 </div>
 
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div className="rounded-xl border border-blue-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                      <span>{formatMonthLabel(currentMonthKey)}</span>
-                      <AnimatedCounter value={month.attendancePct} suffix="%" />
+                  <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider">
+                      <span className="text-slate-600 dark:text-slate-300">
+                        {formatMonthLabel(currentMonthKey)}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums ${
+                          (month.attendancePct || 0) >= 100
+                            ? 'bg-green-600 text-white'
+                            : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                        }`}
+                      >
+                        <AnimatedCounter value={month.attendancePct} suffix="%" />
+                      </span>
+                    </div>
+                    <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        style={{ width: `${Math.min(100, month.attendancePct || 0)}%` }}
+                        className="h-full rounded-full bg-green-600 transition-[width] duration-500 ease-out"
+                      />
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
-                      <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                      <div className="rounded-lg bg-green-50 py-1 font-bold text-green-700 dark:bg-green-950/50 dark:text-green-300">
                         P: <AnimatedCounter value={month.present} />
                       </div>
                       <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
@@ -1042,13 +1088,29 @@ export function DashboardView({
                     </div>
                   </div>
 
-                  <div className="rounded-xl border border-indigo-100 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-                    <div className="mb-1.5 flex items-center justify-between text-[11px] font-extrabold uppercase tracking-wider text-indigo-700 dark:text-indigo-400">
-                      <span>Year {currentYear}</span>
-                      <AnimatedCounter value={year.attendancePct} suffix="%" />
+                  <div className="rounded-xl border border-slate-200/80 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-extrabold uppercase tracking-wider">
+                      <span className="text-slate-600 dark:text-slate-300">
+                        Year {currentYear}
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums ${
+                          (year.attendancePct || 0) >= 100
+                            ? 'bg-green-600 text-white'
+                            : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                        }`}
+                      >
+                        <AnimatedCounter value={year.attendancePct} suffix="%" />
+                      </span>
+                    </div>
+                    <div className="mb-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        style={{ width: `${Math.min(100, year.attendancePct || 0)}%` }}
+                        className="h-full rounded-full bg-green-600 transition-[width] duration-500 ease-out"
+                      />
                     </div>
                     <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
-                      <div className="rounded-lg bg-emerald-50 py-1 font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                      <div className="rounded-lg bg-green-50 py-1 font-bold text-green-700 dark:bg-green-950/50 dark:text-green-300">
                         P: <AnimatedCounter value={year.present} />
                       </div>
                       <div className="rounded-lg bg-amber-50 py-1 font-bold text-amber-700 dark:bg-amber-950/50 dark:text-amber-300">
@@ -1062,7 +1124,7 @@ export function DashboardView({
                       <span className="text-slate-500 dark:text-slate-400">
                         Earned: <strong className="text-slate-900 dark:text-white"><AnimatedCounter value={year.earned} isCurrency /></strong>
                       </span>
-                      <span className="text-emerald-600 dark:text-emerald-400">
+                      <span className="text-green-600 dark:text-green-400">
                         Paid: <strong><AnimatedCounter value={year.paid} isCurrency /></strong>
                       </span>
                     </div>
@@ -1208,9 +1270,7 @@ export function DashboardView({
                               }`}
                             >
                               {calc.punctualityStatus}
-                              {calc.isLate && calc.lateByMinutes > 0
-                                ? ` +${calc.lateByMinutes}m`
-                                : calc.isEarly && calc.earlyByMinutes > 0
+                              {calc.isEarly && calc.earlyByMinutes > 0
                                 ? ` -${calc.earlyByMinutes}m`
                                 : ''}
                             </span>
@@ -1263,7 +1323,7 @@ export function DashboardView({
                     onClick={(e) => e.stopPropagation()}
                   >
                     {[
-                      { code: 'P', st: 'Present', cls: 'bg-emerald-600 text-white border-emerald-600' },
+                      { code: 'P', st: 'Present', cls: 'bg-green-600 text-white border-green-600' },
                       { code: 'H', st: 'Half Day', cls: 'bg-amber-500 text-white border-amber-500' },
                       { code: 'A', st: 'Absent', cls: 'bg-red-600 text-white border-red-600' },
                       { code: 'Leave', st: 'Leave', cls: 'bg-violet-600 text-white border-violet-600' },
@@ -1301,8 +1361,21 @@ export function DashboardView({
               Current Year Dashboard
             </h2>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-extrabold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-            <span className="live-dot text-indigo-500" style={{ width: '0.45rem', height: '0.45rem' }} />
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold ${
+              (currentYearStats.attendancePercentage || 0) >= 100
+                ? 'bg-green-600 text-white'
+                : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+            }`}
+          >
+            <span
+              className={`live-dot ${
+                (currentYearStats.attendancePercentage || 0) >= 100
+                  ? 'text-green-200'
+                  : 'text-green-500'
+              }`}
+              style={{ width: '0.45rem', height: '0.45rem' }}
+            />
             Year {currentYear} • Attendance {currentYearStats.attendancePercentage}%
           </span>
         </div>
@@ -1531,8 +1604,8 @@ export function DashboardView({
                       >
                         <defs>
                           <linearGradient id="attRateGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.45} />
-                            <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
+                            <stop offset="5%" stopColor="#16A34A" stopOpacity={0.4} />
+                            <stop offset="95%" stopColor="#16A34A" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -1544,10 +1617,10 @@ export function DashboardView({
                           type="monotone"
                           dataKey="attendancePct"
                           name="Attendance %"
-                          stroke="#8B5CF6"
+                          stroke="#16A34A"
                           strokeWidth={2.75}
                           fill="url(#attRateGrad)"
-                          dot={{ r: 3, fill: '#8B5CF6' }}
+                          dot={{ r: 3, fill: '#16A34A' }}
                           activeDot={{ r: 6, strokeWidth: 2, stroke: '#fff' }}
                           isAnimationActive={false}
                         />
@@ -1602,11 +1675,11 @@ export function DashboardView({
                         </PieChart>
                       </ResponsiveContainer>
                       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="text-xl font-extrabold text-slate-900 dark:text-white">
+                        <span className="text-xl font-extrabold text-green-600 dark:text-green-400">
                           <AnimatedCounter value={currentMonthStats.attendancePercentage} suffix="%" />
                         </span>
                         <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          Rate
+                          {(currentMonthStats.attendancePercentage || 0) >= 100 ? 'Full' : 'Rate'}
                         </span>
                       </div>
                     </div>
@@ -1705,10 +1778,10 @@ export function DashboardView({
                   Punctuality Breakdown ({formatMonthLabel(currentMonthKey)})
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Early, On Time, Late &amp; Absent check-in distribution
+                  Early, On Time &amp; Absent check-in distribution
                 </p>
               </div>
-              <AlarmClock size={18} className="text-orange-500" />
+              <Clock size={18} className="text-green-600 dark:text-green-400" />
             </div>
             {punctualityMixData.length === 0 ? (
               <div className="flex h-52 items-center justify-center rounded-2xl border border-dashed border-slate-200 text-xs font-semibold text-slate-400 dark:border-slate-700">

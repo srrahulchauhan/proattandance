@@ -110,16 +110,9 @@ export const PUNCTUALITY_META = {
   'On Time': {
     label: 'On Time',
     badge:
-      'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-    dot: '#10B981',
-    color: '#10B981',
-  },
-  Late: {
-    label: 'Late',
-    badge:
-      'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800',
-    dot: '#F97316',
-    color: '#F97316',
+      'bg-green-50 text-green-700 border-green-200 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800',
+    dot: '#16A34A',
+    color: '#16A34A',
   },
 };
 
@@ -362,7 +355,7 @@ export function getShiftById(shifts = [], shiftId = '') {
 
 /**
  * Evaluates a single attendance record against its saved shiftSnapshot (or fallback shift).
- * Correctly computes Early / On Time / Late, working hours (with overnight support),
+ * Correctly computes Early / On Time, working hours (with overnight support),
  * overtime, and short working hours.
  */
 export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
@@ -372,6 +365,8 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     0,
     Math.round(Number(effectiveShift?.gracePeriod ?? 15))
   );
+
+  const normalizedStatus = record?.status === 'Late' ? 'Present' : record?.status || '';
 
   const base = {
     shiftSnapshot: effectiveShift ? createShiftSnapshotFromExisting(effectiveShift) : null,
@@ -385,9 +380,8 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     gracePeriod,
     expectedWorkMinutes: breakdown.expectedWorkMinutes,
     expectedWorkHours: breakdown.expectedWorkHours,
-    punctualityStatus: '', // 'Early' | 'On Time' | 'Late' | ''
+    punctualityStatus: '', // 'Early' | 'On Time' | ''
     earlyByMinutes: 0,
-    lateByMinutes: 0,
     grossWorkedMinutes: 0,
     breakDeductedMinutes: 0,
     workingMinutes: 0,
@@ -395,22 +389,19 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     overtimeMinutes: 0,
     shortMinutes: 0,
     earlyCheckoutMinutes: 0,
-    lateCheckoutMinutes: 0,
-    isLate: false,
     isEarly: false,
     isOnTime: false,
     isEarlyExit: false,
-    isLateExit: false,
     isOvertime: false,
     isShortHours: false,
-    suggestedStatus: record?.status || '',
-    workingStatusLabel: record?.status || '',
+    suggestedStatus: normalizedStatus,
+    workingStatusLabel: normalizedStatus,
   };
 
   if (!record) return base;
 
   const isWorkingStatus =
-    record.status === 'Present' || record.status === 'Half Day' || record.status === 'Late';
+    normalizedStatus === 'Present' || normalizedStatus === 'Half Day';
   if (!isWorkingStatus) {
     return base;
   }
@@ -418,26 +409,23 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
   const checkInMins = parseTimeToMinutes(record.checkIn);
   const checkOutMins = parseTimeToMinutes(record.checkOut);
 
-  // 1. Check-in punctuality comparison (Early / On Time / Late)
+  // 1. Check-in punctuality comparison (Early / On Time)
   if (checkInMins !== null) {
     const deltaIn = wrappedDeltaMinutes(checkInMins, breakdown.startMinutes);
     if (deltaIn < 0) {
       base.punctualityStatus = 'Early';
       base.earlyByMinutes = Math.abs(deltaIn);
       base.isEarly = true;
-    } else if (deltaIn <= gracePeriod) {
+    } else {
       base.punctualityStatus = 'On Time';
       base.isOnTime = true;
-    } else {
-      base.punctualityStatus = 'Late';
-      base.lateByMinutes = deltaIn;
-      base.isLate = true;
     }
   } else if (record.punctualityStatus) {
-    base.punctualityStatus = record.punctualityStatus;
-    base.isLate = record.punctualityStatus === 'Late';
-    base.isEarly = record.punctualityStatus === 'Early';
-    base.isOnTime = record.punctualityStatus === 'On Time';
+    const normalizedPunctuality =
+      record.punctualityStatus === 'Early' ? 'Early' : 'On Time';
+    base.punctualityStatus = normalizedPunctuality;
+    base.isEarly = normalizedPunctuality === 'Early';
+    base.isOnTime = normalizedPunctuality === 'On Time';
   }
 
   // 2. Working hours, break deduction, overtime & short hours (handles overnight)
@@ -460,7 +448,7 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     base.workingHours = Math.round((net / 60) * 100) / 100;
 
     const targetMinutes =
-      record.status === 'Half Day'
+      normalizedStatus === 'Half Day'
         ? Math.round(breakdown.expectedWorkMinutes / 2)
         : breakdown.expectedWorkMinutes;
 
@@ -477,9 +465,6 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
     if (deltaOut < 0) {
       base.earlyCheckoutMinutes = Math.abs(deltaOut);
       base.isEarlyExit = base.earlyCheckoutMinutes > 0;
-    } else if (deltaOut > 0) {
-      base.lateCheckoutMinutes = deltaOut;
-      base.isLateExit = base.lateCheckoutMinutes > 0;
     }
 
     // Suggest working status from actual worked minutes vs shift expected duration
@@ -495,11 +480,8 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
   }
 
   // Human-readable working status tag
-  const statusFlags = [];
-  if (base.isLate) statusFlags.push('Late Entry');
-  if (base.isEarlyExit) statusFlags.push('Early Exit');
-  if (statusFlags.length > 0) {
-    base.workingStatusLabel = statusFlags.join(' + ');
+  if (base.isEarlyExit) {
+    base.workingStatusLabel = 'Early Exit';
   } else if (base.isOvertime) {
     base.workingStatusLabel = 'Overtime';
   } else if (base.isEarly) {
@@ -507,7 +489,7 @@ export function evaluateAttendanceAgainstShift(record, fallbackShift = null) {
   } else if (base.isOnTime) {
     base.workingStatusLabel = 'On Time';
   } else {
-    base.workingStatusLabel = record.status || '';
+    base.workingStatusLabel = normalizedStatus;
   }
 
   return base;
@@ -889,9 +871,7 @@ function summarizeMonthBucket(evalList, policy, dailyRateFn, scheduledWorkingDay
   let holidayDays = 0;
   let earlyCount = 0;
   let onTimeCount = 0;
-  let lateCount = 0;
   let earlyExitCount = 0;
-  let totalLateMinutes = 0;
   let totalEarlyExitMinutes = 0;
   let totalWorkingMinutes = 0;
   let totalOvertimeMinutes = 0;
@@ -947,10 +927,6 @@ function summarizeMonthBucket(evalList, policy, dailyRateFn, scheduledWorkingDay
 
     if (ev.isEarly) earlyCount += 1;
     if (ev.isOnTime) onTimeCount += 1;
-    if (ev.isLate || status === 'Late') {
-      lateCount += 1;
-      totalLateMinutes += ev.lateByMinutes || 0;
-    }
     if (ev.isEarlyExit || (ev.earlyCheckoutMinutes || 0) > 0) {
       earlyExitCount += 1;
       totalEarlyExitMinutes += ev.earlyCheckoutMinutes || 0;
@@ -979,9 +955,7 @@ function summarizeMonthBucket(evalList, policy, dailyRateFn, scheduledWorkingDay
     holidayDays,
     earlyCount,
     onTimeCount,
-    lateCount,
     earlyExitCount,
-    totalLateMinutes,
     totalEarlyExitMinutes,
     totalWorkingMinutes,
     totalOvertimeMinutes,
@@ -1101,9 +1075,7 @@ export function previewOrRecalculateMonthShift({
       recalculatedAt: nowIso,
       punctualityStatus: afterEv.punctualityStatus,
       earlyByMinutes: afterEv.earlyByMinutes,
-      lateByMinutes: afterEv.lateByMinutes,
       earlyCheckoutMinutes: afterEv.earlyCheckoutMinutes,
-      lateCheckoutMinutes: afterEv.lateCheckoutMinutes,
       isEarlyExit: afterEv.isEarlyExit,
       workingMinutes: afterEv.workingMinutes,
       workingHours: afterEv.workingHours,
@@ -1112,14 +1084,13 @@ export function previewOrRecalculateMonthShift({
       updatedAt: nowIso,
     };
 
-    beforeEvalList.push({ status: rec.status, date: rec.date, ev: beforeEv });
-    afterEvalList.push({ status: nextStatus, date: rec.date, ev: afterEv });
+    beforeEvalList.push({ status: rec.status === 'Late' ? 'Present' : rec.status, date: rec.date, ev: beforeEv });
+    afterEvalList.push({ status: nextStatus === 'Late' ? 'Present' : nextStatus, date: rec.date, ev: afterEv });
     updatedRecords.push(updatedRec);
 
     const statusChanged = rec.status !== nextStatus;
     const punctualityChanged =
       beforeEv.punctualityStatus !== afterEv.punctualityStatus ||
-      beforeEv.lateByMinutes !== afterEv.lateByMinutes ||
       beforeEv.earlyByMinutes !== afterEv.earlyByMinutes;
     const earlyExitChanged = beforeEv.earlyCheckoutMinutes !== afterEv.earlyCheckoutMinutes;
     const overtimeChanged = beforeEv.overtimeMinutes !== afterEv.overtimeMinutes;
@@ -1137,11 +1108,10 @@ export function previewOrRecalculateMonthShift({
       checkIn: rec.checkIn,
       checkOut: rec.checkOut,
       before: {
-        status: rec.status,
+        status: rec.status === 'Late' ? 'Present' : rec.status,
         shiftName: beforeEv.shiftName,
         shiftTiming: beforeEv.shiftTiming,
         punctualityStatus: beforeEv.punctualityStatus,
-        lateByMinutes: beforeEv.lateByMinutes,
         earlyByMinutes: beforeEv.earlyByMinutes,
         earlyCheckoutMinutes: beforeEv.earlyCheckoutMinutes,
         isEarlyExit: beforeEv.isEarlyExit,
@@ -1150,11 +1120,10 @@ export function previewOrRecalculateMonthShift({
         shortMinutes: beforeEv.shortMinutes,
       },
       after: {
-        status: nextStatus,
+        status: nextStatus === 'Late' ? 'Present' : nextStatus,
         shiftName: afterEv.shiftName,
         shiftTiming: afterEv.shiftTiming,
         punctualityStatus: afterEv.punctualityStatus,
-        lateByMinutes: afterEv.lateByMinutes,
         earlyByMinutes: afterEv.earlyByMinutes,
         earlyCheckoutMinutes: afterEv.earlyCheckoutMinutes,
         isEarlyExit: afterEv.isEarlyExit,

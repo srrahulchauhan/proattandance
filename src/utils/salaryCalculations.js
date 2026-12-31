@@ -20,15 +20,9 @@ export const CORE_ATTENDANCE_STATUSES = ['Present', 'Half Day', 'Absent', 'Leave
 
 export const STATUS_META = {
   Present: {
-    dot: '#10B981',
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
-    tile: 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-800',
-    unitLabel: '1.0 Day',
-  },
-  Late: {
-    dot: '#F97316',
-    badge: 'bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800',
-    tile: 'bg-orange-50/70 border-orange-200 dark:bg-orange-950/40 dark:border-orange-800',
+    dot: '#16A34A',
+    badge: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800',
+    tile: 'bg-green-50/80 border-green-200 dark:bg-green-950/40 dark:border-green-800',
     unitLabel: '1.0 Day',
   },
   'Half Day': {
@@ -82,10 +76,22 @@ export function formatCurrency(amount, prefix = '₹') {
   })}`;
 }
 
+export function normalizeAttendanceStatus(status) {
+  return status === 'Late' ? 'Present' : status;
+}
+
+export function getAttendanceGreenBadgeClass(pct) {
+  const value = Number(pct || 0);
+  if (value >= 100) {
+    return 'bg-green-600 text-white border-green-600 shadow-xs';
+  }
+  return 'bg-green-50 text-green-700 border-green-200 dark:bg-green-950/60 dark:text-green-300 dark:border-green-800';
+}
+
 export function getDayUnits(status, policy) {
-  switch (status) {
+  const normalized = normalizeAttendanceStatus(status);
+  switch (normalized) {
     case 'Present':
-    case 'Late':
       return 1;
     case 'Half Day':
       return 0.5;
@@ -132,19 +138,22 @@ export function calculateAttendanceRecord(
   shifts = [],
   activeShiftId = ''
 ) {
-  const appliedRate = getEffectiveDailyRate(employee, record.date);
-  const dayUnits = getDayUnits(record.status, policy);
+  const normalizedStatus = normalizeAttendanceStatus(record.status);
+  const safeRecord = normalizedStatus === record.status ? record : { ...record, status: normalizedStatus };
+  const appliedRate = getEffectiveDailyRate(employee, safeRecord.date);
+  const dayUnits = getDayUnits(safeRecord.status, policy);
   const earnedAmount = Math.round(appliedRate * dayUnits * 100) / 100;
   const resolvedShift =
-    record?.shiftSnapshot ||
+    safeRecord?.shiftSnapshot ||
     (employee
-      ? getEffectiveShiftForEmployee(employee, record.date, shifts, activeShiftId)
+      ? getEffectiveShiftForEmployee(employee, safeRecord.date, shifts, activeShiftId)
       : null) ||
     fallbackShift;
-  const shiftEval = evaluateAttendanceAgainstShift(record, resolvedShift);
+  const shiftEval = evaluateAttendanceAgainstShift(safeRecord, resolvedShift);
   return {
-    ...record,
+    ...safeRecord,
     ...shiftEval,
+    status: normalizedStatus,
     appliedRate,
     dayUnits,
     earnedAmount,
@@ -198,9 +207,7 @@ export function calculateEmployeeSummaryByFilter(
       holidayDays: 0,
       earlyCount: 0,
       onTimeCount: 0,
-      lateCount: 0,
       earlyExitCount: 0,
-      totalLateMinutes: 0,
       totalEarlyExitMinutes: 0,
       totalWorkingMinutes: 0,
       totalOvertimeMinutes: 0,
@@ -242,9 +249,7 @@ export function calculateEmployeeSummaryByFilter(
   let holidayDays = 0;
   let earlyCount = 0;
   let onTimeCount = 0;
-  let lateCount = 0;
   let earlyExitCount = 0;
-  let totalLateMinutes = 0;
   let totalEarlyExitMinutes = 0;
   let totalWorkingMinutes = 0;
   let totalOvertimeMinutes = 0;
@@ -263,7 +268,7 @@ export function calculateEmployeeSummaryByFilter(
       shifts,
       activeShiftId
     );
-    if (calc.status === 'Present' || calc.status === 'Late') {
+    if (calc.status === 'Present') {
       presentDays += 1;
       countableAttendanceDays += 1;
       attendedUnits += 1;
@@ -295,10 +300,6 @@ export function calculateEmployeeSummaryByFilter(
 
     if (calc.isEarly) earlyCount += 1;
     if (calc.isOnTime) onTimeCount += 1;
-    if (calc.isLate || calc.status === 'Late') {
-      lateCount += 1;
-      totalLateMinutes += calc.lateByMinutes || 0;
-    }
     if (calc.isEarlyExit || (calc.earlyCheckoutMinutes || 0) > 0) {
       earlyExitCount += 1;
       totalEarlyExitMinutes += calc.earlyCheckoutMinutes || 0;
@@ -388,9 +389,7 @@ export function calculateEmployeeSummaryByFilter(
     holidayDays,
     earlyCount,
     onTimeCount,
-    lateCount,
     earlyExitCount,
-    totalLateMinutes,
     totalEarlyExitMinutes,
     totalWorkingMinutes,
     totalOvertimeMinutes,
@@ -482,9 +481,7 @@ export function calculateCompanyDashboardStats({
   let holidayCount = 0;
   let earlyCount = 0;
   let onTimeCount = 0;
-  let lateCount = 0;
   let earlyExitCount = 0;
-  let totalLateMinutes = 0;
   let totalEarlyExitMinutes = 0;
   let totalWorkingMinutes = 0;
   let totalOvertimeMinutes = 0;
@@ -495,7 +492,7 @@ export function calculateCompanyDashboardStats({
 
   for (const r of filteredRecords) {
     totalSalaryEarned += r.earnedAmount;
-    if (r.status === 'Present' || r.status === 'Late') {
+    if (r.status === 'Present') {
       totalPresentDays += 1;
       countableMarks += 1;
       attendedUnits += 1;
@@ -520,10 +517,6 @@ export function calculateCompanyDashboardStats({
 
     if (r.isEarly) earlyCount += 1;
     if (r.isOnTime) onTimeCount += 1;
-    if (r.isLate || r.status === 'Late') {
-      lateCount += 1;
-      totalLateMinutes += r.lateByMinutes || 0;
-    }
     if (r.isEarlyExit || (r.earlyCheckoutMinutes || 0) > 0) {
       earlyExitCount += 1;
       totalEarlyExitMinutes += r.earlyCheckoutMinutes || 0;
@@ -577,7 +570,6 @@ export function calculateCompanyDashboardStats({
       halfDay: 0,
       leave: 0,
       onTime: 0,
-      late: 0,
       early: 0,
       workingHours: 0,
       overtimeHours: 0,
@@ -585,12 +577,11 @@ export function calculateCompanyDashboardStats({
       paid: 0,
       expense: 0,
     };
-    if (rec.status === 'Present' || rec.status === 'Late') cur.present += 1;
+    if (rec.status === 'Present') cur.present += 1;
     else if (rec.status === 'Absent') cur.absent += 1;
     else if (rec.status === 'Half Day') cur.halfDay += 1;
     else if (rec.status?.includes('Leave')) cur.leave += 1;
     if (rec.isOnTime) cur.onTime += 1;
-    if (rec.isLate || rec.status === 'Late') cur.late += 1;
     if (rec.isEarly) cur.early += 1;
     cur.workingHours = Math.round((cur.workingHours + (rec.workingMinutes || 0) / 60) * 10) / 10;
     cur.overtimeHours = Math.round((cur.overtimeHours + (rec.overtimeMinutes || 0) / 60) * 10) / 10;
@@ -608,7 +599,6 @@ export function calculateCompanyDashboardStats({
       halfDay: 0,
       leave: 0,
       onTime: 0,
-      late: 0,
       early: 0,
       workingHours: 0,
       overtimeHours: 0,
@@ -654,9 +644,7 @@ export function calculateCompanyDashboardStats({
       absent: s.absentDays,
       early: s.earlyCount,
       onTime: s.onTimeCount,
-      late: s.lateCount,
       earlyExit: s.earlyExitCount,
-      totalLateMinutes: s.totalLateMinutes,
       totalEarlyExitMinutes: s.totalEarlyExitMinutes,
       workingMinutes: s.totalWorkingMinutes,
       overtimeMinutes: s.totalOvertimeMinutes,
@@ -704,7 +692,6 @@ export function calculateCompanyDashboardStats({
     let absent = 0;
     let leave = 0;
     let onTime = 0;
-    let late = 0;
     let early = 0;
     let earlyExit = 0;
     let mWorkMins = 0;
@@ -713,7 +700,7 @@ export function calculateCompanyDashboardStats({
     let mUnits = 0;
 
     for (const r of mRecs) {
-      if (r.status === 'Present' || r.status === 'Late') {
+      if (r.status === 'Present') {
         present += 1;
         mCountable += 1;
         mUnits += 1;
@@ -732,7 +719,6 @@ export function calculateCompanyDashboardStats({
         }
       }
       if (r.isOnTime) onTime += 1;
-      if (r.isLate || r.status === 'Late') late += 1;
       if (r.isEarly) early += 1;
       if (r.isEarlyExit || (r.earlyCheckoutMinutes || 0) > 0) earlyExit += 1;
       mWorkMins += r.workingMinutes || 0;
@@ -754,7 +740,6 @@ export function calculateCompanyDashboardStats({
       absent,
       leave,
       onTime,
-      late,
       early,
       earlyExit,
       workingHours: Math.round((mWorkMins / 60) * 10) / 10,
@@ -802,9 +787,7 @@ export function calculateCompanyDashboardStats({
     holidayCount,
     earlyCount,
     onTimeCount,
-    lateCount,
     earlyExitCount,
-    totalLateMinutes,
     totalEarlyExitMinutes,
     totalWorkingMinutes,
     totalOvertimeMinutes,

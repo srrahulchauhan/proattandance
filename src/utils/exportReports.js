@@ -66,8 +66,6 @@ export function buildAllWorkbookSheets({
     ['Total Absent Days', curStats?.totalAbsentDays || 0],
     ['Leave Days', curStats?.leaveDays || 0],
     ['On Time Count', curStats?.onTimeCount || 0],
-    ['Late Entry Count', curStats?.lateCount || 0],
-    ['Total Late Entry (min)', curStats?.totalLateMinutes || 0],
     ['Early Check-in Count', curStats?.earlyCount || 0],
     ['Early Exit Count', curStats?.earlyExitCount || 0],
     ['Total Early Exit (min)', curStats?.totalEarlyExitMinutes || 0],
@@ -185,7 +183,6 @@ export function buildAllWorkbookSheets({
       'Saved Shift',
       'Shift Timing',
       'Arrival Status',
-      'Late Entry (min)',
       'Early Exit (min)',
       'Check In',
       'Check Out',
@@ -207,11 +204,10 @@ export function buildAllWorkbookSheets({
         companyMap.get(r.companyId) || '',
         r.employeeId,
         emp?.name || r.employeeId,
-        r.status,
+        r.status === 'Late' ? 'Present' : r.status,
         ev.shiftName || '—',
         ev.shiftTiming || '—',
         ev.punctualityStatus || '—',
-        ev.lateByMinutes || 0,
         ev.earlyCheckoutMinutes || 0,
         r.checkIn || '',
         r.checkOut || '',
@@ -251,7 +247,6 @@ export function buildAllWorkbookSheets({
       s.remainingPayableAmount,
       s.scheduledWorkingDays ?? 26,
       s.workedDays ?? 0,
-      s.lateCount || 0,
       s.earlyExitCount || 0,
       formatDurationHM(s.totalWorkingMinutes || 0),
       formatDurationHM(s.totalOvertimeMinutes || 0),
@@ -274,7 +269,6 @@ export function buildAllWorkbookSheets({
       'Pending Salary',
       'Working Days',
       'Worked Days',
-      'Late Entry',
       'Early Exit',
       'Working Hours',
       'Overtime',
@@ -300,7 +294,6 @@ export function buildAllWorkbookSheets({
       '',
       { f: `SUM(N2:N${lastRow})` },
       { f: `SUM(O2:O${lastRow})` },
-      { f: `SUM(P2:P${lastRow})` },
       '',
       '',
       '',
@@ -369,7 +362,6 @@ export function buildAllWorkbookSheets({
       'Half Day',
       'Absent',
       'Leave',
-      'Late Entry',
       'Early Exit',
       'Working Hours',
       'Overtime Hours',
@@ -385,7 +377,6 @@ export function buildAllWorkbookSheets({
       m.halfDay || 0,
       m.absent || 0,
       m.leave || 0,
-      m.late || 0,
       m.earlyExit || 0,
       m.workingHours || 0,
       m.overtimeHours || 0,
@@ -618,7 +609,6 @@ export function exportAttendanceHistoryExcel({
     'Saved Shift',
     'Shift Timing',
     'Arrival Status',
-    'Late Entry (min)',
     'Early Exit (min)',
     'Check In',
     'Check Out',
@@ -641,11 +631,10 @@ export function exportAttendanceHistoryExcel({
       r.employeeId,
       emp?.name || r.employeeId,
       companyMap.get(r.companyId) || '',
-      r.status,
+      r.status === 'Late' ? 'Present' : r.status,
       ev.shiftName || '—',
       ev.shiftTiming || '—',
       ev.punctualityStatus || '—',
-      ev.lateByMinutes || 0,
       ev.earlyCheckoutMinutes || 0,
       r.checkIn || '',
       r.checkOut || '',
@@ -1035,7 +1024,7 @@ export function exportShiftHistoryExcel({
 /**
  * Exports a dedicated multi-sheet Excel workbook for a single employee (or all employees)
  * containing:
- * 1. Employee Shift Summary (current shift, timings, late/early exit counts, hours, overtime, attendance %)
+ * 1. Employee Shift Summary (current shift, timings, early exit counts, hours, overtime, attendance %)
  * 2. Attendance with Saved Shift Snapshots
  * 3. Shift Change History
  */
@@ -1071,7 +1060,6 @@ export function exportEmployeeShiftReportExcel({
     'Leave',
     'Worked Days',
     'Attendance %',
-    'Late Entry Count',
     'Early Exit Count',
     'Early Check-in Count',
     'On Time Count',
@@ -1088,7 +1076,6 @@ export function exportEmployeeShiftReportExcel({
     let halfDay = 0;
     let absent = 0;
     let leave = 0;
-    let late = 0;
     let earlyExit = 0;
     let early = 0;
     let onTime = 0;
@@ -1115,7 +1102,6 @@ export function exportEmployeeShiftReportExcel({
         countable += 1;
         if (r.status === 'Paid Leave') units += 1;
       }
-      if (ev.isLate || r.status === 'Late') late += 1;
       if (ev.isEarlyExit || (ev.earlyCheckoutMinutes || 0) > 0) earlyExit += 1;
       if (ev.isEarly) early += 1;
       if (ev.isOnTime) onTime += 1;
@@ -1147,7 +1133,6 @@ export function exportEmployeeShiftReportExcel({
       leave,
       workedDays,
       `${pct}%`,
-      late,
       earlyExit,
       early,
       onTime,
@@ -1170,7 +1155,6 @@ export function exportEmployeeShiftReportExcel({
     'Check In',
     'Check Out',
     'Arrival Status',
-    'Late Entry (min)',
     'Early Exit (min)',
     'Working Hours',
     'Overtime',
@@ -1190,13 +1174,12 @@ export function exportEmployeeShiftReportExcel({
         formatDDMMYYYY(r.date),
         r.employeeId,
         emp?.name || r.employeeId,
-        r.status,
+        r.status === 'Late' ? 'Present' : r.status,
         ev.shiftName || '—',
         ev.shiftTiming || '—',
         r.checkIn || '',
         r.checkOut || '',
         ev.punctualityStatus || '—',
-        ev.lateByMinutes || 0,
         ev.earlyCheckoutMinutes || 0,
         ev.workingMinutes > 0 ? formatDurationHM(ev.workingMinutes) : '',
         ev.overtimeMinutes > 0 ? formatDurationHM(ev.overtimeMinutes) : '',

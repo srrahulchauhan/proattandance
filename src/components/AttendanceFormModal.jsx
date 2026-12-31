@@ -180,7 +180,6 @@ export function AttendanceFormModal({
       shiftSnapshot: snapToSave,
       punctualityStatus: liveEval.punctualityStatus,
       earlyByMinutes: liveEval.earlyByMinutes,
-      lateByMinutes: liveEval.lateByMinutes,
       workingMinutes: liveEval.workingMinutes,
       workingHours: liveEval.workingHours,
       overtimeMinutes: liveEval.overtimeMinutes,
@@ -291,9 +290,11 @@ export function AttendanceFormModal({
                     type="button"
                     disabled={blocked}
                     onClick={() => setStatus(st)}
-                    className={`flex items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
+                    className={`flex min-h-[42px] items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition active:scale-[0.98] ${
                       active
-                        ? 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/15 dark:bg-blue-950/60 dark:text-blue-300'
+                        ? st === 'Present'
+                          ? 'border-green-600 bg-green-50 text-green-700 ring-2 ring-green-600/20 dark:border-green-600 dark:bg-green-950/60 dark:text-green-300'
+                          : 'border-blue-600 bg-blue-50 text-blue-700 ring-2 ring-blue-600/15 dark:bg-blue-950/60 dark:text-blue-300'
                         : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                     }`}
                   >
@@ -304,7 +305,12 @@ export function AttendanceFormModal({
                       />
                       {st}
                     </span>
-                    {active && <Check size={14} className="text-blue-600" />}
+                    {active && (
+                      <Check
+                        size={14}
+                        className={st === 'Present' ? 'text-green-600 dark:text-green-400' : 'text-blue-600'}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -419,9 +425,7 @@ export function AttendanceFormModal({
                       }`}
                     >
                       {liveEval.punctualityStatus}
-                      {liveEval.isLate && liveEval.lateByMinutes > 0
-                        ? ` (+${formatDurationHM(liveEval.lateByMinutes)})`
-                        : liveEval.isEarly && liveEval.earlyByMinutes > 0
+                      {liveEval.isEarly && liveEval.earlyByMinutes > 0
                         ? ` (-${formatDurationHM(liveEval.earlyByMinutes)})`
                         : ''}
                     </span>

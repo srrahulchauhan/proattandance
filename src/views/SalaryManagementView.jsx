@@ -207,7 +207,88 @@ export function SalaryManagementView({
           <Wallet size={18} className="text-blue-600" />
         </div>
 
-        <div className="overflow-x-auto">
+        {/* Mobile Salary Cards (< md) */}
+        <div className="space-y-3 md:hidden">
+          {rows.map(({ employee, summary }) => (
+            <div
+              key={employee.id}
+              onClick={() => onOpenProfile(employee.id)}
+              className="cursor-pointer rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2.5 dark:border-slate-800 dark:bg-slate-800/60"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <Avatar employee={employee} size={38} online={employee.status === 'Active'} />
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+                      {employee.name}
+                    </div>
+                    <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                      {employee.id} • {formatCurrency(employee.dailyRate)}/day
+                    </div>
+                  </div>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tabular-nums ${
+                    (summary.attendancePct || 0) >= 100
+                      ? 'bg-green-600 text-white'
+                      : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                  }`}
+                >
+                  {summary.attendancePct}%
+                </span>
+              </div>
+
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200/70 dark:bg-slate-700">
+                <div
+                  style={{ width: `${Math.min(100, summary.attendancePct || 0)}%` }}
+                  className="h-full rounded-full bg-green-600"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
+                <div className="rounded-xl bg-white p-2 dark:bg-slate-900">
+                  <div className="text-slate-400">Earned</div>
+                  <div className="font-extrabold text-blue-600">
+                    {formatCurrency(summary.totalEarnedSalary)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white p-2 dark:bg-slate-900">
+                  <div className="text-slate-400">Paid</div>
+                  <div className="font-extrabold text-green-600">
+                    {formatCurrency(summary.alreadyPaidAmount + summary.advanceAmount)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white p-2 dark:bg-slate-900">
+                  <div className="text-slate-400">Pending</div>
+                  <div className="font-extrabold text-orange-600">
+                    {formatCurrency(summary.remainingPayableAmount)}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="flex items-center justify-between gap-2 pt-0.5"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {summary.presentDays}P / {summary.halfDays}H / {summary.absentDays}A
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenPaymentModal(employee, summary.remainingPayableAmount)
+                  }
+                  className="min-h-[36px] rounded-xl bg-blue-600 px-3.5 py-1.5 text-xs font-bold text-white active:scale-95 transition"
+                >
+                  Pay / Advance
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Desktop Table (>= md) */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full min-w-[700px] text-left text-xs sm:text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-[11px] font-bold uppercase text-slate-400 dark:border-slate-800">
@@ -245,13 +326,25 @@ export function SalaryManagementView({
                     {formatCurrency(summary.expectedMonthlySalary)}
                   </td>
                   <td className="py-3 px-3 font-semibold text-slate-600 dark:text-slate-300">
-                    {summary.presentDays}P / {summary.halfDays}H / {summary.absentDays}A (
-                    {summary.attendancePct}%)
+                    <div className="flex items-center gap-2">
+                      <span>
+                        {summary.presentDays}P / {summary.halfDays}H / {summary.absentDays}A
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10.5px] font-extrabold tabular-nums ${
+                          (summary.attendancePct || 0) >= 100
+                            ? 'bg-green-600 text-white'
+                            : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                        }`}
+                      >
+                        {summary.attendancePct}%
+                      </span>
+                    </div>
                   </td>
                   <td className="py-3 px-3 font-extrabold text-blue-600">
                     {formatCurrency(summary.totalEarnedSalary)}
                   </td>
-                  <td className="py-3 px-3 font-extrabold text-emerald-600">
+                  <td className="py-3 px-3 font-extrabold text-green-600 dark:text-green-400">
                     {formatCurrency(summary.alreadyPaidAmount + summary.advanceAmount)}
                   </td>
                   <td className="py-3 px-3 font-extrabold text-orange-600">

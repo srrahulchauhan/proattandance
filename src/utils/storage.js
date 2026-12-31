@@ -552,7 +552,6 @@ export function buildInitialSaaSPreview() {
       ...base,
       punctualityStatus: ev.punctualityStatus,
       earlyByMinutes: ev.earlyByMinutes,
-      lateByMinutes: ev.lateByMinutes,
       workingMinutes: ev.workingMinutes,
       workingHours: ev.workingHours,
       overtimeMinutes: ev.overtimeMinutes,
@@ -913,9 +912,18 @@ export function loadSaaSState() {
           locationError: _locErr,
           checkInLocation: _inLoc,
           checkOutLocation: _outLoc,
+          lateByMinutes: _lateBy,
+          lateCheckoutMinutes: _lateOut,
           ...cleanRec
         } = rec;
-        return cleanRec;
+        return {
+          ...cleanRec,
+          status: cleanRec.status === 'Late' ? 'Present' : cleanRec.status,
+          punctualityStatus:
+            cleanRec.punctualityStatus === 'Late'
+              ? 'On Time'
+              : cleanRec.punctualityStatus,
+        };
       });
 
       const { captureGpsOnMark: _dropGps, ...cleanParsedSettings } =

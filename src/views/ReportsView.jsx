@@ -71,7 +71,7 @@ const REPORT_TYPES = [
   { id: 'transaction', label: 'Transactions', icon: ArrowLeftRight },
 ];
 
-const DONUT_COLORS = ['#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
+const DONUT_COLORS = ['#16A34A', '#F59E0B', '#EF4444', '#8B5CF6'];
 
 export function ReportsView({
   companies,
@@ -173,9 +173,7 @@ export function ReportsView({
       leaveDays: 0,
       earlyCount: 0,
       onTimeCount: 0,
-      lateCount: 0,
       earlyExitCount: 0,
-      totalLateMinutes: 0,
       totalEarlyExitMinutes: 0,
       totalWorkingMinutes: 0,
       totalOvertimeMinutes: 0,
@@ -216,9 +214,7 @@ export function ReportsView({
       agg.leaveDays += s.leaveDays;
       agg.earlyCount += s.earlyCount || 0;
       agg.onTimeCount += s.onTimeCount || 0;
-      agg.lateCount += s.lateCount || 0;
       agg.earlyExitCount += s.earlyExitCount || 0;
-      agg.totalLateMinutes += s.totalLateMinutes || 0;
       agg.totalEarlyExitMinutes += s.totalEarlyExitMinutes || 0;
       agg.totalWorkingMinutes += s.totalWorkingMinutes || 0;
       agg.totalOvertimeMinutes += s.totalOvertimeMinutes || 0;
@@ -409,7 +405,7 @@ export function ReportsView({
         'ID',
         'Employee',
         'Shift Timing',
-        'Late Entry',
+        'On Time',
         'Early Exit',
         'Working Hours',
         'Overtime',
@@ -438,7 +434,7 @@ export function ReportsView({
           emp.id,
           emp.name,
           sh ? `${sh.name} (${formatShiftTimingLabel(sh)})` : 'Not Assigned',
-          String(s.lateCount || 0),
+          String(s.onTimeCount || 0),
           String(s.earlyExitCount || 0),
           formatDurationHM(s.totalWorkingMinutes || 0),
           formatDurationHM(s.totalOvertimeMinutes || 0),
@@ -520,7 +516,7 @@ export function ReportsView({
         'Half Day',
         'Absent',
         'Leaves',
-        'Late / Exit',
+        'Early Exit',
         'Working Hours',
         'Overtime',
         'Worked / Sched',
@@ -544,7 +540,7 @@ export function ReportsView({
           String(s.halfDays),
           String(s.absentDays),
           String(s.leaveDays),
-          `${s.lateCount || 0}L / ${s.earlyExitCount || 0}E`,
+          `${s.earlyExitCount || 0}E`,
           formatDurationHM(s.totalWorkingMinutes || 0),
           formatDurationHM(s.totalOvertimeMinutes || 0),
           `${s.workedDays ?? 0} / ${s.scheduledWorkingDays ?? 26}`,
@@ -981,7 +977,8 @@ export function ReportsView({
           {
             label: 'Attendance %',
             val: `${curStats?.attendancePercentage || 0}%`,
-            cls: 'text-indigo-600 dark:text-indigo-400',
+            cls: 'text-green-600 dark:text-green-400',
+            isAttendancePct: true,
           },
           {
             label: 'Expenses / Txns',
@@ -995,16 +992,53 @@ export function ReportsView({
             key={kpi.label}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-xs dark:border-slate-800 dark:bg-slate-900 ${
-              kpi.cls.includes('col-span-2') ? 'col-span-2 sm:col-span-1' : ''
-            }`}
+            className={`rounded-2xl border p-3.5 shadow-xs ${
+              kpi.isAttendancePct && (curStats?.attendancePercentage || 0) >= 100
+                ? 'border-green-600 bg-green-600 text-white'
+                : 'border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900'
+            } ${kpi.cls.includes('col-span-2') ? 'col-span-2 sm:col-span-1' : ''}`}
           >
-            <div className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
+            <div
+              className={`text-[11px] font-bold ${
+                kpi.isAttendancePct && (curStats?.attendancePercentage || 0) >= 100
+                  ? 'text-green-100'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
               {kpi.label}
             </div>
-            <div className={`mt-1 text-base sm:text-lg font-extrabold ${kpi.cls}`}>
+            <div
+              className={`mt-1 text-base sm:text-lg font-extrabold tabular-nums ${
+                kpi.isAttendancePct && (curStats?.attendancePercentage || 0) >= 100
+                  ? 'text-white'
+                  : kpi.cls
+              }`}
+            >
               {kpi.val}
+              {kpi.isAttendancePct && (curStats?.attendancePercentage || 0) >= 100 && (
+                <span className="ml-1.5 rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-extrabold">
+                  Full
+                </span>
+              )}
             </div>
+            {kpi.isAttendancePct && (
+              <div
+                className={`mt-1.5 h-1.5 w-full overflow-hidden rounded-full ${
+                  (curStats?.attendancePercentage || 0) >= 100
+                    ? 'bg-white/25'
+                    : 'bg-green-100 dark:bg-green-950/60'
+                }`}
+              >
+                <div
+                  style={{ width: `${Math.min(100, curStats?.attendancePercentage || 0)}%` }}
+                  className={`h-full rounded-full transition-[width] duration-500 ${
+                    (curStats?.attendancePercentage || 0) >= 100
+                      ? 'bg-white'
+                      : 'bg-green-600'
+                  }`}
+                />
+              </div>
+            )}
           </motion.div>
         ))}
       </div>
@@ -1029,7 +1063,7 @@ export function ReportsView({
                   <Tooltip formatter={(val) => formatCurrency(val)} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Area type="monotone" dataKey="earned" name="Earned" stroke="#2563EB" fill="#93C5FD" fillOpacity={0.35} />
-                  <Area type="monotone" dataKey="paid" name="Paid" stroke="#10B981" fill="#6EE7B7" fillOpacity={0.35} />
+                  <Area type="monotone" dataKey="paid" name="Paid" stroke="#16A34A" fill="#86EFAC" fillOpacity={0.35} />
                 </AreaChart>
               ) : reportType === 'company' ? (
                 <BarChart data={companiesComp}>
@@ -1039,7 +1073,7 @@ export function ReportsView({
                   <Tooltip formatter={(val) => formatCurrency(val)} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="earned" name="Earned" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="paid" name="Paid" fill="#10B981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="paid" name="Paid" fill="#16A34A" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="pending" name="Pending" fill="#F97316" radius={[4, 4, 0, 0]} />
                 </BarChart>
               ) : (
@@ -1050,7 +1084,7 @@ export function ReportsView({
                   <Tooltip formatter={(val) => formatCurrency(val)} />
                   <Legend wrapperStyle={{ fontSize: 11 }} />
                   <Bar dataKey="earned" name="Earned" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="paid" name="Paid" fill="#10B981" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="paid" name="Paid" fill="#16A34A" radius={[4, 4, 0, 0]} />
                   <Bar dataKey="pending" name="Pending" fill="#F97316" radius={[4, 4, 0, 0]} />
                 </BarChart>
               )}
@@ -1059,9 +1093,21 @@ export function ReportsView({
         </div>
 
         <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <h3 className="mb-3 text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-            Attendance Distribution ({curStats?.attendancePercentage || 0}%)
-          </h3>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h3 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+              Attendance Distribution
+            </h3>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-extrabold tabular-nums ${
+                (curStats?.attendancePercentage || 0) >= 100
+                  ? 'bg-green-600 text-white'
+                  : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+              }`}
+            >
+              {curStats?.attendancePercentage || 0}%
+              {(curStats?.attendancePercentage || 0) >= 100 ? ' Full' : ''}
+            </span>
+          </div>
           {attendanceDonutData.length === 0 ? (
             <div className="flex h-56 items-center justify-center text-xs font-semibold text-slate-400">
               No attendance marks in selected period.
@@ -1103,7 +1149,13 @@ export function ReportsView({
             <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {reportPayload.rows.length} rows
             </span>
-            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-extrabold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                String(reportPayload.footerTotal).includes('%')
+                  ? 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                  : 'bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300'
+              }`}
+            >
               {reportPayload.footerTotal}
             </span>
           </div>
@@ -1124,6 +1176,10 @@ export function ReportsView({
                   reportType === 'attendance' ||
                   reportType === 'monthly' ||
                   reportType === 'daily';
+                const lastVal = String(row[row.length - 1] ?? '');
+                const isPctFull = lastVal === '100%';
+                const isPct = lastVal.endsWith('%');
+                const isPresent = lastVal === 'Present';
 
                 return (
                   <button
@@ -1147,8 +1203,16 @@ export function ReportsView({
                       </div>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-sm font-extrabold text-blue-700 dark:text-blue-400">
-                        {row[row.length - 1]}
+                      <span
+                        className={`text-sm font-extrabold ${
+                          isPctFull
+                            ? 'rounded-full bg-green-600 px-2 py-0.5 text-xs text-white'
+                            : isPct || isPresent
+                            ? 'rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                            : 'text-blue-700 dark:text-blue-400'
+                        }`}
+                      >
+                        {lastVal}
                       </span>
                       <ChevronRight size={15} className="text-slate-400" />
                     </div>
@@ -1192,18 +1256,40 @@ export function ReportsView({
                           isEmpClickable ? 'cursor-pointer' : ''
                         } hover:bg-slate-50/70 dark:hover:bg-slate-800/40`}
                       >
-                        {row.map((cell, cIdx) => (
-                          <td
-                            key={cIdx}
-                            className={`py-3 px-3 first:pl-0 last:pr-0 ${
-                              cIdx === 0 || cIdx === row.length - 1
-                                ? 'font-bold text-slate-900 dark:text-white'
-                                : 'font-medium text-slate-700 dark:text-slate-300'
-                            }`}
-                          >
-                            {cell}
-                          </td>
-                        ))}
+                        {row.map((cell, cIdx) => {
+                          const colLabel = reportPayload.columns[cIdx] || '';
+                          const strCell = String(cell ?? '');
+                          const isPctCol = colLabel === 'Attendance %';
+                          const isPresentCell = colLabel === 'Status' && strCell === 'Present';
+                          return (
+                            <td
+                              key={cIdx}
+                              className={`py-3 px-3 first:pl-0 last:pr-0 ${
+                                cIdx === 0 || cIdx === row.length - 1
+                                  ? 'font-bold text-slate-900 dark:text-white'
+                                  : 'font-medium text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {isPctCol ? (
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-extrabold tabular-nums ${
+                                    strCell === '100%'
+                                      ? 'bg-green-600 text-white'
+                                      : 'bg-green-50 text-green-700 dark:bg-green-950/60 dark:text-green-300'
+                                  }`}
+                                >
+                                  {cell}
+                                </span>
+                              ) : isPresentCell ? (
+                                <span className="inline-flex items-center rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-extrabold text-green-700 dark:border-green-800 dark:bg-green-950/60 dark:text-green-300">
+                                  Present
+                                </span>
+                              ) : (
+                                cell
+                              )}
+                            </td>
+                          );
+                        })}
                       </tr>
                     );
                   })}
